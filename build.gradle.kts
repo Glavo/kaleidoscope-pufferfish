@@ -5,7 +5,7 @@ plugins {
     id("maven-publish")
     id("net.neoforged.moddev") version "2.0.148"
     id("idea")
-    id("org.glavo.gradle-wrapper-neo") version "0.2.0"
+    id("org.glavo.gradle-wrapper-neo") version "0.4.0"
 }
 
 val modId = providers.gradleProperty("mod_id").get()
