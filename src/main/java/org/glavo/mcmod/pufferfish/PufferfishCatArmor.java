@@ -52,7 +52,7 @@ public final class PufferfishCatArmor {
                     case COPPER -> 80;
                     case IRON -> 160;
                     case GOLDEN -> 96;
-                    case DIAMOND -> 320;
+                    case DIAMOND, STURDY -> 320;
                     case NETHERITE -> 480;
                     case HEAVY -> 888;
                     case RADIANT -> 640;

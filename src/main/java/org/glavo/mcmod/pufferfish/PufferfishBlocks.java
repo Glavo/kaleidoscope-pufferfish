@@ -77,6 +77,8 @@ public final class PufferfishBlocks {
     public static final DeferredBlock<PufferfishSkinBlock> IRON_SKIN = registerSkin(PufferfishVariant.IRON, MapColor.METAL);
     public static final DeferredBlock<PufferfishSkinBlock> GOLDEN_SKIN = registerSkin(PufferfishVariant.GOLDEN, MapColor.GOLD);
     public static final DeferredBlock<PufferfishSkinBlock> DIAMOND_SKIN = registerSkin(PufferfishVariant.DIAMOND, MapColor.DIAMOND);
+    /// Skin harvested from a sturdy pufferfish.
+    public static final DeferredBlock<PufferfishSkinBlock> STURDY_SKIN = registerSkin(PufferfishVariant.STURDY, MapColor.COLOR_BLACK);
     public static final DeferredBlock<PufferfishSkinBlock> NETHERITE_SKIN = registerSkin(PufferfishVariant.NETHERITE, MapColor.COLOR_BLACK);
     public static final DeferredBlock<PufferfishSkinBlock> HEAVY_SKIN = registerSkin(PufferfishVariant.HEAVY, MapColor.COLOR_LIGHT_BLUE);
     public static final DeferredBlock<PufferfishSkinBlock> RADIANT_SKIN = registerSkin(PufferfishVariant.RADIANT, MapColor.QUARTZ);

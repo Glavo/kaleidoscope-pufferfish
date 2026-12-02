@@ -212,8 +212,9 @@ public final class PufferfishMobGameTests {
         var biome = level.registryAccess().registryOrThrow(Registries.BIOME).getOrThrow(Biomes.WARM_OCEAN);
         var spawns = biome.getMobSettings().getMobs(MobCategory.WATER_AMBIENT).unwrap();
         for (var entry : PufferfishMobs.VARIANTS.entrySet()) {
-            helper.assertTrue(spawns.stream().anyMatch(spawn -> spawn.type == entry.getValue().entity().get()) == !entry.getKey().startsWith("waxed_"),
-                    "Natural spawn list should include uncoated material fish only");
+            boolean craftedOnly = entry.getKey().startsWith("waxed_") || entry.getValue().fish() == PufferfishItems.STURDY;
+            helper.assertTrue(spawns.stream().anyMatch(spawn -> spawn.type == entry.getValue().entity().get()) != craftedOnly,
+                    "Unexpected ocean spawn membership for " + entry.getKey());
         }
         var pos = helper.absolutePos(new BlockPos(2, 2, 2));
         for (var color : DyeColor.values()) {

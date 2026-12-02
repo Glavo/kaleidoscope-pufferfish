@@ -27,6 +27,18 @@ public final class PufferfishHeadgear {
                 && PufferfishItems.isPufferfish(entity.getItemBySlot(EquipmentSlot.HEAD));
     }
 
+    /// Reduces blast damage after armor for half-inflated sturdy fish and eligible head-slot wearers.
+    public static void reduceBlastDamage(LivingDamageEvent.Pre event) {
+        if (!event.getSource().is(net.minecraft.tags.DamageTypeTags.IS_EXPLOSION)) return;
+        var target = event.getEntity();
+        if (target instanceof org.glavo.mcmod.pufferfish.entity.MaterialPufferfish fish
+                && fish.getPuffState() == 1 && fish.kind() == PufferfishMobConfig.Kind.STURDY) {
+            event.setNewDamage(event.getNewDamage() * 0.5F);
+        } else if (isWearing(target) && target.getItemBySlot(EquipmentSlot.HEAD).is(PufferfishItems.STURDY.get())) {
+            event.setNewDamage(event.getNewDamage() * 0.75F);
+        }
+    }
+
     public static void breathe(PlayerTickEvent.Post event) {
         breathe(event.getEntity());
     }

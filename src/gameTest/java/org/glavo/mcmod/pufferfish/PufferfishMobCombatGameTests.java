@@ -79,7 +79,7 @@ public final class PufferfishMobCombatGameTests {
                     case NETHERITE -> "netherite_pufferfish";
                     case RADIANT -> "radiant_pufferfish";
                     case HEAVY -> "heavy_pufferfish";
-                    case GOLDEN -> null;
+                    case GOLDEN, STURDY -> null;
                 };
                 var message = (net.minecraft.network.chat.contents.TranslatableContents) deathMessage[0].getContents();
                 helper.assertTrue(message.getKey().equals(key == null ? "death.attack.mob" : "death.attack.pufferfish_please." + key)
@@ -203,13 +203,68 @@ public final class PufferfishMobCombatGameTests {
         helper.succeed();
     }
 
+    /// Unprovoked sturdy fish ignore players, but retaliate with short-range rushes once attacked.
+    @GameTest(template = "combat_pool")
+    public static void sturdyFishRetaliateOnlyWhenProvokedAndUseShortRushes(GameTestHelper helper) {
+        pool(helper);
+        var playerPos = helper.absolutePos(new BlockPos(9, 3, 7)).getCenter();
+        var player = helper.makeMockPlayer(GameType.SURVIVAL);
+        player.setPos(playerPos);
+        player.setNoGravity(true);
+        player.tick();
+        helper.getLevel().addFreshEntity(player);
+        var fish = fish(helper, "sturdy");
+        try {
+            helper.assertTrue(!fish.isHostileToPlayers() && fish.findCombatTarget() == null,
+                    "Unprovoked sturdy fish targeted a nearby player");
+            for (int tick = 0; tick < 20; tick++) {
+                fish.tick();
+                helper.assertTrue(fish.getTarget() == null && fish.attackPhase() == MaterialPufferfish.IDLE,
+                        "Unprovoked sturdy fish pursued a nearby player");
+            }
+            fish.hurt(helper.getLevel().damageSources().playerAttack(player), 0.1F);
+            helper.assertTrue(fish.isAngryAt(player) && fish.findCombatTarget() == player,
+                    "Provoked sturdy fish did not target its attacker");
+            var phases = new HashSet<Integer>();
+            int previousPhase = MaterialPufferfish.IDLE;
+            int firstWindupTicks = 0;
+            boolean finishedFirstWindup = false;
+            boolean damaged = false;
+            for (int tick = 0; tick < 160; tick++) {
+                player.setPos(playerPos);
+                player.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+                player.setAirSupply(player.getMaxAirSupply());
+                player.invulnerableTime = 0;
+                player.setHealth(player.getMaxHealth());
+                fish.tick();
+                int phase = fish.attackPhase();
+                phases.add(phase);
+                if (previousPhase == MaterialPufferfish.IDLE && phase == MaterialPufferfish.WINDUP) {
+                    helper.assertTrue(fish.distanceToSqr(player) <= 6.25,
+                            "Sturdy fish started a rush outside short-range reach");
+                }
+                if (!finishedFirstWindup) {
+                    if (phase == MaterialPufferfish.WINDUP) firstWindupTicks++;
+                    else if (firstWindupTicks > 0) finishedFirstWindup = true;
+                }
+                if (player.getHealth() < player.getMaxHealth()) damaged = true;
+                previousPhase = phase;
+            }
+            helper.assertTrue(phases.contains(MaterialPufferfish.WINDUP) && phases.contains(MaterialPufferfish.RUSH)
+                    && phases.contains(MaterialPufferfish.REST) && firstWindupTicks == 8 && damaged,
+                    "Provoked sturdy fish did not retaliate with a short-tier rush: phases=" + phases
+                            + ", windupTicks=" + firstWindupTicks + ", damaged=" + damaged);
+        } finally { player.discard(); fish.discard(); }
+        helper.succeed();
+    }
+
     @GameTest(template = "empty")
     public static void mobProfilesAreIndependentOfItemDamageAndPreservedOnLoad(GameTestHelper helper) {
         for (var variant : PufferfishMobs.VARIANTS.values()) {
             var fish = variant.entity().get().create(helper.getLevel());
             double[] expected = switch (fish.kind()) {
                 case COPPER -> new double[]{16, 4, 2};
-                case IRON -> new double[]{20, 5, 4};
+                case IRON, STURDY -> new double[]{20, 5, 4};
                 case GOLDEN -> new double[]{30, 3, 2};
                 case DIAMOND -> new double[]{40, 8, 8};
                 case NETHERITE -> new double[]{60, 10, 12};
@@ -243,7 +298,7 @@ public final class PufferfishMobCombatGameTests {
         for (var variant : PufferfishMobs.VARIANTS.values()) {
             var fish = variant.entity().get().create(helper.getLevel());
             double inflated = switch (fish.kind()) {
-                case COPPER, IRON, GOLDEN -> 0.3;
+                case COPPER, IRON, GOLDEN, STURDY -> 0.3;
                 case DIAMOND, RADIANT -> 0.5;
                 case NETHERITE -> 0.75;
                 case HEAVY -> 1.0;

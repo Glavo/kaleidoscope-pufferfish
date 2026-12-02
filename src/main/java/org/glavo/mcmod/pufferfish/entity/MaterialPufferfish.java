@@ -90,7 +90,13 @@ public final class MaterialPufferfish extends Pufferfish {
     public PufferfishMobConfig.Kind kind() { return PufferfishMobConfig.kind(fish()); }
     public PufferfishMobConfig.Settings settings() { return PufferfishMobConfig.settings(fish()); }
     public boolean hasActiveAttacks() { return kind() != PufferfishMobConfig.Kind.GOLDEN || reinforcement; }
-    public boolean isHostileToPlayers() { return guardPos != null || kind() != PufferfishMobConfig.Kind.GOLDEN && kind() != PufferfishMobConfig.Kind.COPPER; }
+    /// Guards defend their territory; unprovoked sturdy fish only puff up near players.
+    public boolean isHostileToPlayers() {
+        return guardPos != null || switch (kind()) {
+            case GOLDEN, COPPER, STURDY -> false;
+            default -> true;
+        };
+    }
     public int attackPhase() { return entityData.get(ATTACK_PHASE); }
     public void setAttackPhase(int phase) {
         entityData.set(ATTACK_PHASE, phase);
@@ -155,6 +161,13 @@ public final class MaterialPufferfish extends Pufferfish {
                 && (guardPos != null || kind() != PufferfishMobConfig.Kind.COPPER || isHuntedHostile(target) || reinforcement && isAngryAt(target))
                 && isWithinRestriction(target.blockPosition())
                 && target.level() == level() && target.isInWater() && distanceToSqr(target) <= range * range && hasLineOfSight(target);
+    }
+
+    /// Fully closed obsidian plates prevent blast damage before hit reactions run.
+    @Override
+    public boolean isInvulnerableTo(DamageSource source) {
+        return super.isInvulnerableTo(source) || source.is(net.minecraft.tags.DamageTypeTags.IS_EXPLOSION)
+                && getPuffState() == 2 && kind() == PufferfishMobConfig.Kind.STURDY;
     }
 
     @Override
@@ -341,13 +354,13 @@ public final class MaterialPufferfish extends Pufferfish {
 
     private DamageSource attackDamageSource() {
         var source = damageSources().mobAttack(this);
-        String message = switch (kind()) {
+        @org.jetbrains.annotations.Nullable String message = switch (kind()) {
             case COPPER, IRON -> "tetanus";
             case DIAMOND -> "diamond_pufferfish";
             case NETHERITE -> "netherite_pufferfish";
             case RADIANT -> "radiant_pufferfish";
             case HEAVY -> "heavy_pufferfish";
-            case GOLDEN -> null;
+            case GOLDEN, STURDY -> null;
         };
         if (message == null) return source;
         return new DamageSource(source.typeHolder(), this) {

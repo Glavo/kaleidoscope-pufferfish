@@ -16,7 +16,7 @@ val dyeColors = listOf(
 )
 val copperVariants = listOf("copper", "exposed_copper", "weathered_copper", "oxidized_copper",
     "waxed_copper", "waxed_exposed_copper", "waxed_weathered_copper", "waxed_oxidized_copper")
-val materialFishVariants = copperVariants + listOf("iron", "golden", "diamond", "netherite", "heavy", "radiant")
+val materialFishVariants = copperVariants + listOf("iron", "golden", "diamond", "sturdy", "netherite", "heavy", "radiant")
 val allSkinVariants = listOf("") + dyeColors + materialFishVariants
 // Oxidized and waxed copper shields are not registered.
 val shieldVariants = allSkinVariants.filter { it !in copperVariants.drop(1) }
@@ -185,7 +185,7 @@ val generateItemModels = tasks.register<Sync>("generateItemModels") {
     } + listOf("netherite_pufferfish", "radiant_pufferfish", "golden_pufferfish", "pufferfish_sashimi", "heavy_pufferfish",
         "braised_pufferfish", "braised_pufferfish_rice_bowl", "pufferfish_zosui",
         "raw_pufferfish_baozi", "pufferfish_baozi", "ancient_pufferfish_pearl",
-        "copper_pufferfish", "iron_pufferfish", "diamond_pufferfish")
+        "copper_pufferfish", "iron_pufferfish", "diamond_pufferfish", "sturdy_pufferfish")
     inputs.property("modId", modId)
     inputs.property("modelNames", modelNames)
     filteringCharset = "UTF-8"
@@ -215,8 +215,7 @@ val generateSkinResources = tasks.register<Sync>("generateSkinResources") {
             "blockId" to "$modId:$skinName",
             "ingredient" to JsonOutput.toJson(when (color) {
                 "" -> mapOf("type" to "$modId:pufferfish")
-                "netherite", "radiant", "heavy", "copper", "iron", "diamond", "exposed_copper", "weathered_copper", "oxidized_copper",
-                "waxed_copper", "waxed_exposed_copper", "waxed_weathered_copper", "waxed_oxidized_copper" -> mapOf("item" to "$modId:${color}_pufferfish")
+                in materialFishVariants -> mapOf("item" to "$modId:${color}_pufferfish")
                 else -> mapOf("type" to "$modId:pufferfish", "color" to color)
             })
         )
@@ -300,7 +299,7 @@ val generateMobResources = tasks.register("generateMobResources") {
         }
         write("data/$namespace/neoforge/biome_modifier/material_pufferfish.json", mapOf("type" to "neoforge:add_spawns",
             "biomes" to listOf("minecraft:warm_ocean", "minecraft:lukewarm_ocean", "minecraft:deep_lukewarm_ocean"),
-            "spawners" to variants.filter { !it.startsWith("waxed_") }.map {
+            "spawners" to variants.filter { it != "sturdy" && !it.startsWith("waxed_") }.map {
                 mapOf("type" to "$namespace:${it}_pufferfish", "weight" to 1, "minCount" to 1, "maxCount" to 2)
             }))
         for (tag in listOf("not_scary_for_pufferfish", "sensitive_to_impaling", "aquatic")) {
@@ -560,7 +559,7 @@ val generateFlailResources = tasks.register<Sync>("generateFlailResources") {
     }
 }
 val generateMaterialFishRecipes = tasks.register<Sync>("generateMaterialFishRecipes") {
-    val materials = mapOf("copper" to "copper_ingot", "iron" to "iron_ingot", "diamond" to "diamond")
+    val materials = mapOf("copper" to "copper_ingot", "iron" to "iron_ingot", "diamond" to "diamond", "sturdy" to "obsidian")
     inputs.property("modId", modId)
     inputs.property("materials", materials)
     filteringCharset = "UTF-8"

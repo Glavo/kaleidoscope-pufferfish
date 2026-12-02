@@ -18,7 +18,7 @@ public record PufferfishPoison(int amplifier, float lethalChance, float meleeCha
         var variant = PufferfishVariant.of(stack);
         if (variant == null || variant.waxed()) return null;
         return switch (variant.material()) {
-            case NORMAL -> new PufferfishPoison(0, 0, 0.6F);
+            case NORMAL, STURDY -> new PufferfishPoison(0, 0, 0.6F);
             case COPPER -> switch (variant.oxidation()) {
                 case 0 -> new PufferfishPoison(0, 0.25F, 0.6F);
                 case 1 -> new PufferfishPoison(0, 0.5F, 0.6F);

@@ -22,6 +22,9 @@ public final class PlacedPufferfishBlockEntity extends BlockEntity {
 
     public ItemStack fish() { return fish.copy(); }
 
+    /// Whether the displayed fish shields its block from explosions.
+    public boolean hasObsidianShell() { return fish.is(PufferfishItems.STURDY.get()); }
+
     public net.minecraft.world.phys.shapes.VoxelShape shape(net.minecraft.core.Direction facing) {
         return PufferfishSize.placedShape(fish, facing);
     }

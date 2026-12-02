@@ -84,6 +84,15 @@ public class PlacedPufferfishBlock extends BaseEntityBlock implements SimpleWate
         }
     }
 
+    /// Uses the displayed sturdy fish's obsidian shell when an explosion traces this block.
+    @Override
+    public float getExplosionResistance(BlockState state, BlockGetter level, BlockPos pos, net.minecraft.world.level.Explosion explosion) {
+        if (level.getBlockEntity(pos) instanceof PlacedPufferfishBlockEntity fish && fish.hasObsidianShell()) {
+            return net.minecraft.world.level.block.Blocks.OBSIDIAN.getExplosionResistance();
+        }
+        return super.getExplosionResistance(state, level, pos, explosion);
+    }
+
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
         var facing = state.getValue(FACING);

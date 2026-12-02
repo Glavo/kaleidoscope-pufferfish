@@ -8,7 +8,7 @@ import net.minecraft.world.item.ArmorMaterial;
 import net.minecraft.world.item.ArmorMaterials;
 
 public enum PufferfishMaterial {
-    NORMAL(64), COPPER(128), IRON(250), GOLDEN(32), DIAMOND(1561), NETHERITE(2031), HEAVY(3047), RADIANT(2031);
+    NORMAL(64), COPPER(128), IRON(250), GOLDEN(32), DIAMOND(1561), STURDY(1561), NETHERITE(2031), HEAVY(3047), RADIANT(2031);
 
     private final int fishDurability;
 
@@ -18,13 +18,14 @@ public enum PufferfishMaterial {
 
     public boolean fireResistant() { return this == NETHERITE || this == HEAVY || this == RADIANT; }
 
+    /// Returns the base vanilla armor protection profile shared by skin armor and cat armor.
     public Holder<ArmorMaterial> armorMaterial() {
         return switch (this) {
+            case NORMAL, COPPER -> ArmorMaterials.LEATHER;
             case IRON -> ArmorMaterials.IRON;
             case GOLDEN -> ArmorMaterials.GOLD;
-            case DIAMOND -> ArmorMaterials.DIAMOND;
+            case DIAMOND, STURDY -> ArmorMaterials.DIAMOND;
             case NETHERITE, HEAVY, RADIANT -> ArmorMaterials.NETHERITE;
-            default -> ArmorMaterials.LEATHER;
         };
     }
 
@@ -40,7 +41,7 @@ public enum PufferfishMaterial {
     public int mobThorns() {
         return switch (this) {
             case NORMAL -> 0;
-            case COPPER, IRON, GOLDEN -> 1;
+            case COPPER, IRON, GOLDEN, STURDY -> 1;
             case DIAMOND, NETHERITE -> 2;
             case HEAVY, RADIANT -> 3;
         };

@@ -50,6 +50,7 @@ public final class PufferfishThrowing {
                 PufferfishItems.COPPER_VARIANTS.forEach(item -> player.getCooldowns().addCooldown(item.get(), cooldown));
                 player.getCooldowns().addCooldown(PufferfishItems.IRON.get(), cooldown);
                 player.getCooldowns().addCooldown(PufferfishItems.DIAMOND.get(), cooldown);
+                player.getCooldowns().addCooldown(PufferfishItems.STURDY.get(), cooldown);
             }
             level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.SNOWBALL_THROW,
                     SoundSource.PLAYERS, 0.5F, 0.4F / (level.getRandom().nextFloat() * 0.4F + 0.8F));

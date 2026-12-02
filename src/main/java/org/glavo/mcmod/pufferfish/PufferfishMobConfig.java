@@ -13,7 +13,7 @@ import net.neoforged.neoforge.common.ModConfigSpec;
 
 /// Living fish attributes are independent of item weapon balance.
 public final class PufferfishMobConfig {
-    public enum Kind { COPPER, IRON, GOLDEN, DIAMOND, NETHERITE, HEAVY, RADIANT }
+    public enum Kind { COPPER, IRON, GOLDEN, DIAMOND, STURDY, NETHERITE, HEAVY, RADIANT }
 
     public static final ModConfigSpec SPEC;
     public static final ModConfigSpec.DoubleValue ZOMBIE_HEADGEAR_CHANCE;
@@ -42,6 +42,7 @@ public final class PufferfishMobConfig {
         add(builder, Kind.IRON, 20, 5, 4, 0.85, 0, 0.3, 30, 1);
         add(builder, Kind.GOLDEN, 30, 3, 2, 1, 0, 0.3, 30, 1);
         add(builder, Kind.DIAMOND, 40, 8, 8, 1, 0, 0.5, 30, 0.5);
+        add(builder, Kind.STURDY, 20, 5, 4, 0.85, 0, 0.3, 30, 1);
         add(builder, Kind.NETHERITE, 60, 10, 12, 0.9, 0, 0.75, 26, 0.25);
         add(builder, Kind.HEAVY, 80, 12, 16, 0.5, 0.75, 1, 50, 0.25);
         add(builder, Kind.RADIANT, 60, 8, 8, 0.9, 0, 0.5, 30, 0.25);
@@ -120,6 +121,7 @@ public final class PufferfishMobConfig {
         if (fish.is(PufferfishItems.IRON.get())) return Kind.IRON;
         if (fish.is(PufferfishItems.GOLDEN.get())) return Kind.GOLDEN;
         if (fish.is(PufferfishItems.DIAMOND.get())) return Kind.DIAMOND;
+        if (fish.is(PufferfishItems.STURDY.get())) return Kind.STURDY;
         if (fish.is(PufferfishItems.NETHERITE.get())) return Kind.NETHERITE;
         if (fish.is(PufferfishItems.HEAVY.get())) return Kind.HEAVY;
         if (fish.is(PufferfishItems.RADIANT.get())) return Kind.RADIANT;

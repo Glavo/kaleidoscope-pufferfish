@@ -64,7 +64,7 @@ public final class PufferfishCombatConfig {
                 .worldRestart().defineInRange("copperDamage", 3.0, 0.0, 1024.0);
         IRON_DAMAGE = builder.comment("Iron pufferfish melee and throwing damage; defaults to iron pickaxe damage.")
                 .worldRestart().defineInRange("ironDamage", 4.0, 0.0, 1024.0);
-        DIAMOND_DAMAGE = builder.comment("Diamond pufferfish melee and throwing damage; defaults to diamond pickaxe damage.")
+        DIAMOND_DAMAGE = builder.comment("Diamond and sturdy pufferfish melee and throwing damage; defaults to diamond pickaxe damage.")
                 .worldRestart().defineInRange("diamondDamage", 5.0, 0.0, 1024.0);
         GOLDEN_DAMAGE = builder.comment("Golden pufferfish melee damage; defaults to golden pickaxe damage. Golden fish cannot be thrown.")
                 .worldRestart().defineInRange("goldenDamage", 2.0, 0.0, 1024.0);

@@ -43,6 +43,8 @@ public final class PufferfishItems {
         public EquipmentSlot getEquipmentSlot(ItemStack stack) { return EquipmentSlot.HEAD; }
     }));
     public static final DeferredItem<Item> DIAMOND = registerMaterialFish(PufferfishVariant.DIAMOND);
+    /// The obsidian-plated fish wearable in the head slot.
+    public static final DeferredItem<Item> STURDY = registerMaterialFish(PufferfishVariant.STURDY);
     public static final DeferredItem<Item> NETHERITE = ITEMS.register("netherite_pufferfish", () -> PufferfishVariant.NETHERITE.bind(new Item(
             new Item.Properties().fireResistant().attributes(ItemAttributeModifiers.builder()
                     .add(Attributes.ARMOR, new AttributeModifier(PufferfishPlease.id("netherite_head_armor"),
@@ -161,6 +163,7 @@ public final class PufferfishItems {
         fish.add(IRON);
         fish.add(GOLDEN);
         fish.add(DIAMOND);
+        fish.add(STURDY);
         for (var head : fish) {
             flails.add(ITEMS.register(head.getId().getPath() + "_flail",
                     () -> new PufferfishFlailItem(new Item.Properties().stacksTo(1), head)));
@@ -190,7 +193,7 @@ public final class PufferfishItems {
         var variant = PufferfishVariant.of(stack);
         return switch (variant.material()) {
             case COPPER -> CopperPufferfish.material(stack);
-            case IRON, GOLDEN, DIAMOND, RADIANT -> variant.fishName().replace("_pufferfish", "");
+            case IRON, GOLDEN, DIAMOND, STURDY, RADIANT -> variant.fishName().replace("_pufferfish", "");
             default -> null;
         };
     }

@@ -76,6 +76,25 @@ public final class PufferfishPlacementGameTests {
         helper.succeed();
     }
 
+    /// The displayed fish determines whether a blast destroys the shared decoration block.
+    @GameTest(template = "empty")
+    public static void sturdyDecorationSurvivesAnExplosion(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var pos = helper.absolutePos(new BlockPos(2, 2, 2));
+        var center = Vec3.atCenterOf(pos);
+        var block = PufferfishBlocks.PLACED_FISH.get();
+        level.setBlockAndUpdate(pos, block.defaultBlockState());
+        var display = (PlacedPufferfishBlockEntity) java.util.Objects.requireNonNull(level.getBlockEntity(pos));
+        display.setFish(PufferfishItems.STURDY.toStack());
+        level.explode(null, center.x, center.y, center.z, 1, net.minecraft.world.level.Level.ExplosionInteraction.BLOCK);
+        helper.assertTrue(level.getBlockEntity(pos) == display && display.fish().is(PufferfishItems.STURDY.get()),
+                "Explosion destroyed the obsidian shell or its stored fish");
+        display.setFish(new ItemStack(Items.PUFFERFISH));
+        level.explode(null, center.x, center.y, center.z, 1, net.minecraft.world.level.Level.ExplosionInteraction.BLOCK);
+        helper.assertTrue(level.isEmptyBlock(pos), "Ordinary fish inherited the obsidian shell");
+        helper.succeed();
+    }
+
     private static PlayerInteractEvent.RightClickBlock use(Player player, BlockPos floor) {
         var event = new PlayerInteractEvent.RightClickBlock(player, InteractionHand.MAIN_HAND, floor,
                 new BlockHitResult(Vec3.atCenterOf(floor).add(0, 0.5, 0), Direction.UP, floor, false));

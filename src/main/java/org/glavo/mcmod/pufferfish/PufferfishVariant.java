@@ -22,6 +22,8 @@ public record PufferfishVariant(String fishName, PufferfishMaterial material, @N
     public static final PufferfishVariant IRON = material("iron_pufferfish", PufferfishMaterial.IRON);
     public static final PufferfishVariant GOLDEN = material("golden_pufferfish", PufferfishMaterial.GOLDEN);
     public static final PufferfishVariant DIAMOND = material("diamond_pufferfish", PufferfishMaterial.DIAMOND);
+    /// A fish protected by obsidian plates.
+    public static final PufferfishVariant STURDY = material("sturdy_pufferfish", PufferfishMaterial.STURDY);
     public static final PufferfishVariant NETHERITE = material("netherite_pufferfish", PufferfishMaterial.NETHERITE);
     public static final PufferfishVariant HEAVY = material("heavy_pufferfish", PufferfishMaterial.HEAVY);
     public static final PufferfishVariant RADIANT = material("radiant_pufferfish", PufferfishMaterial.RADIANT);
@@ -47,7 +49,7 @@ public record PufferfishVariant(String fishName, PufferfishMaterial material, @N
         all.add(NORMAL);
         all.addAll(DYED.values());
         all.addAll(COPPER);
-        all.addAll(List.of(IRON, GOLDEN, DIAMOND, NETHERITE, HEAVY, RADIANT));
+        all.addAll(List.of(IRON, GOLDEN, DIAMOND, STURDY, NETHERITE, HEAVY, RADIANT));
         ALL = List.copyOf(all);
     }
 
@@ -91,6 +93,7 @@ public record PufferfishVariant(String fishName, PufferfishMaterial material, @N
             case IRON -> PufferfishItems.IRON.get();
             case GOLDEN -> PufferfishItems.GOLDEN.get();
             case DIAMOND -> PufferfishItems.DIAMOND.get();
+            case STURDY -> PufferfishItems.STURDY.get();
             case NETHERITE -> PufferfishItems.NETHERITE.get();
             case HEAVY -> PufferfishItems.HEAVY.get();
             case RADIANT -> PufferfishItems.RADIANT.get();
@@ -109,6 +112,7 @@ public record PufferfishVariant(String fishName, PufferfishMaterial material, @N
             case IRON -> PufferfishBlocks.IRON_SKIN.get();
             case GOLDEN -> PufferfishBlocks.GOLDEN_SKIN.get();
             case DIAMOND -> PufferfishBlocks.DIAMOND_SKIN.get();
+            case STURDY -> PufferfishBlocks.STURDY_SKIN.get();
             case NETHERITE -> PufferfishBlocks.NETHERITE_SKIN.get();
             case HEAVY -> PufferfishBlocks.HEAVY_SKIN.get();
             case RADIANT -> PufferfishBlocks.RADIANT_SKIN.get();

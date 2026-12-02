@@ -223,6 +223,7 @@ public class PufferfishPlease {
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, PufferfishConduitSpawning::potentialSpawns);
         NeoForge.EVENT_BUS.addListener(PufferfishConduitSpawning::unload);
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, PufferfishEnchantments::applyBook);
+        NeoForge.EVENT_BUS.addListener(PufferfishHeadgear::reduceBlastDamage);
         NeoForge.EVENT_BUS.addListener(PufferfishHeadgear::breathe);
         NeoForge.EVENT_BUS.addListener(PufferfishHeadgear::breatheMob);
         NeoForge.EVENT_BUS.addListener(PufferfishGolemStack::interact);
