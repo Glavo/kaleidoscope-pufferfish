@@ -186,10 +186,15 @@ public final class PufferfishSpriteSource implements SpriteSource {
         return TYPE;
     }
 
+    /// Recolors the fish portion of a vanilla bucket sprite while leaving bucket iron and water intact.
     private static void recolorBucket(com.mojang.blaze3d.platform.NativeImage image, String name) {
+        String material = name.replace("waxed_", "").replace("_pufferfish", "");
+        if (material.equals("sturdy")) {
+            MaterialPufferfishTexture.recolorSturdyBucket(image);
+            return;
+        }
         try (var original = new com.mojang.blaze3d.platform.NativeImage(image.getWidth(), image.getHeight(), false)) {
             original.copyFrom(image);
-            String material = name.replace("waxed_", "").replace("_pufferfish", "");
             if (material.equals("netherite")) PufferfishTextures.recolor(image, PufferfishTextures.NETHERITE_COLOR);
             else if (material.equals("heavy")) HeavyPufferfishVisuals.recolor(image, false);
             else MaterialPufferfishTexture.recolor(image, material, false);

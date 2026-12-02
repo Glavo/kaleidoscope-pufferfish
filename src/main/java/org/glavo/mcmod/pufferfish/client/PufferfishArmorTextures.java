@@ -39,6 +39,7 @@ public final class PufferfishArmorTextures implements ResourceManagerReloadListe
             case "oxidized_copper_" -> 0x8BD6BC;
             case "iron_" -> 0xEDF1EE;
             case "diamond_" -> 0xBAFFF1;
+            case "sturdy_" -> 0x8A7BA6;
             default -> 0xF4E4B0;
         };
         int tint = -1;
