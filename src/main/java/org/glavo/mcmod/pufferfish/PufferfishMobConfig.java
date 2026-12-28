@@ -42,7 +42,7 @@ public final class PufferfishMobConfig {
         add(builder, Kind.IRON, 20, 5, 4, 0.85, 0, 0.3, 30, 1);
         add(builder, Kind.GOLDEN, 30, 3, 2, 1, 0, 0.3, 30, 1);
         add(builder, Kind.DIAMOND, 40, 8, 8, 1, 0, 0.5, 30, 0.5);
-        add(builder, Kind.STURDY, 20, 5, 4, 0.85, 0, 0.3, 30, 1);
+        add(builder, Kind.STURDY, 20, 8, 8, 0.85, 0, 0.3, 30, 1);
         add(builder, Kind.NETHERITE, 60, 10, 12, 0.9, 0, 0.75, 26, 0.25);
         add(builder, Kind.HEAVY, 80, 12, 16, 0.5, 0.75, 1, 50, 0.25);
         add(builder, Kind.RADIANT, 60, 8, 8, 0.9, 0, 0.5, 30, 0.25);

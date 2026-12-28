@@ -236,11 +236,12 @@ public final class PufferfishMobCombatGameTests {
                 player.setAirSupply(player.getMaxAirSupply());
                 player.invulnerableTime = 0;
                 player.setHealth(player.getMaxHealth());
+                double distanceBeforeTickSqr = fish.distanceToSqr(player);
                 fish.tick();
                 int phase = fish.attackPhase();
                 phases.add(phase);
                 if (previousPhase == MaterialPufferfish.IDLE && phase == MaterialPufferfish.WINDUP) {
-                    helper.assertTrue(fish.distanceToSqr(player) <= 6.25,
+                    helper.assertTrue(distanceBeforeTickSqr <= 6.25,
                             "Sturdy fish started a rush outside short-range reach");
                 }
                 if (!finishedFirstWindup) {
@@ -264,9 +265,10 @@ public final class PufferfishMobCombatGameTests {
             var fish = variant.entity().get().create(helper.getLevel());
             double[] expected = switch (fish.kind()) {
                 case COPPER -> new double[]{16, 4, 2};
-                case IRON, STURDY -> new double[]{20, 5, 4};
+                case IRON -> new double[]{20, 5, 4};
                 case GOLDEN -> new double[]{30, 3, 2};
                 case DIAMOND -> new double[]{40, 8, 8};
+                case STURDY -> new double[]{20, 8, 8};
                 case NETHERITE -> new double[]{60, 10, 12};
                 case HEAVY -> new double[]{80, 12, 16};
                 case RADIANT -> new double[]{60, 8, 8};
