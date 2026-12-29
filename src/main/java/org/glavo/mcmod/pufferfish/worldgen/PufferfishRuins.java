@@ -18,6 +18,12 @@ public final class PufferfishRuins {
             STRUCTURES.register("pufferfish_ruin", () -> () -> PufferfishRuinStructure.CODEC);
     public static final DeferredHolder<StructurePieceType, StructurePieceType> PIECE =
             PIECES.register("pufferfish_ruin", () -> (StructurePieceType.ContextlessType) PufferfishRuinPiece::new);
+    /// Deep ocean temple placement independent of the small altar variants.
+    public static final DeferredHolder<StructureType<?>, StructureType<AncientPufferfishTempleStructure>> TEMPLE_TYPE =
+            STRUCTURES.register("ancient_pufferfish_temple", () -> () -> AncientPufferfishTempleStructure.CODEC);
+    /// Restores partially generated temples from their saved piece data.
+    public static final DeferredHolder<StructurePieceType, StructurePieceType> TEMPLE_PIECE =
+            PIECES.register("ancient_pufferfish_temple", () -> (StructurePieceType.ContextlessType) AncientPufferfishTemplePiece::new);
 
     private PufferfishRuins() {}
 

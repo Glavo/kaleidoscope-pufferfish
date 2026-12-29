@@ -9,6 +9,10 @@
     "separation": 24,
     "spread_type": "triangular",
     "salt": 186437295,
-    "frequency": 0.5
+    "frequency": 0.5,
+    "exclusion_zone": {
+      "other_set": "pufferfish_please:ancient_pufferfish_temples",
+      "chunk_count": 3
+    }
   }
 }

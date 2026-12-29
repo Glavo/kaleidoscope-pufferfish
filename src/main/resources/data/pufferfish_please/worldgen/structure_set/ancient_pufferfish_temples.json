@@ -1,0 +1,16 @@
+{
+  "structures": [
+    { "structure": "pufferfish_please:ancient_pufferfish_temple", "weight": 1 }
+  ],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "spacing": 36,
+    "separation": 18,
+    "spread_type": "triangular",
+    "salt": 186437296,
+    "exclusion_zone": {
+      "other_set": "minecraft:ocean_monuments",
+      "chunk_count": 5
+    }
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "type": "pufferfish_please:ancient_pufferfish_temple",
+  "biomes": "#pufferfish_please:has_structure/ancient_pufferfish_temple",
+  "step": "surface_structures",
+  "spawn_overrides": {},
+  "terrain_adaptation": "none"
+}
