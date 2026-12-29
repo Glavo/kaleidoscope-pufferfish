@@ -3,10 +3,23 @@
   "temperature": 0.7,
   "downfall": 0.5,
   "effects": {
-    "fog_color": 11328972,
-    "sky_color": 8441061,
-    "water_color": 2795392,
-    "water_fog_color": 1337425
+    "fog_color": 10804939,
+    "sky_color": 7653595,
+    "water_color": 2467978,
+    "water_fog_color": 1068879,
+    "particle": {
+      "options": {
+        "type": "minecraft:spore_blossom_air"
+      },
+      "probability": 0.003
+    },
+    "ambient_sound": "minecraft:ambient.underwater.loop",
+    "mood_sound": {
+      "sound": "minecraft:ambient.underwater.loop.additions",
+      "tick_delay": 2400,
+      "block_search_extent": 8,
+      "offset": 2
+    }
   },
   "carvers": {},
   "features": [],

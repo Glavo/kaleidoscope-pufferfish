@@ -17,6 +17,7 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceSerializationContext;
 import net.minecraft.world.phys.AABB;
@@ -38,27 +39,38 @@ public final class AncientTempleGameTests {
     /// Generating the eastern half first and reloading must preserve the whole temple and its guards.
     @GameTest(template = "empty", batch = "ancient_temple")
     public static void templeSurvivesSplitGenerationAndReload(GameTestHelper helper) {
+        for (var rotation : Rotation.values()) {
+            checkTemple(helper, rotation);
+        }
+        helper.succeed();
+    }
+
+    /// Varies the chapel damage and altar assignments along with the entrance direction.
+    private static void checkTemple(GameTestHelper helper, Rotation rotation) {
         var level = helper.getLevel();
         var floor = helper.absolutePos(new BlockPos(2, 150, 2));
         var box = BoundingBox.fromCorners(floor.offset(-32, -12, -32), floor.offset(32, 27, 32));
-        var piece = new AncientPufferfishTemplePiece(floor, 74392L);
+        long seed = 74392L ^ (rotation.ordinal() * 37L);
+        var piece = new AncientPufferfishTemplePiece(floor, seed);
         var context = StructurePieceSerializationContext.fromLevel(level);
-        var core = floor.offset(0, 10, 8);
+        var core = floor.offset(new BlockPos(0, 10, 8).rotate(rotation));
         helper.assertTrue(box.equals(piece.getBoundingBox()), "Incorrect temple bounds");
         try {
             place(level, piece, floor, new BoundingBox(floor.getX() + 1, box.minY(), box.minZ(), box.maxX(), box.maxY(), box.maxZ()));
-            helper.assertTrue(level.isEmptyBlock(core), "Eastern clip overwrote the central chamber");
+            if (core.getX() <= floor.getX()) helper.assertTrue(level.isEmptyBlock(core), "Eastern clip overwrote the central chamber");
             piece = new AncientPufferfishTemplePiece(piece.createTag(context));
             helper.assertTrue(box.equals(piece.getBoundingBox()), "Reload changed the temple bounds");
             place(level, piece, floor, new BoundingBox(box.minX(), box.minY(), box.minZ(), floor.getX(), box.maxY(), box.maxZ()));
             for (int z = -28; z <= 0; z++) {
-                helper.assertTrue(level.getBlockState(floor.offset(0, 7, z)).is(Blocks.WATER), "Blocked temple entrance at z=" + z);
+                var approach = floor.offset(new BlockPos(0, 7, z).rotate(rotation));
+                helper.assertTrue(level.getBlockState(approach).is(Blocks.WATER), "Blocked temple entrance at " + approach);
             }
             var frame = new ArrayList<BlockPos>();
             helper.assertTrue(level.getBlockEntity(core) instanceof PufferfishConduitBlockEntity conduit && conduit.isAncient()
                     && PufferfishConduitBlockEntity.updateFrame(level, core, frame) && frame.size() == 26,
                     "Missing or inactive ancient temple frame");
-            checkTreasures(helper, floor, box);
+            checkMoonGate(helper, core, rotation);
+            checkTreasures(helper, floor, box, rotation);
             checkGuards(helper, floor, new AncientPufferfishTemplePiece(piece.createTag(context)));
         } finally {
             // Clear the isolated high-altitude fixture before the first water tick.
@@ -68,7 +80,22 @@ public final class AncientTempleGameTests {
                 if (!level.isEmptyBlock(pos)) level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS);
             }
         }
-        helper.succeed();
+    }
+
+    /// Verifies the orientation, water aperture and eight unweathered gate seals relative to the conduit.
+    private static void checkMoonGate(GameTestHelper helper, BlockPos core, Rotation rotation) {
+        var center = core.offset(new BlockPos(0, 1, 18).rotate(rotation));
+        for (int x = -6; x <= 6; x++) {
+            for (int y = -6; y <= 6; y++) {
+                Block expected;
+                if (Math.max(Math.abs(x), Math.abs(y)) <= 2) expected = Blocks.WATER;
+                else if (Math.abs(x) == 5 && Math.abs(y) == 5) expected = Blocks.WAXED_CUT_COPPER;
+                else if (x * x + y * y == 36) expected = Blocks.SEA_LANTERN;
+                else continue;
+                var pos = center.offset(new BlockPos(x, y, 0).rotate(rotation));
+                helper.assertTrue(helper.getLevel().getBlockState(pos).is(expected), "Invalid moon gate at " + pos);
+            }
+        }
     }
 
     /// Restricts generation to the requested part of the temple.
@@ -78,7 +105,7 @@ public final class AncientTempleGameTests {
     }
 
     /// The two excavation rooms share eight ordinary finds and guarantee one of each rare reward.
-    private static void checkTreasures(GameTestHelper helper, BlockPos floor, BoundingBox box) {
+    private static void checkTreasures(GameTestHelper helper, BlockPos floor, BoundingBox box, Rotation rotation) {
         var level = helper.getLevel();
         var player = helper.makeMockPlayer(GameType.SURVIVAL);
         int east = 0, west = 0, pearls = 0, templates = 0, ordinary = 0;
@@ -87,7 +114,7 @@ public final class AncientTempleGameTests {
         for (var chunk : chunks) {
             for (var entity : level.getChunk(chunk.x, chunk.z).getBlockEntities().values()) {
                 if (!(entity instanceof AncientPrismarineBlockEntity treasure) || !box.isInside(entity.getBlockPos())) continue;
-                var offset = treasure.getBlockPos().subtract(floor);
+                var offset = treasure.getBlockPos().subtract(floor).rotate(Rotation.values()[(4 - rotation.ordinal()) & 3]);
                 helper.assertTrue(Math.abs(Math.abs(offset.getX()) - 22) <= 7 && Math.abs(offset.getZ() - 6) <= 7,
                         "Treasure outside the side chambers at " + offset);
                 if (offset.getX() > 0) east++;

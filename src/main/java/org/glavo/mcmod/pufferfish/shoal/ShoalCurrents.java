@@ -16,7 +16,7 @@ import org.jetbrains.annotations.NotNullByDefault;
 
 import static java.lang.Math.abs;
 
-/// The copper descent shaft and the glass sky lift share a one-minute breath.
+/// The copper descent shaft and the sky lift share a one-minute tide.
 @NotNullByDefault
 final class ShoalCurrents {
     /// Applies thrust only to swimmers within a marked shaft, leaving lateral movement free.

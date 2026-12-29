@@ -17,7 +17,7 @@ import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.StructureType;
 import org.jetbrains.annotations.NotNullByDefault;
 
-/// A deep ocean sanctuary with a submerged crown and a clear northern approach.
+/// A deep ocean sanctuary with a submerged crown and a clear approach from one of four sides.
 @NotNullByDefault
 public final class AncientPufferfishTempleStructure extends Structure {
     /// Uses standard structure settings so data packs can select eligible biomes.
@@ -49,6 +49,8 @@ public final class AncientPufferfishTempleStructure extends Structure {
         int minFloor = height.getMinBuildHeight() + FOUNDATION;
         int maxFloor = height.getMaxBuildHeight() - HEIGHT - 2;
         int highestBed = height.getMinBuildHeight();
+        long seed = context.random().nextLong();
+        var entrance = new BlockPos(0, 0, -RADIUS).rotate(AncientPufferfishTemplePiece.orientation(seed));
         for (int dx = -RADIUS; dx <= RADIUS; dx += RADIUS / 2) {
             for (int dz = -RADIUS; dz <= RADIUS; dz += RADIUS / 2) {
                 var column = generator.getBaseColumn(x + dx, z + dz, height, context.randomState());
@@ -62,7 +64,7 @@ public final class AncientPufferfishTempleStructure extends Structure {
                 }
 
                 highestBed = Math.max(highestBed, y);
-                int cut = dx == 0 && dz == -RADIUS ? ENTRANCE_CUT : MAX_CUT;
+                int cut = dx == entrance.getX() && dz == entrance.getZ() ? ENTRANCE_CUT : MAX_CUT;
                 minFloor = Math.max(minFloor, y - cut);
                 maxFloor = Math.min(maxFloor, y + FOUNDATION);
                 if (minFloor > maxFloor) return Optional.empty();
@@ -70,7 +72,6 @@ public final class AncientPufferfishTempleStructure extends Structure {
         }
 
         var floor = new BlockPos(x, Math.clamp(highestBed, minFloor, maxFloor), z);
-        long seed = context.random().nextLong();
         return Optional.of(new GenerationStub(floor, builder -> builder.addPiece(new AncientPufferfishTemplePiece(floor, seed))));
     }
 

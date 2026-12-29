@@ -3,13 +3,17 @@
 
 package org.glavo.mcmod.pufferfish.shoal;
 
+import java.util.List;
 import java.util.Objects;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.phys.HitResult;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import org.glavo.mcmod.pufferfish.PufferfishPlease;
@@ -41,15 +45,23 @@ public final class SovereignCitadelGameTests {
         helper.succeed();
     }
 
-    /// The first procession leads to a clear diving lane with air stops and a separate return lift.
+    /// The alternating lights lead to a clear diving lane with air stops and a separate return lift.
     @GameTest(template = "empty", timeoutTicks = 300)
-    public static void citadelProcessionReachesTheWestGate(GameTestHelper helper) {
+    public static void citadelBeaconsReachTheWestGate(GameTestHelper helper) {
         var sea = Objects.requireNonNull(helper.getLevel().getServer().getLevel(PelagicShoal.LEVEL));
-        for (int x = 104; x < 296; x += 16) {
-            var ring = new BlockPos(x, 121, 56);
-            helper.assertTrue(sea.getBlockState(ring.above(6)).is(Blocks.SEA_LANTERN)
-                    && sea.getBlockState(ring.north(6)).is(Blocks.SEA_LANTERN)
-                    && sea.isWaterAt(ring), "Missing surface hoop at " + ring);
+        for (var light : List.of(new BlockPos(104, 124, 56), new BlockPos(134, 121, 66),
+                new BlockPos(164, 124, 68), new BlockPos(194, 124, 58), new BlockPos(224, 121, 45),
+                new BlockPos(254, 124, 44), new BlockPos(284, 121, 53))) {
+            var state = sea.getBlockState(light);
+            helper.assertTrue(state.is(Blocks.WAXED_COPPER_BULB) && state.getValue(BlockStateProperties.LIT),
+                    "Dark navigation light at " + light);
+            var pointer = sea.getBlockState(light.east(3));
+            helper.assertTrue(pointer.is(Blocks.LIGHTNING_ROD) && pointer.getValue(BlockStateProperties.FACING) == Direction.EAST,
+                    "Missing eastward pointer at " + light);
+            for (int y = 110; y <= 127; y++) {
+                var bubble = light.south(4).atY(y);
+                helper.assertTrue(sea.getBlockState(bubble).is(Blocks.BUBBLE_COLUMN), "Blocked beacon lift at " + bubble);
+            }
         }
         for (int y = 50; y <= 127; y++) {
             var lane = new BlockPos(296, y, 56);
@@ -73,13 +85,21 @@ public final class SovereignCitadelGameTests {
     public static void citadelHasCoverAndOpenVanes(GameTestHelper helper) {
         var sea = Objects.requireNonNull(helper.getLevel().getServer().getLevel(PelagicShoal.LEVEL));
         var center = new BlockPos(-696, 45, -968);
+        var observer = helper.makeMockPlayer(GameType.SURVIVAL);
+        var mouth = center.above(8).getCenter();
         helper.assertTrue(sea.getBiome(center).is(PufferfishPlease.id("silent_trench"))
                 && sea.getBlockState(center.north(18).above()).is(SovereignBlocks.BELL.get()), "Missing submerged bell");
         for (var side : Direction.Plane.HORIZONTAL) {
+            var spire = center.relative(side, 18).relative(side.getClockWise(), 18).above(50);
+            helper.assertTrue(sea.getBlockState(spire).is(Blocks.LIGHTNING_ROD), "Incomplete tower at " + spire);
             var vane = center.relative(side, 13).above();
             var state = sea.getBlockState(vane);
             helper.assertTrue(state.is(SovereignBlocks.VANE.get())
                     && state.getValue(BlockStateProperties.HORIZONTAL_FACING) == side.getClockWise(), "Missing vane at " + vane);
+            var channel = center.relative(side, 16).above(5);
+            var sight = sea.clip(new ClipContext(mouth, channel.getCenter(), ClipContext.Block.COLLIDER,
+                    ClipContext.Fluid.NONE, observer));
+            helper.assertTrue(sight.getType() == HitResult.Type.MISS, "Obstructed blast lane at " + channel);
             for (int i = 1; i <= 12; i++) {
                 var pos = center.relative(side, i).above();
                 helper.assertTrue(sea.getBlockState(pos).is(Blocks.WATER), "Blocked vane lane at " + pos);
@@ -88,6 +108,12 @@ public final class SovereignCitadelGameTests {
                 var rib = center.relative(side, 12).relative(side.getClockWise(), sign * 6).above(5);
                 var pocket = center.relative(side, 19).relative(side.getClockWise(), sign * 7).above(4);
                 helper.assertTrue(sea.getBlockState(rib).isCollisionShapeFullBlock(sea, rib), "Missing cover at " + rib);
+                var refuge = center.relative(side, 15).relative(side.getClockWise(), sign * 7).above(5);
+                helper.assertTrue(sea.isWaterAt(refuge), "Blocked lee of the rib at " + refuge);
+                var ray = sea.clip(new ClipContext(mouth, refuge.getCenter(), ClipContext.Block.COLLIDER,
+                        ClipContext.Fluid.NONE, observer));
+                helper.assertTrue(ray.getType() == HitResult.Type.BLOCK && ray.getBlockPos().closerThan(rib, 4),
+                        "Rib does not protect " + refuge);
                 helper.assertTrue(sea.isWaterAt(pocket.below()) && sea.isEmptyBlock(pocket)
                         && sea.isEmptyBlock(pocket.above(2)), "Flooded refuge at " + pocket);
             }

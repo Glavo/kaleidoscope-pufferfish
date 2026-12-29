@@ -356,7 +356,8 @@ public final class PufferfishAdvancementGameTests {
         CriteriaTriggers.INVENTORY_CHANGED.trigger(player, player.getInventory(), PufferfishItems.SASHIMI.toStack());
         helper.assertTrue(hasAdvancement(player, "pufferfish_sashimi"), "Sashimi did not grant its advancement");
         boolean aspic = cooking && ModList.get().isLoaded("kaleidoscope_chinesefood");
-        helper.assertTrue((advancement(player, "fish_aspic") != null) == aspic, "Aspic progress has incorrect mod conditions");
+        boolean registered = level.getServer().getAdvancements().get(PufferfishPlease.id("adventure/fish_aspic")) != null;
+        helper.assertTrue(registered == aspic, "Aspic progress has incorrect mod conditions");
         if (aspic) {
             var item = BuiltInRegistries.ITEM.get(PufferfishPlease.id("pufferfish_aspic"));
             CriteriaTriggers.INVENTORY_CHANGED.trigger(player, player.getInventory(), new ItemStack(item));

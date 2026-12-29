@@ -7,6 +7,7 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Objects;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -17,6 +18,7 @@ import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.entity.SpawnPlacements;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.entity.BarrelBlockEntity;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.levelgen.RandomState;
@@ -37,11 +39,15 @@ public final class ShoalFeaturesGameTests {
     /// GameTest uses static entry points.
     private ShoalFeaturesGameTests() {}
 
-    /// Each region must load a distinct water palette and its characteristic material fish.
+    /// All eight regions carry their own colors, characteristic fish, particles and ambient cues.
     @GameTest(template = "empty")
     public static void shoalBiomesHaveDistinctSchools(GameTestHelper helper) {
         var biomes = helper.getLevel().registryAccess().registryOrThrow(Registries.BIOME);
         var colors = new HashSet<Integer>();
+        var haze = new HashSet<Integer>();
+        var sky = new HashSet<Integer>();
+        var fog = new HashSet<Integer>();
+        var moods = new HashSet<String>();
         @Unmodifiable Map<String, String> schools = Map.of(
                 "luminous_shoals", "copper_pufferfish",
                 "emerald_kelp_forest", "exposed_copper_pufferfish",
@@ -53,11 +59,44 @@ public final class ShoalFeaturesGameTests {
                 "starlight_pelagia", "radiant_pufferfish");
         schools.forEach((name, fish) -> {
             var biome = biomes.getOrThrow(ResourceKey.create(Registries.BIOME, PufferfishPlease.id(name)));
-            helper.assertTrue(colors.add(biome.getWaterColor()), "Duplicate water color in " + name);
+            helper.assertTrue(colors.add(biome.getWaterColor()) && haze.add(biome.getWaterFogColor())
+                    && sky.add(biome.getSkyColor()) && fog.add(biome.getFogColor()), "Duplicate biome tint in " + name);
+            var particle = biome.getAmbientParticle().orElseThrow().getOptions().getType();
+            var expected = switch (name) {
+                case "luminous_shoals" -> ParticleTypes.BUBBLE_POP;
+                case "emerald_kelp_forest" -> ParticleTypes.SPORE_BLOSSOM_AIR;
+                case "obsidian_vents" -> ParticleTypes.ASH;
+                case "ossuary" -> ParticleTypes.WHITE_ASH;
+                case "crushing_abyss" -> ParticleTypes.UNDERWATER;
+                case "silent_trench" -> ParticleTypes.WARPED_SPORE;
+                default -> ParticleTypes.END_ROD;
+            };
+            helper.assertTrue(particle == expected, "Wrong ambient particle in " + name);
+            var mood = biome.getAmbientMood().orElseThrow();
+            helper.assertTrue(biome.getAmbientLoop().orElseThrow().isBound() && mood.getTickDelay() > 0
+                    && moods.add(mood.getSoundEvent().unwrapKey().orElseThrow().location().toString()),
+                    "Missing loop or duplicate mood in " + name);
             var entries = biome.getMobSettings().getMobs(MobCategory.WATER_AMBIENT);
             helper.assertTrue(entries.unwrap().stream().anyMatch(entry -> entry.type == PufferfishMobs.VARIANTS.get(fish).entity().get()),
                     "Missing " + fish + " in " + name);
         });
+        helper.succeed();
+    }
+
+    /// Every variant has a nonempty, rotatable structure in the live server registry.
+    @GameTest(template = "empty")
+    public static void outerSeaTemplatesLoad(GameTestHelper helper) {
+        var templates = helper.getLevel().getStructureManager();
+        for (var name : java.util.List.of("kelp_pavilion_intact", "kelp_pavilion_ruined", "kelp_wreck_small",
+                "mirror_arch_wide", "mirror_arch_tall", "ossuary_skull", "ossuary_ribcage", "ossuary_tail",
+                "abyss_pillar_standing", "abyss_pillar_fallen", "trench_bell_intact", "trench_bell_tilted",
+                "sky_islet_crystal", "sky_islet_waterfall")) {
+            var template = templates.get(PufferfishPlease.id("shoal/" + name)).orElseThrow();
+            for (var rotation : Rotation.values()) {
+                var size = template.getSize(rotation);
+                helper.assertTrue(size.getX() > 0 && size.getY() > 0 && size.getZ() > 0, "Empty " + name);
+            }
+        }
         helper.succeed();
     }
 
@@ -90,15 +129,13 @@ public final class ShoalFeaturesGameTests {
             helper.assertTrue(sea.isWaterAt(pos.below()) && sea.isEmptyBlock(pos) && sea.isEmptyBlock(pos.above()),
                     "Blocked surface passage at " + pos);
         }
-        for (int side = -6; side <= 6; side++) {
-            int y = 6 - Math.abs(side);
-            var above = sea.getBlockState(prism.frame(side, y, 0));
-            var below = sea.getBlockState(prism.frame(side, -y - 1, 0));
-            helper.assertTrue(above.is(below.getBlock()) && above.is(Math.abs(side) == 3 ? Blocks.SEA_LANTERN : Blocks.CALCITE),
-                    "Asymmetric mirror frame at " + side);
+        int suspended = 0, submerged = 0;
+        for (int y = 3; y <= 10; y++) {
+            if (sea.getBlockState(prism.frame(0, y, 0)).is(Blocks.AMETHYST_CLUSTER)) suspended++;
+            var point = prism.frame(0, -y - 1, 0);
+            if (sea.getBlockState(point).is(Blocks.AMETHYST_CLUSTER) && sea.isWaterAt(point)) submerged++;
         }
-        helper.assertTrue(sea.getBlockState(prism.frame(0, -5, 0)).is(Blocks.AMETHYST_CLUSTER)
-                && sea.isWaterAt(prism.frame(0, -5, 0)), "Missing submerged crystal");
+        helper.assertTrue(suspended > 0 && submerged == suspended, "Missing reflected crystal pair");
         helper.succeed();
     }
 
@@ -110,9 +147,11 @@ public final class ShoalFeaturesGameTests {
         var center = bell.center();
         helper.assertTrue(sea.getBiome(center).is(PufferfishPlease.id("silent_trench")), "Bell in wrong biome");
         helper.assertTrue(sea.isWaterAt(center.below()) && sea.isEmptyBlock(center) && sea.isEmptyBlock(center.above())
-                && sea.isEmptyBlock(bell.cache().south()), "Flooded or obstructed diving bell");
+                && sea.isEmptyBlock(bell.frame(0, 1, -2)), "Flooded or obstructed diving bell");
+        long seed = sea.getSeed() ^ bell.cache().asLong();
         helper.assertTrue(sea.getBlockEntity(bell.cache()) instanceof BarrelBlockEntity barrel
-                && barrel.saveWithFullMetadata(sea.registryAccess()).getLong("LootTableSeed") == bell.lootSeed(),
+                && barrel.getLootTable() != null && barrel.getLootTable().location().equals(PufferfishPlease.id("chests/silent_trench"))
+                && barrel.getLootTableSeed() == (seed == 0 ? 1 : seed),
                 "Missing or unseeded trench cache");
         for (int side = 0; side < 6; side++) {
             helper.assertTrue(sea.isWaterAt(bell.frame(side, -1, 0)), "Blocked diving bell entrance");
@@ -126,7 +165,7 @@ public final class ShoalFeaturesGameTests {
 
     /// Samples possible streets without loading any rejected chunks.
     private static BlockPos shelter(RandomState terrain, long seed) {
-        for (int x = -32; x <= 32; x++) for (int z = -32; z <= 32; z++) {
+        for (int x = -80; x <= 80; x++) for (int z = -80; z <= 80; z++) {
             var chunk = new ChunkPos(x, z);
             @Nullable var air = ShoalFeatures.shelter(terrain, seed, chunk);
             if (air != null && ShoalFeatures.vault(terrain, seed, chunk) == null) return air;
@@ -147,64 +186,45 @@ public final class ShoalFeaturesGameTests {
                 helper.assertTrue(sea.getBlockState(pos.below()).is(Blocks.WATER)
                         && sea.getBlockState(pos.below(2)).is(Blocks.WATER), "Blocked approach below " + pos);
             }
-            int ceiling = radius == 3 ? 0 : 4 - radius;
-            for (int y = 0; y < ceiling; y++) {
-                helper.assertTrue(sea.isEmptyBlock(pos.above(y)), "Flooded air pocket at " + pos.above(y));
+            for (int y = 0; y < 3; y++) {
+                var point = pos.above(y);
+                if (radius < 3) helper.assertTrue(sea.isEmptyBlock(point), "Flooded air pocket at " + point);
+                else helper.assertTrue(sea.getBlockState(point).isCollisionShapeFullBlock(sea, point), "Open wall at " + point);
             }
-            for (int y = ceiling; y <= 5 - radius; y++) {
-                var wall = pos.above(y);
-                helper.assertTrue(sea.getBlockState(wall).isCollisionShapeFullBlock(sea, wall), "Open roof or window at " + wall);
-            }
+            var roof = pos.above(3);
+            helper.assertTrue(sea.getBlockState(roof).isCollisionShapeFullBlock(sea, roof), "Open roof at " + roof);
         }
         helper.succeed();
     }
 
-    /// Locates an unburied fossil using only terrain samples, without loading candidate chunks.
+    /// The excavation site must cross a chunk seam and still have enough water for ambient schools.
     private static ShoalFeatures.Vault fossil(RandomState terrain, long seed) {
-        for (int x = -24; x <= 24; x++) for (int z = -24; z <= 24; z++) {
+        for (int x = -40; x <= 40; x++) for (int z = -40; z <= 40; z++) {
             @Nullable var vault = ShoalFeatures.vault(terrain, seed, new ChunkPos(x * 2, z * 2));
-            if (vault == null || vault.lootSeed() == 0 || vault.ridge() > 100) continue;
-            var site = ShoalTerrain.site(vault.x(), vault.z());
-            if (Math.hypot(vault.x() - site.x(), vault.z() - site.z()) < 160) continue;
-            boolean clear = true;
-            for (int d = -12; d <= 12; d++) {
-                int px = vault.x() + (vault.acrossX() ? d : 0);
-                int pz = vault.z() + (vault.acrossX() ? 0 : d);
-                if (ShoalTerrain.floor(terrain, px, pz) >= vault.ridge()) clear = false;
-            }
-            var eye = eye(vault);
-            if (ShoalTerrain.floor(terrain, eye.getX(), eye.getZ()) >= eye.getY()) continue;
-            if (clear) return vault;
+            if (vault != null && vault.lootSeed() != 0 && vault.center().getY() < 88) return vault;
         }
-        throw new AssertionError("No unobstructed fossil in the seeded terrain sample");
+        throw new AssertionError("No fossil excavation in the seeded terrain sample");
     }
 
-    /// Uses the socket in the same chunk as the end of the spine.
-    private static BlockPos eye(ShoalFeatures.Vault vault) {
-        int lateral = (vault.acrossX() ? vault.z() : vault.x()) & 15;
-        int side = lateral < 8 ? 2 : -2;
-        return new BlockPos(vault.x() + (vault.acrossX() ? 11 : side), vault.ridge() - 3,
-                vault.z() + (vault.acrossX() ? side : 11));
-    }
-
-    /// Two neighboring chunks must agree on the spine, its loot seed and deep-water spawning.
+    /// Independent chunk slices join the bent spine and preserve the brushable block below it.
     @GameTest(template = "empty", timeoutTicks = 200)
     public static void shoalFossilsCrossChunkBoundaries(GameTestHelper helper) {
         var level = Objects.requireNonNull(helper.getLevel().getServer().getLevel(PelagicShoal.LEVEL));
-        var terrain = level.getChunkSource().randomState();
-        var vault = fossil(terrain, level.getSeed());
-        for (int d = -12; d <= 12; d++) {
-            var pos = new BlockPos(vault.x() + (vault.acrossX() ? d : 0), vault.ridge() + 1,
-                    vault.z() + (vault.acrossX() ? 0 : d));
-            helper.assertTrue(level.getBlockState(pos).is(d % 5 == 0 ? Blocks.SEA_LANTERN : Blocks.BONE_BLOCK),
-                    "Discontinuous fossil spine at " + pos);
+        var vault = fossil(level.getChunkSource().randomState(), level.getSeed());
+        for (int along = -6; along <= 6; along++) {
+            boolean spine = false;
+            for (int y = 6; y <= 10; y++) for (int side = -2; side <= 2; side++) {
+                var state = level.getBlockState(vault.at(along, y, side));
+                helper.assertTrue(!state.is(Blocks.SEA_LANTERN), "A lantern interrupts the fossil");
+                if (state.is(Blocks.BONE_BLOCK)) spine = true;
+            }
+            helper.assertTrue(spine, "Discontinuous fossil spine at " + along);
         }
-        helper.assertTrue(level.getBlockState(eye(vault)).is(Blocks.SEA_LANTERN), "Missing recessed skull light");
-        var pos = new BlockPos(vault.x(), vault.bed() + 1, vault.z());
+        var pos = vault.center().above();
         helper.assertTrue(level.getBlockEntity(pos) instanceof AncientPrismarineBlockEntity relic
                 && relic.saveWithFullMetadata(level.registryAccess()).getLong("LootTableSeed") == vault.lootSeed(),
                 "Missing or unseeded fossil excavation");
-        var deep = new BlockPos(vault.x(), 108, vault.z());
+        var deep = pos.atY(108);
         var iron = PufferfishMobs.VARIANTS.get("iron_pufferfish");
         var rolls = RandomSource.create(74392L);
         var expected = RandomSource.create(74392L);

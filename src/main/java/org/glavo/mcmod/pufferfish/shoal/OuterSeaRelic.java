@@ -4,140 +4,101 @@
 package org.glavo.mcmod.pufferfish.shoal;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
-import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.WorldGenLevel;
-import net.minecraft.world.level.block.BarrelBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.BubbleColumnBlock;
-import net.minecraft.world.level.block.entity.BarrelBlockEntity;
+import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.levelgen.RandomState;
-import net.minecraft.world.level.storage.loot.LootTable;
-import org.glavo.mcmod.pufferfish.PufferfishPlease;
+import org.glavo.mcmod.pufferfish.worldgen.MarineStructureTemplate;
 import org.jetbrains.annotations.NotNullByDefault;
 import org.jetbrains.annotations.Nullable;
 
 import static java.lang.Math.abs;
-import static java.lang.Math.max;
 import static net.minecraft.world.level.block.Blocks.*;
 
-/// A waterline mirror or a trench diving bell, fully contained within its generating chunk.
+/// A waterline mirror or trench diving bell, fully contained within its generating chunk.
 @NotNullByDefault
-record OuterSeaRelic(BlockPos center, boolean mirror, boolean acrossX, long lootSeed) {
-    /// Salvage found inside the dry chamber.
-    private static final ResourceKey<LootTable> CACHE = ResourceKey.create(Registries.LOOT_TABLE,
-            PufferfishPlease.id("chests/silent_trench"));
-
-    /// Accepts only unoccupied terrain with enough room for every support and the full swimming lane.
+record OuterSeaRelic(BlockPos center, boolean mirror, Rotation rotation, boolean alternate) {
+    /// Chooses a level patch with clearance for both the rotating template and a safe swimming lane.
     static @Nullable OuterSeaRelic locate(RandomState terrain, long seed, ChunkPos chunk) {
         var random = RandomSource.create(seed ^ Mth.getSeed(chunk.x, 4, chunk.z));
         if (random.nextInt(8) != 0) return null;
-        int x = chunk.getMiddleBlockX() + random.nextInt(3) - 1;
-        int z = chunk.getMiddleBlockZ() + random.nextInt(3) - 1;
+        int x = chunk.getMiddleBlockX(), z = chunk.getMiddleBlockZ();
         String region = ShoalTerrain.region(terrain, x, z);
         boolean mirror = region.equals("mirror_sea");
         if (!mirror && !region.equals("silent_trench")) return null;
         if (ShoalTerrain.site(x, z).nearPool(x, z)) return null;
         int low = Integer.MAX_VALUE, high = Integer.MIN_VALUE;
-        for (int dx = -6; dx <= 6; dx++) for (int dz = -6; dz <= 6; dz++) {
+        for (int dx = -7; dx <= 7; dx++) for (int dz = -7; dz <= 7; dz++) {
             int bx = x + dx, bz = z + dz;
             if (ShoalTerrain.reserved(bx, bz)) return null;
             int bed = ShoalTerrain.floor(terrain, bx, bz);
-            high = max(high, bed);
+            high = Math.max(high, bed);
             low = Math.min(low, bed);
-            if (mirror ? low < 106 || high > 120 : high > 48 || high - low > 16) return null;
+            if (mirror ? low < 109 || high > 128 : high > 62 || high - low > 24) return null;
         }
-        return new OuterSeaRelic(new BlockPos(x, mirror ? 128 : high + 4, z), mirror, random.nextBoolean(), random.nextLong());
+        return new OuterSeaRelic(new BlockPos(x, mirror ? 128 : high + 4, z), mirror, Rotation.getRandom(random), random.nextBoolean());
     }
 
-    /// Builds in the terrain volume checked by the location pass.
-    void build(WorldGenLevel level, RandomState terrain) {
-        if (mirror) prism(level, terrain);
-        else bell(level, terrain);
-    }
-
-    /// Turns the mirror to face one of the two horizontal axes.
+    /// Transforms a local offset from the midpoint of the entrance into a world position.
     BlockPos frame(int side, int height, int depth) {
-        return acrossX ? center.offset(side, height, depth) : center.offset(depth, height, side);
+        return center.offset(new BlockPos(side, height, depth).rotate(rotation));
     }
 
-    /// Only the prism rises above sea level. Neither structure replaces existing terrain.
-    private static void put(WorldGenLevel level, BlockPos pos, Block block) {
-        if (level.getBlockState(pos).is(WATER) || pos.getY() >= 128 && level.isEmptyBlock(pos)) {
-            level.setBlock(pos, block.defaultBlockState(), Block.UPDATE_CLIENTS);
-        }
-    }
-
-    /// Reflects the frame in the surface between Y=127 and Y=128, leaving its middle clear for boats.
-    private void prism(WorldGenLevel level, RandomState terrain) {
-        for (int side = -6; side <= 6; side++) {
-            int radius = abs(side);
-            for (int dy = max(0, 5 - radius); dy <= 6 - radius; dy++) {
-                Block stone = radius == 3 && dy == 3 ? SEA_LANTERN : radius + dy == 6 ? CALCITE
-                        : radius == 0 ? BUDDING_AMETHYST : AMETHYST_BLOCK;
-                put(level, frame(side, dy, 0), stone);
-                put(level, frame(side, -dy - 1, 0), stone);
-                if (radius + dy == 6 && radius > 0 && radius < 6) {
-                    for (int depth = -1; depth <= 1; depth += 2) {
-                        put(level, frame(side, dy, depth), LIGHT_BLUE_STAINED_GLASS);
-                        put(level, frame(side, -dy - 1, depth), LIGHT_BLUE_STAINED_GLASS);
-                    }
-                }
-            }
-            if (radius > 1) continue;
-            var foot = frame(side, -7 + radius, 0);
-            int bed = ShoalTerrain.floor(terrain, foot.getX(), foot.getZ());
-            for (int y = bed + 1; y < foot.getY(); y++) put(level, foot.atY(y), radius == 0 ? AMETHYST_BLOCK : CALCITE);
-        }
-        for (var facing : Direction.Plane.VERTICAL) {
-            boolean submerged = facing == Direction.UP;
-            var tip = frame(0, submerged ? -5 : 4, 0);
-            var crystal = AMETHYST_CLUSTER.defaultBlockState().setValue(BlockStateProperties.FACING, facing)
-                    .setValue(BlockStateProperties.WATERLOGGED, submerged);
-            level.setBlock(tip, crystal, Block.UPDATE_CLIENTS);
+    /// Places the decorative shell between terrain preparation and the final escape lift.
+    void build(WorldGenLevel level, RandomState terrain) {
+        var clip = MarineStructureTemplate.clip(level, new ChunkPos(center));
+        if (mirror) {
+            channel(level, terrain);
+            MarineStructureTemplate.place(level, alternate ? "shoal/mirror_arch_wide" : "shoal/mirror_arch_tall",
+                    frame(-7, -11, -3), rotation, clip);
+        } else {
+            MarineStructureTemplate.place(level, alternate ? "shoal/trench_bell_tilted" : "shoal/trench_bell_intact",
+                    frame(-6, -3, -6), rotation, clip);
+            anchors(level, terrain);
         }
     }
 
-    /// Raised windows, a recessed barrel and an open bottom keep the central refuge dry and accessible.
-    private void bell(WorldGenLevel level, RandomState terrain) {
-        for (int dx = -4; dx <= 4; dx++) for (int dz = -4; dz <= 4; dz++) {
-            int radius = max(abs(dx), abs(dz));
-            int reach = abs(dx) + abs(dz);
-            if (reach > 6) continue;
-            var base = center.offset(dx, 0, dz);
-            if (reach == 6 && radius == 3) {
-                int bed = ShoalTerrain.floor(terrain, base.getX(), base.getZ());
-                for (int y = bed + 1; y < base.getY(); y++) put(level, base.atY(y), POLISHED_BLACKSTONE_BRICKS);
-            }
-            for (int dy = 0; dy <= 8 - radius; dy++) {
-                var pos = base.above(dy);
-                if (pos.equals(cache())) continue;
-                Block block;
-                if (radius < 3 && dy < 5 - radius) block = AIR;
-                else if (radius == 3 && dy > 0 && dy < 3 && reach <= 4) block = CYAN_STAINED_GLASS;
-                else if (radius == 4 && dy > 0 && dy < 4) continue;
-                else if (radius == 0 && dy >= 7 || radius == 3 && dy == 0 && reach == 3) block = SEA_LANTERN;
-                else if (dy == 0 || dy == 8 - radius) block = WAXED_OXIDIZED_CUT_COPPER;
-                else block = DEEPSLATE_TILES;
-                put(level, pos, block);
+    /// Scoops a tapered lagoon into the salt flat so the submerged half of the arch is visible.
+    private void channel(WorldGenLevel level, RandomState terrain) {
+        for (int side = -7; side <= 7; side++) for (int depth = -7; depth <= 7; depth++) {
+            var pos = frame(side, 0, depth);
+            int original = ShoalTerrain.floor(terrain, pos.getX(), pos.getZ());
+            int bottom = (alternate ? 119 : 116) + Math.max(0, abs(side) - 4) + Math.max(0, abs(depth) - 2) * 2;
+            if (abs(side) <= 2) bottom = Math.min(124, bottom);
+            bottom = Math.min(original, bottom);
+            if (depth == 0 && abs(side) <= 1) bottom = alternate ? 120 : 117;
+            for (int y = original + 1; y < bottom; y++) level.setBlock(pos.atY(y), CALCITE.defaultBlockState(), Block.UPDATE_CLIENTS);
+            level.setBlock(pos.atY(bottom), SMOOTH_QUARTZ.defaultBlockState(), Block.UPDATE_CLIENTS);
+            for (int y = bottom + 1; y <= original; y++) {
+                level.setBlock(pos.atY(y), (y < 128 ? WATER : AIR).defaultBlockState(), Block.UPDATE_CLIENTS);
             }
         }
-        level.setBlock(cache(), BARREL.defaultBlockState().setValue(BarrelBlock.FACING, Direction.SOUTH), Block.UPDATE_CLIENTS);
-        if (level.getBlockEntity(cache()) instanceof BarrelBlockEntity barrel) barrel.setLootTable(CACHE, lootSeed);
-        // The air column is visible from the surface and provides a route out after a long dive.
+    }
+
+    /// Extends the four chain legs down to the actual trench floor, then starts the return current.
+    private void anchors(WorldGenLevel level, RandomState terrain) {
+        for (int side = -3; side <= 3; side += 6) for (int depth = -3; depth <= 3; depth += 6) {
+            var leg = frame(side, -3, depth);
+            int bed = ShoalTerrain.floor(terrain, leg.getX(), leg.getZ());
+            for (int y = bed + 1; y < leg.getY(); y++) {
+                var state = y <= bed + 2 ? POLISHED_BLACKSTONE_BRICKS.defaultBlockState()
+                        : CHAIN.defaultBlockState().setValue(BlockStateProperties.WATERLOGGED, true);
+                level.setBlock(leg.atY(y), state, Block.UPDATE_CLIENTS);
+            }
+        }
         var lift = frame(6, 0, 0);
         var source = lift.atY(ShoalTerrain.floor(terrain, lift.getX(), lift.getZ()) + 1);
-        put(level, source, SOUL_SAND);
+        level.setBlock(source, SOUL_SAND.defaultBlockState(), Block.UPDATE_CLIENTS);
         BubbleColumnBlock.updateColumn(level, source.above(), SOUL_SAND.defaultBlockState());
     }
 
-    /// The barrel faces into the air pocket on the north wall.
+    /// The embedded barrel faces the dry interior.
     BlockPos cache() {
-        return center.offset(0, 1, -3);
+        return frame(0, 1, -3);
     }
 }

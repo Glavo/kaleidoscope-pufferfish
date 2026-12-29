@@ -1,4 +1,17 @@
 import groovy.json.JsonOutput
+import org.glavo.nbt.io.NBTCodec
+import org.glavo.nbt.io.SNBTCodec
+import org.glavo.nbt.tag.CompoundTag
+import org.gradle.work.ChangeType
+import org.gradle.work.Incremental
+import org.gradle.work.InputChanges
+import java.nio.file.Files
+import java.util.zip.GZIPOutputStream
+
+buildscript {
+    repositories { mavenCentral() }
+    dependencies { classpath("org.glavo:HelloNBT:0.4.0") }
+}
 
 plugins {
     id("java-library")
@@ -171,6 +184,52 @@ val metadataProperties = listOf(
     "mod_id", "mod_name", "mod_license", "mod_version",
     "kaleidoscope_cookery_version_range", "farmers_delight_version_range", "create_version_range"
 ).associateWith { providers.gradleProperty(it).get() }
+
+@CacheableTask
+abstract class CompileStructures : DefaultTask() {
+    @get:Incremental
+    @get:InputDirectory
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val sources: DirectoryProperty
+
+    @get:OutputDirectory
+    abstract val destination: DirectoryProperty
+
+    @TaskAction
+    fun compile(changes: InputChanges) {
+        val snbt = SNBTCodec.of()
+        val nbt = NBTCodec.of()
+        for (change in changes.getFileChanges(sources)) {
+            if (!change.normalizedPath.endsWith(".snbt")) continue
+            val relative = change.normalizedPath.removeSuffix(".snbt") + ".nbt"
+            val target = destination.file(relative).get().asFile
+            if (change.changeType == ChangeType.REMOVED) {
+                Files.deleteIfExists(target.toPath())
+                continue
+            }
+            try {
+                val tag = snbt.readTag(change.file.readText())
+                require(tag is CompoundTag) { "Expected a compound structure tag" }
+                target.parentFile.mkdirs()
+                GZIPOutputStream(target.outputStream().buffered()).use { nbt.writeTag(it, tag) }
+            } catch (error: Exception) {
+                throw GradleException("Cannot compile ${change.normalizedPath}", error)
+            }
+        }
+    }
+}
+
+val generateStructures = tasks.register<CompileStructures>("generateStructures") {
+    sources.set(layout.projectDirectory.dir("src/main/snbt"))
+    destination.set(layout.buildDirectory.dir("generated/resources/structures"))
+}
+
+val generateGameTestStructures = tasks.register<CompileStructures>("generateGameTestStructures") {
+    sources.set(layout.projectDirectory.dir("src/gameTest/snbt"))
+    destination.set(layout.buildDirectory.dir("generated/resources/gameTestStructures"))
+}
+
+gameTest.resources.srcDir(generateGameTestStructures)
 
 val generateModMetadata = tasks.register<ProcessResources>("generateModMetadata") {
     inputs.properties(metadataProperties)
@@ -579,6 +638,7 @@ val generateMaterialFishRecipes = tasks.register<Sync>("generateMaterialFishReci
 }
 
 sourceSets.main {
+    resources.srcDir(generateStructures)
     resources.srcDir(generateMobResources)
     resources.srcDir(generateLampResources)
     resources.srcDir(generateFlailResources)
@@ -593,6 +653,8 @@ sourceSets.main {
     resources.srcDir(generateSkinResources)
 }
 neoForge.ideSyncTask(generateLampResources)
+neoForge.ideSyncTask(generateStructures)
+neoForge.ideSyncTask(generateGameTestStructures)
 neoForge.ideSyncTask(generateMobResources)
 neoForge.ideSyncTask(generateFlailResources)
 neoForge.ideSyncTask(generateModMetadata)

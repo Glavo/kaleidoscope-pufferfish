@@ -15,6 +15,7 @@ import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import org.glavo.mcmod.pufferfish.client.PelagicLeviathanRenderer;
 import org.glavo.mcmod.pufferfish.client.PufferfishFlailHeadRenderer;
 import org.glavo.mcmod.pufferfish.shoal.SovereignBlocks;
+import org.glavo.mcmod.pufferfish.shoal.ShoalAtmosphereClientTest;
 
 @EventBusSubscriber(modid = PufferfishPlease.MODID, value = Dist.CLIENT)
 public final class PufferfishClientSmokeTest {
@@ -37,6 +38,7 @@ public final class PufferfishClientSmokeTest {
         }
     }
 
+    /// Exercises the default resources and both transitions into and out of a test pack.
     @SubscribeEvent
     public static void tick(ClientTickEvent.Post event) {
         Minecraft minecraft = Minecraft.getInstance();
@@ -45,6 +47,7 @@ public final class PufferfishClientSmokeTest {
             return;
         }
         PufferfishResourcesClientTest.verify(minecraft);
+        ShoalAtmosphereClientTest.verify(minecraft);
         checkCopperHalo(minecraft);
         PufferfishDyedTextureClientTest.verify(minecraft, phase == 1);
         RadiantPufferfishClientTest.verify(minecraft);

@@ -6,12 +6,19 @@ package org.glavo.mcmod.pufferfish.worldgen;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.level.levelgen.structure.StructureType;
 import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceType;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProcessorType;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import org.glavo.mcmod.pufferfish.PufferfishPlease;
 
 public final class PufferfishRuins {
+    /// Data-pack processors used by the submerged monuments.
+    private static final DeferredRegister<StructureProcessorType<?>> PROCESSORS =
+            DeferredRegister.create(Registries.STRUCTURE_PROCESSOR, PufferfishPlease.MODID);
+    /// Applies deterministic patina and waterlogging when placing marine modules.
+    static final DeferredHolder<StructureProcessorType<?>, StructureProcessorType<MarineWeatheringProcessor>> WEATHERING =
+            PROCESSORS.register("marine_weathering", () -> () -> MarineWeatheringProcessor.CODEC);
     private static final DeferredRegister<StructureType<?>> STRUCTURES = DeferredRegister.create(Registries.STRUCTURE_TYPE, PufferfishPlease.MODID);
     private static final DeferredRegister<StructurePieceType> PIECES = DeferredRegister.create(Registries.STRUCTURE_PIECE, PufferfishPlease.MODID);
     public static final DeferredHolder<StructureType<?>, StructureType<PufferfishRuinStructure>> TYPE =
@@ -30,5 +37,6 @@ public final class PufferfishRuins {
     public static void register(IEventBus bus) {
         STRUCTURES.register(bus);
         PIECES.register(bus);
+        PROCESSORS.register(bus);
     }
 }

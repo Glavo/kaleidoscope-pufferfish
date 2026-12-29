@@ -7,10 +7,10 @@ import java.util.Arrays;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.NoiseColumn;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.BubbleColumnBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Noises;
 import net.minecraft.world.level.levelgen.RandomState;
+import net.minecraft.world.level.levelgen.synth.NormalNoise;
 import org.jetbrains.annotations.NotNullByDefault;
 
 import static java.lang.Math.abs;
@@ -44,7 +44,7 @@ final class ShoalTerrain {
         /// Includes the outer lip of the island and a narrow surrounding air margin.
         boolean nearPool(int bx, int bz) {
             int dx = bx - poolX(), dz = bz - poolZ();
-            return dx * dx + dz * dz <= 30 * 30;
+            return dx * dx + dz * dz <= 35 * 35;
         }
     }
 
@@ -65,14 +65,21 @@ final class ShoalTerrain {
         return abs(x - site.x) <= 20 && abs(z - site.z) <= 20;
     }
 
-    /// A broad elevation field shared by the terrain and the biome boundaries.
+    /// Warps the continental field rather than comparing unrelated noises along the biome boundary.
     private static double shelf(RandomState random, int x, int z) {
-        return random.getOrCreateNoise(Noises.EROSION).getValue(x * 2.2, 0, z * 2.2);
+        var shift = random.getOrCreateNoise(Noises.SHIFT);
+        double dx = Mth.clamp(shift.getValue(x * 0.18, 0, z * 0.18), -1, 1);
+        double dz = Mth.clamp(shift.getValue(z * 0.18, 37, x * 0.18), -1, 1);
+        return random.getOrCreateNoise(Noises.EROSION).getValue((x + 6 * dx) * 2.2, 0, (z + 6 * dz) * 2.2);
     }
 
-    /// The broadest crests form glass shelves and the deepest troughs form lightless trenches.
+    /// Shares the same warped contours between the biome source and seabed.
     static String region(RandomState random, int x, int z) {
-        double height = shelf(random, x, z);
+        return region(random, x, z, shelf(random, x, z));
+    }
+
+    /// Warm and cold depressions break up the ordinary abyss.
+    private static String region(RandomState random, int x, int z, double height) {
         if (height > 0.39) return "mirror_sea";
         if (height > 0.19) return "luminous_shoals";
         if (height > -0.08) return "emerald_kelp_forest";
@@ -91,88 +98,115 @@ final class ShoalTerrain {
 
     /// Returns the top solid seabed elevation, excluding sky islands and buildings.
     static int floor(RandomState random, int x, int z) {
-        var site = site(x, z);
+        return floor(random, x, z, site(x, z), shelf(random, x, z));
+    }
+
+    /// Models stepped faults, low atolls and the shallow salt beds above the tallest shelves.
+    private static int floor(RandomState random, int x, int z, Site site, double elevation) {
         double distance = Math.hypot(x - site.x, z - site.z);
         double rock = random.getOrCreateNoise(Noises.SURFACE).getValue(x * 2.5, 0, z * 2.5);
-        double elevation = shelf(random, x, z);
         double height = 43 + 76 * ramp(elevation, -0.54, 0.43) + 12 * rock;
-        // Ease into flat glass and steep trench walls without cutting cliffs along biome borders.
-        if (elevation > 0.32) height = Mth.lerp(ramp(elevation, 0.32, 0.46), height, 117 + 2 * rock);
-        if (elevation < -0.38) height = Mth.lerp(ramp(-elevation, 0.38, 0.62), height, 19 + 8 * rock);
+        if (elevation < -0.20) {
+            height = Mth.lerp(ramp(-elevation, 0.38, 0.62), height, 22 + 9 * rock);
+            double step = Math.floor(height / 8);
+            double shelf = 8 * (step + ramp(height / 8 - step, 0.30, 0.70));
+            height = Mth.lerp(0.78 * ramp(-elevation, 0.20, 0.43), height, shelf);
+        } else if (elevation > -0.08) {
+            double salt = 124 + Mth.clamp(rock * 4, -2, 2);
+            if (rock > 0.64) salt += 2 * ramp(rock, 0.64, 0.82);
+            if (elevation < 0.39 && distance > 52 && !site.nearPool(x, z) && !reserved(x, z)) {
+                // Only one flank of a ridge reaches the surface, leaving an open lagoon behind it.
+                double reef = random.getOrCreateNoise(Noises.RIDGE).getValue(x * 2.7, 0, z * 2.7);
+                double crest = ramp(reef, 0.22, 0.57) * ramp(elevation, -0.08, 0.12);
+                height = Mth.lerp(crest, height, 131 + 6 * rock);
+            }
+            height = Mth.lerp(ramp(elevation, 0.31, 0.39), height, salt);
+        }
         if (site.arrival()) {
-            // Coral shoulders slope into a deep, clear channel between the pier and the face.
+            // Preserve the original dry shore and line of sight across the shared basin.
             double rim = 59 + 58 * ramp(distance, 30, 75) + 9 * rock;
             height = Mth.lerp(ramp(distance, 78, 119), rim, height);
             double shore = Math.hypot(x * 0.75, z + 50);
             height = Mth.lerp(ramp(shore, 9, 24), 130, height);
         }
         height = Mth.lerp(ramp(distance, 19, 52), 60, height);
-        int bed = Mth.clamp((int) Math.round(height), 12, site.arrival() && z < -32 && abs(x) < 32 ? 130 : 125);
-        return SovereignCitadel.floor(x, z, bed);
+        boolean pier = site.arrival() && z < -32 && abs(x) < 32;
+        int cap = pier ? 130 : site.nearPool(x, z) || reserved(x, z) ? 125 : 136;
+        return SovereignCitadel.floor(x, z, Mth.clamp((int) Math.round(height), 12, cap));
     }
 
-    /// Colors each formation with a mineable surface over a common stone substrate.
-    private static Block crust(String region, double detail) {
+    /// Chooses a coherent surface band with hard exposed walls and sediment on the gentler slopes.
+    private static Block crust(String region, int bed, int slope, double detail, double grain) {
         return switch (region) {
-            case "luminous_shoals" -> detail > 0.25 ? PRISMARINE : SANDSTONE;
-            case "mirror_sea" -> detail > 0.15 ? SMOOTH_QUARTZ : CALCITE;
-            case "silent_trench" -> detail > 0.15 ? BLACKSTONE : DEEPSLATE;
-            case "emerald_kelp_forest" -> detail > 0 ? MOSS_BLOCK : CLAY;
-            case "obsidian_vents" -> detail > 0.32 ? BLACKSTONE : BASALT;
-            case "ossuary" -> detail > 0.08 ? CALCITE : TUFF;
-            default -> detail > 0.23 ? PRISMARINE : DEEPSLATE;
+            case "luminous_shoals" -> slope > 2 ? PRISMARINE : detail > 0.40 ? SMOOTH_SANDSTONE
+                    : grain < -0.18 ? SANDSTONE : SAND;
+            case "mirror_sea" -> bed >= 127 ? CALCITE : abs(grain) < 0.035 && detail < -0.17 ? AMETHYST_BLOCK
+                    : detail > 0.18 ? SMOOTH_QUARTZ : grain < -0.26 ? SAND : CALCITE;
+            case "silent_trench" -> detail < -0.13 || bed < 24 && grain < 0.12 ? SCULK
+                    : slope >= 2 ? DEEPSLATE : grain > 0.25 ? TUFF : BLACKSTONE;
+            case "emerald_kelp_forest" -> slope > 2 ? TUFF : bed > 126 ? SAND : detail < -0.29 ? CLAY
+                    : grain > 0.46 ? MOSSY_COBBLESTONE : grain < -0.3 ? GRAVEL : bed < 91 ? MUD : MOSS_BLOCK;
+            case "obsidian_vents" -> grain > 0.72 ? CRYING_OBSIDIAN : abs(grain) < 0.028 && detail < 0 ? MAGMA_BLOCK
+                    : slope > 2 ? BLACKSTONE : detail < -0.18 ? POLISHED_BASALT : BASALT;
+            case "ossuary" -> slope >= 2 ? TUFF : detail > 0.28 ? CALCITE : grain < -0.22 ? MUD : GRAVEL;
+            default -> slope > 2 ? DEEPSLATE : detail > 0.31 ? PRISMARINE : grain < -0.13 ? TUFF : DARK_PRISMARINE;
         };
+    }
+
+    /// Keeps solid rock under loose sediment, including above the roof of a flooded hollow.
+    private static Block foundation(Block surface) {
+        if (surface == SAND) return SANDSTONE;
+        if (surface == GRAVEL || surface == MUD || surface == MOSS_BLOCK) return TUFF;
+        if (surface == SCULK) return DEEPSLATE;
+        if (surface == MAGMA_BLOCK || surface == CRYING_OBSIDIAN) return BASALT;
+        return surface;
+    }
+
+    /// Combines winding fissures with broad grottoes. Positive values indicate open water.
+    private static double opening(NormalNoise channels, NormalNoise chambers, int x, int y, int z) {
+        double passage = abs(channels.getValue(x * 4.8, y * 6.8, z * 4.8));
+        double hollow = chambers.getValue(x * 1.2, y * 2.4, z * 1.2);
+        return max(hollow - 0.32, 0.11 + hollow * 0.22 - passage);
+    }
+
+    /// Interpolates four-block vertical intervals, retaining bedrock and a two-block roof.
+    private static void carve(BlockState[] blocks, RandomState random, int x, int z, int bed) {
+        var channels = random.getOrCreateNoise(Noises.SPAGHETTI_3D_1);
+        var chambers = random.getOrCreateNoise(Noises.CAVE_CHEESE);
+        double from = opening(channels, chambers, x, 14, z);
+        for (int start = 14; start <= bed - 2; start += 4) {
+            double to = opening(channels, chambers, x, start + 4, z);
+            for (int i = 0; i < 4 && start + i <= bed - 2; i++) {
+                if (Mth.lerp(i * 0.25, from, to) > 0) blocks[start + i] = WATER.defaultBlockState();
+            }
+            from = to;
+        }
     }
 
     /// Returns the same column for generation, height samples and structure suitability queries.
     static NoiseColumn column(RandomState random, int x, int z) {
-        int bed = floor(random, x, z);
+        var site = site(x, z);
+        double elevation = shelf(random, x, z);
+        int bed = floor(random, x, z, site, elevation);
+        boolean protectedArea = reserved(x, z);
         String region = SovereignCitadel.reserved(x, z) ? "silent_trench"
-                : reserved(x, z) ? (bed > 94 ? "luminous_shoals" : "crushing_abyss") : region(random, x, z);
+                : protectedArea ? (bed > 94 ? "luminous_shoals" : "crushing_abyss") : region(random, x, z, elevation);
         double detail = random.getOrCreateNoise(Noises.SURFACE_SECONDARY).getValue(x, 0, z);
+        double grain = random.getOrCreateNoise(Noises.SURFACE).getValue(x * 5, 61, z * 5);
+        int slope = protectedArea ? 0 : max(abs(bed - floor(random, x + 1, z)), abs(bed - floor(random, x, z + 1)));
+        var surface = crust(region, bed, slope, detail, grain);
         var blocks = new BlockState[256];
         blocks[0] = BEDROCK.defaultBlockState();
         Arrays.fill(blocks, 1, bed - 3, STONE.defaultBlockState());
-        Arrays.fill(blocks, bed - 3, bed + 1, crust(region, detail).defaultBlockState());
-        if (region.equals("mirror_sea")) {
-            blocks[bed] = (detail < -0.32 ? CYAN_STAINED_GLASS : LIGHT_BLUE_STAINED_GLASS).defaultBlockState();
-        } else if (region.equals("silent_trench") && detail < -0.24) {
-            blocks[bed] = SCULK.defaultBlockState();
-        }
+        Arrays.fill(blocks, bed - 3, bed, foundation(surface).defaultBlockState());
+        blocks[bed] = surface.defaultBlockState();
         if (bed < 127) Arrays.fill(blocks, bed + 1, 128, WATER.defaultBlockState());
         Arrays.fill(blocks, max(128, bed + 1), blocks.length, AIR.defaultBlockState());
-        var site = site(x, z);
-        if (site.nearPool(x, z)) pool(blocks, x - site.poolX(), z - site.poolZ(), detail);
+        if (site.nearPool(x, z)) SkyArchipelago.pool(blocks, x - site.poolX(), z - site.poolZ(), detail);
+        else if (!protectedArea && (bed < 92 || region.equals("obsidian_vents") || region.equals("crushing_abyss")
+                || region.equals("silent_trench")) && !reserved(x - 6, z) && !reserved(x + 6, z)
+                && !reserved(x, z - 6) && !reserved(x, z + 6)) carve(blocks, random, x, z, bed);
         return new NoiseColumn(0, blocks);
-    }
-
-    /// Carves a stone-backed lake with a sealed glass water lift and a permanent bubble lane.
-    private static void pool(BlockState[] blocks, int x, int z, double detail) {
-        int r = max(abs(x), abs(z));
-        if (r <= 3) {
-            if (r == 3) {
-                Arrays.fill(blocks, 127, 201, CYAN_STAINED_GLASS.defaultBlockState());
-                for (int y = 127; y <= 201; y += 12) {
-                    blocks[y] = (x == 0 || z == 0 ? SEA_LANTERN : WAXED_CUT_COPPER).defaultBlockState();
-                }
-                Arrays.fill(blocks, 201, 208, WATER.defaultBlockState());
-            } else if (x == 2 && z == 0) {
-                blocks[124] = SOUL_SAND.defaultBlockState();
-                Arrays.fill(blocks, 125, 208, BUBBLE_COLUMN.defaultBlockState().setValue(BubbleColumnBlock.DRAG_DOWN, false));
-            } else {
-                Arrays.fill(blocks, 128, 208, WATER.defaultBlockState());
-            }
-            return;
-        }
-        double radius = Math.hypot(x, z);
-        detail = Mth.clamp(detail, -1, 1);
-        if (radius > 25 + detail * 3) return;
-        int base = 181 + (int) (radius * 0.85 + detail * 3);
-        int rim = radius >= 19 ? 210 + (int) (detail * 2) : 199 + (int) (radius * 0.27);
-        Arrays.fill(blocks, base, rim, DARK_PRISMARINE.defaultBlockState());
-        blocks[base] = (x % 7 == 0 && z % 7 == 0 ? SEA_LANTERN : PRISMARINE).defaultBlockState();
-        blocks[rim] = (radius >= 19 ? CALCITE : PRISMARINE_BRICKS).defaultBlockState();
-        if (rim < 207) Arrays.fill(blocks, rim + 1, 208, WATER.defaultBlockState());
     }
 
     /// Column functions are stateless.

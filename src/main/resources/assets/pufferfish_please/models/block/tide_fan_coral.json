@@ -1,16 +1,70 @@
 {
   "parent": "minecraft:block/block",
-  "ambientocclusion": false,
   "render_type": "minecraft:cutout",
+  "ambientocclusion": false,
   "textures": {
     "particle": "#fan",
-    "fan": "minecraft:block/horn_coral_fan",
-    "tip": "minecraft:block/horn_coral"
+    "fan": "pufferfish_please:block/tide_fan_coral",
+    "tips": "pufferfish_please:block/tide_fan_coral_light"
   },
   "elements": [
-    {"from":[0,0,8],"to":[16,14,8],"rotation":{"origin":[8,0,8],"axis":"y","angle":45},"faces":{"north":{"uv":[0,0,16,16],"texture":"#fan"},"south":{"uv":[16,0,0,16],"texture":"#fan"}}},
-    {"from":[0,0,8],"to":[16,14,8],"rotation":{"origin":[8,0,8],"axis":"y","angle":-45},"faces":{"north":{"uv":[0,0,16,16],"texture":"#fan"},"south":{"uv":[16,0,0,16],"texture":"#fan"}}},
-    {"from":[1,2,8],"to":[15,16,8],"rotation":{"origin":[8,0,8],"axis":"y","angle":22.5},"faces":{"north":{"uv":[0,0,16,16],"texture":"#tip"},"south":{"uv":[16,0,0,16],"texture":"#tip"}}},
-    {"from":[1,2,8],"to":[15,16,8],"rotation":{"origin":[8,0,8],"axis":"y","angle":-22.5},"faces":{"north":{"uv":[0,0,16,16],"texture":"#tip"},"south":{"uv":[16,0,0,16],"texture":"#tip"}}}
+    {
+      "from": [0, 0, 8],
+      "to": [16, 16, 8],
+      "rotation": {
+        "origin": [8, 0, 8],
+        "axis": "y",
+        "angle": -45
+      },
+      "shade": false,
+      "faces": {
+        "north": { "texture": "#fan", "uv": [0, 0, 16, 16] },
+        "south": { "texture": "#fan", "uv": [16, 0, 0, 16] }
+      }
+    },
+    {
+      "from": [0, 0, 7.975],
+      "to": [16, 16, 8.025],
+      "rotation": {
+        "origin": [8, 0, 8],
+        "axis": "y",
+        "angle": -45
+      },
+      "neoforge_data": { "block_light": 15, "ambient_occlusion": false },
+      "shade": false,
+      "faces": {
+        "north": { "texture": "#tips", "uv": [0, 0, 16, 16] },
+        "south": { "texture": "#tips", "uv": [16, 0, 0, 16] }
+      }
+    },
+    {
+      "from": [0, 0, 8],
+      "to": [16, 16, 8],
+      "rotation": {
+        "origin": [8, 0, 8],
+        "axis": "y",
+        "angle": 45
+      },
+      "shade": false,
+      "faces": {
+        "north": { "texture": "#fan", "uv": [0, 0, 16, 16] },
+        "south": { "texture": "#fan", "uv": [16, 0, 0, 16] }
+      }
+    },
+    {
+      "from": [0, 0, 7.975],
+      "to": [16, 16, 8.025],
+      "rotation": {
+        "origin": [8, 0, 8],
+        "axis": "y",
+        "angle": 45
+      },
+      "neoforge_data": { "block_light": 15, "ambient_occlusion": false },
+      "shade": false,
+      "faces": {
+        "north": { "texture": "#tips", "uv": [0, 0, 16, 16] },
+        "south": { "texture": "#tips", "uv": [16, 0, 0, 16] }
+      }
+    }
   ]
 }

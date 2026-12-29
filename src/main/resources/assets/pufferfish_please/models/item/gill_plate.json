@@ -1,59 +1,6 @@
 {
-  "parent": "minecraft:block/block",
-  "gui_light": "front",
-  "display": {
-    "gui": {
-      "rotation": [
-        0,
-        15,
-        -28
-      ],
-      "scale": [
-        1.03,
-        1.03,
-        1.03
-      ]
-    },
-    "ground": {
-      "rotation": [
-        0,
-        0,
-        15
-      ],
-      "translation": [
-        0,
-        3,
-        0
-      ],
-      "scale": [
-        0.6,
-        0.6,
-        0.6
-      ]
-    }
-  },
+  "parent": "minecraft:item/generated",
   "textures": {
-    "particle": "#rim",
-    "rim": "minecraft:block/cut_copper",
-    "shell": "minecraft:block/oxidized_copper",
-    "pearl": "minecraft:block/sea_lantern"
-  },
-  "elements": [
-    {"from":[6,1,7.4],"to":[10,2,8.6],"faces":{"up":{"texture":"#rim"},"down":{"texture":"#rim"},"north":{"texture":"#rim"},"south":{"texture":"#rim"},"east":{"texture":"#rim"},"west":{"texture":"#rim"}}},
-    {"from":[4,2,7.4],"to":[12,4,8.6],"faces":{"up":{"texture":"#rim"},"down":{"texture":"#rim"},"north":{"texture":"#rim"},"south":{"texture":"#rim"},"east":{"texture":"#rim"},"west":{"texture":"#rim"}}},
-    {"from":[3,4,7.4],"to":[13,8,8.6],"faces":{"up":{"texture":"#rim"},"down":{"texture":"#rim"},"north":{"texture":"#rim"},"south":{"texture":"#rim"},"east":{"texture":"#rim"},"west":{"texture":"#rim"}}},
-    {"from":[4,8,7.4],"to":[12,11,8.6],"faces":{"up":{"texture":"#rim"},"down":{"texture":"#rim"},"north":{"texture":"#rim"},"south":{"texture":"#rim"},"east":{"texture":"#rim"},"west":{"texture":"#rim"}}},
-    {"from":[5,11,7.4],"to":[11,13,8.6],"faces":{"up":{"texture":"#rim"},"down":{"texture":"#rim"},"north":{"texture":"#rim"},"south":{"texture":"#rim"},"east":{"texture":"#rim"},"west":{"texture":"#rim"}}},
-    {"from":[7,13,7.4],"to":[9,15,8.6],"faces":{"up":{"texture":"#rim"},"down":{"texture":"#rim"},"north":{"texture":"#rim"},"south":{"texture":"#rim"},"east":{"texture":"#rim"},"west":{"texture":"#rim"}}},
-    {"from":[5,3,7.3],"to":[11,5,8.7],"faces":{"up":{"texture":"#shell"},"down":{"texture":"#shell"},"north":{"texture":"#shell"},"south":{"texture":"#shell"},"east":{"texture":"#shell"},"west":{"texture":"#shell"}}},
-    {"from":[4,5,7.3],"to":[12,7,8.7],"faces":{"up":{"texture":"#shell"},"down":{"texture":"#shell"},"north":{"texture":"#shell"},"south":{"texture":"#shell"},"east":{"texture":"#shell"},"west":{"texture":"#shell"}}},
-    {"from":[5,7,7.3],"to":[11,10,8.7],"faces":{"up":{"texture":"#shell"},"down":{"texture":"#shell"},"north":{"texture":"#shell"},"south":{"texture":"#shell"},"east":{"texture":"#shell"},"west":{"texture":"#shell"}}},
-    {"from":[6,10,7.3],"to":[10,12,8.7],"faces":{"up":{"texture":"#shell"},"down":{"texture":"#shell"},"north":{"texture":"#shell"},"south":{"texture":"#shell"},"east":{"texture":"#shell"},"west":{"texture":"#shell"}}},
-    {"from":[7,12,7.3],"to":[9,13,8.7],"faces":{"up":{"texture":"#shell"},"down":{"texture":"#shell"},"north":{"texture":"#shell"},"south":{"texture":"#shell"},"east":{"texture":"#shell"},"west":{"texture":"#shell"}}},
-    {"from":[7,3,7.2],"to":[9,12,8.8],"faces":{"up":{"texture":"#pearl"},"down":{"texture":"#pearl"},"north":{"texture":"#pearl"},"south":{"texture":"#pearl"},"east":{"texture":"#pearl"},"west":{"texture":"#pearl"}}},
-    {"from":[5,6,7.2],"to":[7,7,8.8],"faces":{"up":{"texture":"#pearl"},"down":{"texture":"#pearl"},"north":{"texture":"#pearl"},"south":{"texture":"#pearl"},"east":{"texture":"#pearl"},"west":{"texture":"#pearl"}}},
-    {"from":[9,6,7.2],"to":[11,7,8.8],"faces":{"up":{"texture":"#pearl"},"down":{"texture":"#pearl"},"north":{"texture":"#pearl"},"south":{"texture":"#pearl"},"east":{"texture":"#pearl"},"west":{"texture":"#pearl"}}},
-    {"from":[6,8,7.2],"to":[7,9,8.8],"faces":{"up":{"texture":"#pearl"},"down":{"texture":"#pearl"},"north":{"texture":"#pearl"},"south":{"texture":"#pearl"},"east":{"texture":"#pearl"},"west":{"texture":"#pearl"}}},
-    {"from":[9,8,7.2],"to":[10,9,8.8],"faces":{"up":{"texture":"#pearl"},"down":{"texture":"#pearl"},"north":{"texture":"#pearl"},"south":{"texture":"#pearl"},"east":{"texture":"#pearl"},"west":{"texture":"#pearl"}}}
-  ]
+    "layer0": "pufferfish_please:item/gill_plate"
+  }
 }

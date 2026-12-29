@@ -30,6 +30,7 @@ import org.glavo.mcmod.pufferfish.client.PufferfishFlailHeadRenderer;
 import org.glavo.mcmod.pufferfish.client.PufferfishFlailItemRenderer;
 import org.glavo.mcmod.pufferfish.client.PufferfishTooltips;
 import org.glavo.mcmod.pufferfish.client.PelagicLeviathanRenderer;
+import org.glavo.mcmod.pufferfish.client.PelagicShoalEffects;
 import org.glavo.mcmod.pufferfish.shoal.SovereignBlocks;
 
 @Mod(value = PufferfishPlease.MODID, dist = Dist.CLIENT)
@@ -40,7 +41,11 @@ public class PufferfishPleaseClient {
     private org.glavo.mcmod.pufferfish.client.PufferfishBoatItemRenderer boatRenderer;
     private org.glavo.mcmod.pufferfish.client.DeflatedPufferfishItemRenderer deflatedFishRenderer;
 
+    /// Installs client renderers, resource listeners and the Shoal's atmosphere.
     public PufferfishPleaseClient(IEventBus bus) {
+        var shoal = new PelagicShoalEffects();
+        bus.addListener(shoal::register);
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOW, shoal::renderFog);
         if (ModList.get().isLoaded("create")) {
             CreateClientIntegration.register(bus);
         }

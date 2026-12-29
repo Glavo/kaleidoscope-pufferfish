@@ -12,6 +12,13 @@ Run commands from the repository root (`gradlew.bat` on Windows, `./gradlew` els
 
 Server tests use `build/test-runs/server`; client smoke tests use `build/test-runs/client`. These runs are isolated from development saves, configuration and manually installed mods in `run/`. No init script is needed. Resource-pack fixtures are reused under the client test directory and removed by `clean`.
 
+## Structure templates
+
+Edit the SNBT files under `src/main/snbt/data/pufferfish_please/structure/` for world generation and
+`src/gameTest/snbt/data/pufferfish_please/structure/` for test fixtures. Gradle runs `generateStructures`
+and `generateGameTestStructures` with HelloNBT before processing the corresponding resources.
+Only the compressed production NBT files ship in the mod.
+
 ## Manual rank testing
 
 With operator permission level 2, hold a single pufferfish, bucket or variant-derived item and run:

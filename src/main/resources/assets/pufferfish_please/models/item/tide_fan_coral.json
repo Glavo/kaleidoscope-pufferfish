@@ -1,3 +1,6 @@
 {
-  "parent": "pufferfish_please:block/tide_fan_coral"
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "pufferfish_please:block/tide_fan_coral"
+  }
 }
