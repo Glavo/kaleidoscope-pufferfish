@@ -25,7 +25,7 @@ import org.jetbrains.annotations.Unmodifiable;
 /// Samples the same seeded shelves as the terrain, with a separate biome for the sky pools.
 @NotNullByDefault
 final class ShoalBiomes extends BiomeSource {
-    /// Resolves the six required biome holders in the world's data pack registry.
+    /// Resolves the required biome holders in the world's data pack registry.
     static final MapCodec<ShoalBiomes> MAP_CODEC = RecordCodecBuilder.mapCodec(instance ->
             instance.group(RegistryOps.retrieveGetter(Registries.BIOME)).apply(instance, ShoalBiomes::new));
 
@@ -38,7 +38,7 @@ final class ShoalBiomes extends BiomeSource {
     /// Resolves each region once per world.
     private ShoalBiomes(HolderGetter<Biome> registry) {
         regions = Stream.of("luminous_shoals", "emerald_kelp_forest", "crushing_abyss", "ossuary",
-                "obsidian_vents", "starlight_pelagia").collect(java.util.stream.Collectors.toUnmodifiableMap(
+                "obsidian_vents", "starlight_pelagia", "mirror_sea", "silent_trench").collect(java.util.stream.Collectors.toUnmodifiableMap(
                 name -> name, name -> registry.getOrThrow(ResourceKey.create(Registries.BIOME, PufferfishPlease.id(name)))));
     }
 
@@ -53,7 +53,7 @@ final class ShoalBiomes extends BiomeSource {
         return MAP_CODEC;
     }
 
-    /// Includes all six biomes even before the generator receives the world seed.
+    /// Includes all biomes even before the generator receives the world seed.
     @Override
     protected Stream<Holder<Biome>> collectPossibleBiomes() {
         return regions.values().stream();
@@ -64,6 +64,7 @@ final class ShoalBiomes extends BiomeSource {
     public Holder<Biome> getNoiseBiome(int x, int y, int z, Climate.Sampler sampler) {
         int bx = QuartPos.toBlock(x), by = QuartPos.toBlock(y), bz = QuartPos.toBlock(z);
         if (by >= 176 && ShoalTerrain.site(bx, bz).nearPool(bx, bz)) return regions.get("starlight_pelagia");
+        if (SovereignCitadel.reserved(bx, bz)) return regions.get("silent_trench");
         @Nullable RandomState state = random;
         if (state == null) return regions.get("luminous_shoals");
         if (ShoalTerrain.reserved(bx, bz)) return regions.get(by < 96 ? "crushing_abyss" : "luminous_shoals");

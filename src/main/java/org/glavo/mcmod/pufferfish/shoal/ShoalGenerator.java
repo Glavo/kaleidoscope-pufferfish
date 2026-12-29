@@ -93,6 +93,7 @@ final class ShoalGenerator extends ChunkGenerator {
         super.applyBiomeDecoration(level, chunk, structures);
         ShoalFeatures.decorate(level, chunk.getPos());
         CrownReef.decorate(level, chunk.getPos());
+        SovereignCitadel.decorate(level, chunk.getPos());
     }
 
     /// Surface materials are already included in the base column.

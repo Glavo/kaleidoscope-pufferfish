@@ -57,8 +57,9 @@ final class ShoalTerrain {
                 cz * SPACING + 8 + (int) ((offset >> 12) % 76));
     }
 
-    /// Excludes the arrival basin and puzzle chambers from unrelated decorations.
+    /// Excludes the arrival basin, puzzle chambers and citadel approach from unrelated decorations.
     static boolean reserved(int x, int z) {
+        if (SovereignCitadel.reserved(x, z) || SovereignCitadel.trail(x, z)) return true;
         if (abs(x) <= 96 && abs(z) <= 96) return true;
         var site = site(x, z);
         return abs(x - site.x) <= 20 && abs(z - site.z) <= 20;
@@ -69,11 +70,13 @@ final class ShoalTerrain {
         return random.getOrCreateNoise(Noises.EROSION).getValue(x * 2.2, 0, z * 2.2);
     }
 
-    /// Chooses shallow reefs and forests by depth, and separates the two deep specialties by temperature.
+    /// The broadest crests form glass shelves and the deepest troughs form lightless trenches.
     static String region(RandomState random, int x, int z) {
         double height = shelf(random, x, z);
+        if (height > 0.39) return "mirror_sea";
         if (height > 0.19) return "luminous_shoals";
         if (height > -0.08) return "emerald_kelp_forest";
+        if (height < -0.43) return "silent_trench";
         double heat = random.getOrCreateNoise(Noises.TEMPERATURE).getValue(x * 5.5, 0, z * 5.5);
         if (heat > 0.22) return "obsidian_vents";
         if (heat < -0.22) return "ossuary";
@@ -91,7 +94,11 @@ final class ShoalTerrain {
         var site = site(x, z);
         double distance = Math.hypot(x - site.x, z - site.z);
         double rock = random.getOrCreateNoise(Noises.SURFACE).getValue(x * 2.5, 0, z * 2.5);
-        double height = 43 + 76 * ramp(shelf(random, x, z), -0.54, 0.43) + 12 * rock;
+        double elevation = shelf(random, x, z);
+        double height = 43 + 76 * ramp(elevation, -0.54, 0.43) + 12 * rock;
+        // Ease into flat glass and steep trench walls without cutting cliffs along biome borders.
+        if (elevation > 0.32) height = Mth.lerp(ramp(elevation, 0.32, 0.46), height, 117 + 2 * rock);
+        if (elevation < -0.38) height = Mth.lerp(ramp(-elevation, 0.38, 0.62), height, 19 + 8 * rock);
         if (site.arrival()) {
             // Coral shoulders slope into a deep, clear channel between the pier and the face.
             double rim = 59 + 58 * ramp(distance, 30, 75) + 9 * rock;
@@ -100,13 +107,16 @@ final class ShoalTerrain {
             height = Mth.lerp(ramp(shore, 9, 24), 130, height);
         }
         height = Mth.lerp(ramp(distance, 19, 52), 60, height);
-        return Mth.clamp((int) Math.round(height), 28, site.arrival() && z < -32 && abs(x) < 32 ? 130 : 125);
+        int bed = Mth.clamp((int) Math.round(height), 12, site.arrival() && z < -32 && abs(x) < 32 ? 130 : 125);
+        return SovereignCitadel.floor(x, z, bed);
     }
 
     /// Colors each formation with a mineable surface over a common stone substrate.
     private static Block crust(String region, double detail) {
         return switch (region) {
             case "luminous_shoals" -> detail > 0.25 ? PRISMARINE : SANDSTONE;
+            case "mirror_sea" -> detail > 0.15 ? SMOOTH_QUARTZ : CALCITE;
+            case "silent_trench" -> detail > 0.15 ? BLACKSTONE : DEEPSLATE;
             case "emerald_kelp_forest" -> detail > 0 ? MOSS_BLOCK : CLAY;
             case "obsidian_vents" -> detail > 0.32 ? BLACKSTONE : BASALT;
             case "ossuary" -> detail > 0.08 ? CALCITE : TUFF;
@@ -117,12 +127,18 @@ final class ShoalTerrain {
     /// Returns the same column for generation, height samples and structure suitability queries.
     static NoiseColumn column(RandomState random, int x, int z) {
         int bed = floor(random, x, z);
-        String region = reserved(x, z) ? (bed > 94 ? "luminous_shoals" : "crushing_abyss") : region(random, x, z);
+        String region = SovereignCitadel.reserved(x, z) ? "silent_trench"
+                : reserved(x, z) ? (bed > 94 ? "luminous_shoals" : "crushing_abyss") : region(random, x, z);
         double detail = random.getOrCreateNoise(Noises.SURFACE_SECONDARY).getValue(x, 0, z);
         var blocks = new BlockState[256];
         blocks[0] = BEDROCK.defaultBlockState();
         Arrays.fill(blocks, 1, bed - 3, STONE.defaultBlockState());
         Arrays.fill(blocks, bed - 3, bed + 1, crust(region, detail).defaultBlockState());
+        if (region.equals("mirror_sea")) {
+            blocks[bed] = (detail < -0.32 ? CYAN_STAINED_GLASS : LIGHT_BLUE_STAINED_GLASS).defaultBlockState();
+        } else if (region.equals("silent_trench") && detail < -0.24) {
+            blocks[bed] = SCULK.defaultBlockState();
+        }
         if (bed < 127) Arrays.fill(blocks, bed + 1, 128, WATER.defaultBlockState());
         Arrays.fill(blocks, max(128, bed + 1), blocks.length, AIR.defaultBlockState());
         var site = site(x, z);

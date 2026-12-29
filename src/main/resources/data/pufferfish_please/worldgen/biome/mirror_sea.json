@@ -1,0 +1,25 @@
+{
+  "has_precipitation": false,
+  "temperature": 0.6,
+  "downfall": 0.5,
+  "effects": {
+    "fog_color": 12247017,
+    "sky_color": 10015733,
+    "water_color": 6610144,
+    "water_fog_color": 3520956
+  },
+  "carvers": {},
+  "features": [],
+  "spawn_costs": {},
+  "spawners": {
+    "water_ambient": [
+      { "type": "minecraft:tropical_fish", "weight": 9, "minCount": 3, "maxCount": 5 },
+      { "type": "pufferfish_please:oxidized_copper_pufferfish", "weight": 16, "minCount": 2, "maxCount": 4 },
+      { "type": "pufferfish_please:golden_pufferfish", "weight": 6, "minCount": 1, "maxCount": 2 },
+      { "type": "pufferfish_please:diamond_pufferfish", "weight": 12, "minCount": 1, "maxCount": 2 }
+    ],
+    "water_creature": [
+      { "type": "minecraft:dolphin", "weight": 3, "minCount": 1, "maxCount": 2 }
+    ]
+  }
+}

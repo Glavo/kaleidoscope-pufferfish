@@ -36,6 +36,7 @@ public final class PelagicShoal {
         generators.register(bus);
         sources.register(bus);
         TidalBlocks.register(bus);
+        SovereignBlocks.register(bus);
         ShoalGate.register(bus);
         NeoForge.EVENT_BUS.addListener(ShoalCurrents::tick);
         NeoForge.EVENT_BUS.addListener(PelagicShoal::pearlHint);

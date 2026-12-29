@@ -53,10 +53,12 @@ public final class ShoalFeatures {
         var features = new ShoalFeatures(level, chunk);
         @Nullable var vault = vault(features.terrain, level.getSeed(), chunk);
         @Nullable var shelter = vault == null ? shelter(features.terrain, level.getSeed(), chunk) : null;
-        if (vault != null) features.arches(vault);
+        @Nullable var relic = vault == null && shelter == null ? OuterSeaRelic.locate(features.terrain, level.getSeed(), chunk) : null;
+        if (relic != null) relic.build(level, features.terrain);
+        else if (vault != null) features.arches(vault);
         else if (shelter != null) features.hut(shelter);
         else features.outcrops();
-        features.plants(shelter);
+        features.plants(relic == null ? shelter : relic.center());
         features.arrivalSchools();
     }
 
@@ -287,13 +289,13 @@ public final class ShoalFeatures {
         }
     }
 
-    /// Adds individual plants and crystal spires above the two independent water beds.
-    private void plants(@Nullable BlockPos shelter) {
+    /// Adds individual plants and crystal spires while keeping the routes into nearby ruins open.
+    private void plants(@Nullable BlockPos landmark) {
         for (int x = chunk.getMinBlockX(); x <= chunk.getMaxBlockX(); x++) {
             for (int z = chunk.getMinBlockZ(); z <= chunk.getMaxBlockZ(); z++) {
                 if (inLift(x, z)) continue;
                 if (random.nextInt(10) == 0) crystal(x, z);
-                if (shelter != null && Math.abs(x - shelter.getX()) <= 4 && Math.abs(z - shelter.getZ()) <= 4) continue;
+                if (landmark != null && Math.abs(x - landmark.getX()) <= 6 && Math.abs(z - landmark.getZ()) <= 6) continue;
                 if (ShoalTerrain.reserved(x, z) || random.nextInt(4) != 0) continue;
                 var pos = new BlockPos(x, ShoalTerrain.floor(terrain, x, z) + 1, z);
                 if (!level.getBlockState(pos).is(Blocks.WATER)) continue;
@@ -312,6 +314,17 @@ public final class ShoalFeatures {
                     }
                     case "crushing_abyss" -> {
                         if (random.nextInt(12) == 0) place(pos, TidalBlocks.coral());
+                    }
+                    case "mirror_sea" -> {
+                        if (random.nextInt(9) == 0) {
+                            place(pos, Blocks.AMETHYST_CLUSTER.defaultBlockState().setValue(BlockStateProperties.WATERLOGGED, true));
+                        }
+                    }
+                    case "silent_trench" -> {
+                        if (random.nextInt(8) == 0) {
+                            place(pos, Blocks.GLOW_LICHEN.defaultBlockState().setValue(BlockStateProperties.DOWN, true)
+                                    .setValue(BlockStateProperties.WATERLOGGED, true));
+                        }
                     }
                 }
             }

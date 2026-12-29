@@ -29,6 +29,8 @@ import org.glavo.mcmod.pufferfish.client.PufferfishConduitRenderer;
 import org.glavo.mcmod.pufferfish.client.PufferfishFlailHeadRenderer;
 import org.glavo.mcmod.pufferfish.client.PufferfishFlailItemRenderer;
 import org.glavo.mcmod.pufferfish.client.PufferfishTooltips;
+import org.glavo.mcmod.pufferfish.client.PelagicLeviathanRenderer;
+import org.glavo.mcmod.pufferfish.shoal.SovereignBlocks;
 
 @Mod(value = PufferfishPlease.MODID, dist = Dist.CLIENT)
 public class PufferfishPleaseClient {
@@ -95,6 +97,7 @@ public class PufferfishPleaseClient {
         return flailRenderer;
     }
 
+    /// Binds client renderers after the entity and block entity registries have frozen.
     private void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
         PufferfishMobs.VARIANTS.values().forEach(variant -> event.registerEntityRenderer(variant.entity().get(),
                 org.glavo.mcmod.pufferfish.client.MaterialPufferfishRenderer::new));
@@ -102,6 +105,7 @@ public class PufferfishPleaseClient {
                 org.glavo.mcmod.pufferfish.client.PufferfishBoatRenderer::new));
         event.registerEntityRenderer(PufferfishPlease.THROWN_PUFFERFISH.get(), ThrownItemRenderer::new);
         event.registerEntityRenderer(PufferfishPlease.FLAIL_HEAD.get(), PufferfishFlailHeadRenderer::new);
+        event.registerEntityRenderer(SovereignBlocks.LEVIATHAN.get(), PelagicLeviathanRenderer::new);
         event.registerBlockEntityRenderer(PufferfishBlocks.CONDUIT_ENTITY.get(), PufferfishConduitRenderer::new);
         event.registerBlockEntityRenderer(PufferfishBlocks.ANCIENT_PRISMARINE_ENTITY.get(),
                 net.minecraft.client.renderer.blockentity.BrushableBlockRenderer::new);

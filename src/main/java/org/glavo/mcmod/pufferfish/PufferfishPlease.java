@@ -30,6 +30,7 @@ import net.neoforged.neoforge.registries.NeoForgeRegistries;
 import org.glavo.mcmod.pufferfish.entity.ThrownPufferfish;
 import org.glavo.mcmod.pufferfish.entity.PufferfishFlailHead;
 import org.glavo.mcmod.pufferfish.shoal.PelagicShoal;
+import org.glavo.mcmod.pufferfish.shoal.SovereignBlocks;
 import org.glavo.mcmod.pufferfish.shoal.TidalBlocks;
 
 @Mod(PufferfishPlease.MODID)
@@ -161,6 +162,8 @@ public class PufferfishPlease {
                     output.accept(TidalBlocks.TIDE_FAN_CORAL);
                     output.accept(TidalBlocks.GILL_PLATE);
                     output.accept(TidalBlocks.TIDAL_GILL_BRICKS);
+                    output.accept(SovereignBlocks.TROPHY);
+                    output.accept(SovereignBlocks.PATTERN);
                 }).build());
     }
 

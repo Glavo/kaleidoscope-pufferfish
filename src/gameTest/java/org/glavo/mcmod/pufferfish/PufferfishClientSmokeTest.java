@@ -5,13 +5,16 @@ package org.glavo.mcmod.pufferfish;
 
 import com.mojang.logging.LogUtils;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.Sheets;
 import net.minecraft.client.renderer.entity.ThrownItemRenderer;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+import org.glavo.mcmod.pufferfish.client.PelagicLeviathanRenderer;
 import org.glavo.mcmod.pufferfish.client.PufferfishFlailHeadRenderer;
+import org.glavo.mcmod.pufferfish.shoal.SovereignBlocks;
 
 @EventBusSubscriber(modid = PufferfishPlease.MODID, value = Dist.CLIENT)
 public final class PufferfishClientSmokeTest {
@@ -27,6 +30,9 @@ public final class PufferfishClientSmokeTest {
             if (!(event.getRenderer(PufferfishPlease.FLAIL_HEAD.get()) instanceof PufferfishFlailHeadRenderer)) {
                 throw new IllegalStateException("Missing flail head renderer");
             }
+            if (!(event.getRenderer(SovereignBlocks.LEVIATHAN.get()) instanceof PelagicLeviathanRenderer)) {
+                throw new IllegalStateException("Missing leviathan renderer");
+            }
             projectileRendererChecked = true;
         }
     }
@@ -39,6 +45,7 @@ public final class PufferfishClientSmokeTest {
             return;
         }
         PufferfishResourcesClientTest.verify(minecraft);
+        checkCopperHalo(minecraft);
         PufferfishDyedTextureClientTest.verify(minecraft, phase == 1);
         RadiantPufferfishClientTest.verify(minecraft);
         PufferfishSpawnEggClientTest.verify(minecraft);
@@ -80,6 +87,17 @@ public final class PufferfishClientSmokeTest {
         } else {
             LogUtils.getLogger().info("Pufferfish client smoke test passed: resource contracts, rendering behavior, optional integrations and resource reload");
             minecraft.stop();
+        }
+    }
+
+    /// Both loom products must retain their mask after a resource reload.
+    private static void checkCopperHalo(Minecraft minecraft) {
+        for (boolean shield : java.util.List.of(false, true)) {
+            var texture = PufferfishPlease.id(shield ? "entity/shield/copper_halo" : "entity/banner/copper_halo");
+            var sprite = minecraft.getTextureAtlas(shield ? Sheets.SHIELD_SHEET : Sheets.BANNER_SHEET).apply(texture);
+            if (!sprite.contents().name().equals(texture)) {
+                throw new IllegalStateException("Missing Copper Halo mask: " + texture);
+            }
         }
     }
 

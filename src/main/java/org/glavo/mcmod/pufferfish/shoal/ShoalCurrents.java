@@ -25,6 +25,7 @@ final class ShoalCurrents {
                 || player.isSpectator() || player.isPassenger()) return;
         var level = player.serverLevel();
         BlockPos pos = player.blockPosition();
+        if (player.tickCount % 180 == 0) guideToBell(player, pos);
         var site = ShoalTerrain.site(pos.getX(), pos.getZ());
         boolean sky = abs(pos.getX() - site.poolX()) <= 10 && abs(pos.getZ() - site.poolZ()) <= 10;
         int x = sky ? site.poolX() : site.x();
@@ -70,6 +71,19 @@ final class ShoalCurrents {
     /// Displays a local navigation cue in the action bar.
     private static void hint(ServerPlayer player, String key) {
         player.displayClientMessage(Component.translatable("message.pufferfish_please.shoal_tide." + key), true);
+    }
+
+    /// Points swimmers from the first sky pool to the bell without interrupting a challenge.
+    private static void guideToBell(ServerPlayer player, BlockPos pos) {
+        if (pos.getY() >= 114 && (SovereignCitadel.trail(pos.getX(), pos.getZ())
+                || ShoalTerrain.site(8, 8).nearPool(pos.getX(), pos.getZ()))) {
+            player.displayClientMessage(Component.translatable("message.pufferfish_please.leviathan.route"), true);
+            return;
+        }
+        var center = SovereignCitadel.center(pos.getX(), pos.getZ());
+        if (pos.closerThan(center, 27) && BrokenGillBellBlock.guardian(player.serverLevel(), center) == null) {
+            player.displayClientMessage(Component.translatable("message.pufferfish_please.leviathan.bell"), true);
+        }
     }
 
     /// All state comes from the level clock.

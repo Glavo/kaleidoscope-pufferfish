@@ -1,0 +1,103 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "#bronze",
+    "bronze": "minecraft:block/cut_copper",
+    "stone": "minecraft:block/dark_prismarine",
+    "teal": "minecraft:block/oxidized_copper",
+    "black": "minecraft:block/polished_blackstone",
+    "gold": "minecraft:block/gold_block",
+    "eye": "minecraft:block/sea_lantern",
+    "ridge": "minecraft:block/prismarine_bricks"
+  },
+  "elements": [
+    {
+      "from": [0, 0, 0], "to": [16, 1.5, 16],
+      "faces": {"north": {"texture": "#stone"}, "south": {"texture": "#stone"}, "west": {"texture": "#stone"}, "east": {"texture": "#stone"}, "up": {"texture": "#stone"}, "down": {"texture": "#stone"}}
+    },
+    {
+      "from": [0.5, 1.5, 0.5], "to": [15.5, 2, 15.5],
+      "faces": {"north": {"texture": "#teal"}, "south": {"texture": "#teal"}, "west": {"texture": "#teal"}, "east": {"texture": "#teal"}, "up": {"texture": "#teal"}, "down": {"texture": "#teal"}}
+    },
+    {
+      "from": [1, 2, 6], "to": [3, 14, 10],
+      "faces": {"north": {"texture": "#stone"}, "south": {"texture": "#stone"}, "west": {"texture": "#stone"}, "east": {"texture": "#stone"}, "up": {"texture": "#stone"}, "down": {"texture": "#stone"}}
+    },
+    {
+      "from": [0.5, 2, 5], "to": [3.5, 4, 11],
+      "faces": {"north": {"texture": "#bronze"}, "south": {"texture": "#bronze"}, "west": {"texture": "#bronze"}, "east": {"texture": "#bronze"}, "up": {"texture": "#bronze"}, "down": {"texture": "#bronze"}}
+    },
+    {
+      "from": [0.5, 11, 5], "to": [3.5, 13, 11],
+      "faces": {"north": {"texture": "#bronze"}, "south": {"texture": "#bronze"}, "west": {"texture": "#bronze"}, "east": {"texture": "#bronze"}, "up": {"texture": "#bronze"}, "down": {"texture": "#bronze"}}
+    },
+    {
+      "from": [1.5, 5, 5.9], "to": [2.5, 10, 10.1],
+      "faces": {"north": {"texture": "#eye"}, "south": {"texture": "#eye"}, "west": {"texture": "#eye"}, "east": {"texture": "#eye"}, "up": {"texture": "#eye"}, "down": {"texture": "#eye"}}
+    },
+    {
+      "from": [13, 2, 6], "to": [15, 14, 10],
+      "faces": {"north": {"texture": "#stone"}, "south": {"texture": "#stone"}, "west": {"texture": "#stone"}, "east": {"texture": "#stone"}, "up": {"texture": "#stone"}, "down": {"texture": "#stone"}}
+    },
+    {
+      "from": [12.5, 2, 5], "to": [15.5, 4, 11],
+      "faces": {"north": {"texture": "#bronze"}, "south": {"texture": "#bronze"}, "west": {"texture": "#bronze"}, "east": {"texture": "#bronze"}, "up": {"texture": "#bronze"}, "down": {"texture": "#bronze"}}
+    },
+    {
+      "from": [12.5, 11, 5], "to": [15.5, 13, 11],
+      "faces": {"north": {"texture": "#bronze"}, "south": {"texture": "#bronze"}, "west": {"texture": "#bronze"}, "east": {"texture": "#bronze"}, "up": {"texture": "#bronze"}, "down": {"texture": "#bronze"}}
+    },
+    {
+      "from": [13.5, 5, 5.9], "to": [14.5, 10, 10.1],
+      "faces": {"north": {"texture": "#eye"}, "south": {"texture": "#eye"}, "west": {"texture": "#eye"}, "east": {"texture": "#eye"}, "up": {"texture": "#eye"}, "down": {"texture": "#eye"}}
+    },
+    {
+      "from": [0, 13, 5.5], "to": [16, 15, 10.5],
+      "faces": {"north": {"texture": "#teal"}, "south": {"texture": "#teal"}, "west": {"texture": "#teal"}, "east": {"texture": "#teal"}, "up": {"texture": "#teal"}, "down": {"texture": "#teal"}}
+    },
+    {
+      "from": [5, 15, 6], "to": [11, 16, 10],
+      "faces": {"north": {"texture": "#bronze"}, "south": {"texture": "#bronze"}, "west": {"texture": "#bronze"}, "east": {"texture": "#bronze"}, "up": {"texture": "#bronze"}, "down": {"texture": "#bronze"}}
+    },
+    {
+      "from": [7, 3, 7], "to": [9, 13, 9],
+      "faces": {"north": {"texture": "#black"}, "south": {"texture": "#black"}, "west": {"texture": "#black"}, "east": {"texture": "#black"}, "up": {"texture": "#black"}, "down": {"texture": "#black"}}
+    },
+    {
+      "from": [5.5, 9, 5.5], "to": [10.5, 12, 10.5],
+      "faces": {"north": {"texture": "#gold"}, "south": {"texture": "#gold"}, "west": {"texture": "#gold"}, "east": {"texture": "#gold"}, "up": {"texture": "#gold"}, "down": {"texture": "#gold"}}
+    },
+    {
+      "from": [4.5, 6, 4.5], "to": [11.5, 9.5, 11.5],
+      "faces": {"north": {"texture": "#bronze"}, "south": {"texture": "#bronze"}, "west": {"texture": "#bronze"}, "east": {"texture": "#bronze"}, "up": {"texture": "#bronze"}, "down": {"texture": "#bronze"}}
+    },
+    {
+      "from": [4, 5, 4], "to": [12, 6, 12],
+      "faces": {"north": {"texture": "#gold"}, "south": {"texture": "#gold"}, "west": {"texture": "#gold"}, "east": {"texture": "#gold"}, "up": {"texture": "#gold"}, "down": {"texture": "#gold"}}
+    },
+    {
+      "from": [3.5, 4, 3.5], "to": [7, 5, 12.5],
+      "faces": {"north": {"texture": "#bronze"}, "south": {"texture": "#bronze"}, "west": {"texture": "#bronze"}, "east": {"texture": "#bronze"}, "up": {"texture": "#bronze"}, "down": {"texture": "#bronze"}}
+    },
+    {
+      "from": [8.5, 4, 3.5], "to": [12.5, 5, 12.5],
+      "faces": {"north": {"texture": "#bronze"}, "south": {"texture": "#bronze"}, "west": {"texture": "#bronze"}, "east": {"texture": "#bronze"}, "up": {"texture": "#bronze"}, "down": {"texture": "#bronze"}}
+    },
+    {
+      "from": [6.5, 2.5, 6.5], "to": [9.5, 4, 9.5],
+      "faces": {"north": {"texture": "#gold"}, "south": {"texture": "#gold"}, "west": {"texture": "#gold"}, "east": {"texture": "#gold"}, "up": {"texture": "#gold"}, "down": {"texture": "#gold"}}
+    },
+    {
+      "from": [6, 6.5, 4.3], "to": [10, 8.5, 11.7],
+      "faces": {"north": {"texture": "#eye"}, "south": {"texture": "#eye"}, "west": {"texture": "#eye"}, "east": {"texture": "#eye"}, "up": {"texture": "#eye"}, "down": {"texture": "#eye"}}
+    },
+    {
+      "from": [6.9, 5, 3.95], "to": [7.8, 6.6, 4.6],
+      "faces": {"north": {"texture": "#black"}, "south": {"texture": "#black"}, "west": {"texture": "#black"}, "east": {"texture": "#black"}, "up": {"texture": "#black"}, "down": {"texture": "#black"}}
+    },
+    {
+      "from": [7.5, 6.6, 4.15], "to": [8.3, 7.7, 4.55],
+      "faces": {"north": {"texture": "#black"}, "south": {"texture": "#black"}, "west": {"texture": "#black"}, "east": {"texture": "#black"}, "up": {"texture": "#black"}, "down": {"texture": "#black"}}
+    }
+  ]
+}
