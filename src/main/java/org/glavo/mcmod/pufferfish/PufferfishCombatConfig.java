@@ -17,6 +17,8 @@ public final class PufferfishCombatConfig {
     public static final ModConfigSpec.DoubleValue COPPER_DAMAGE;
     public static final ModConfigSpec.DoubleValue IRON_DAMAGE;
     public static final ModConfigSpec.DoubleValue DIAMOND_DAMAGE;
+    /// Base damage for sturdy fish melee hits, throws, and flail projectiles.
+    public static final ModConfigSpec.DoubleValue STURDY_DAMAGE;
     public static final ModConfigSpec.DoubleValue GOLDEN_DAMAGE;
     public static final ModConfigSpec.DoubleValue NORMAL_ATTACK_SPEED;
     public static final ModConfigSpec.DoubleValue NETHERITE_ATTACK_SPEED;
@@ -64,8 +66,10 @@ public final class PufferfishCombatConfig {
                 .worldRestart().defineInRange("copperDamage", 3.0, 0.0, 1024.0);
         IRON_DAMAGE = builder.comment("Iron pufferfish melee and throwing damage; defaults to iron pickaxe damage.")
                 .worldRestart().defineInRange("ironDamage", 4.0, 0.0, 1024.0);
-        DIAMOND_DAMAGE = builder.comment("Diamond and sturdy pufferfish melee and throwing damage; defaults to diamond pickaxe damage.")
+        DIAMOND_DAMAGE = builder.comment("Diamond pufferfish melee and throwing damage; defaults to diamond pickaxe damage.")
                 .worldRestart().defineInRange("diamondDamage", 5.0, 0.0, 1024.0);
+        STURDY_DAMAGE = builder.comment("Sturdy pufferfish melee and throwing damage; defaults to diamond pickaxe damage.")
+                .worldRestart().defineInRange("sturdyDamage", 5.0, 0.0, 1024.0);
         GOLDEN_DAMAGE = builder.comment("Golden pufferfish melee damage; defaults to golden pickaxe damage. Golden fish cannot be thrown.")
                 .worldRestart().defineInRange("goldenDamage", 2.0, 0.0, 1024.0);
         NORMAL_ATTACK_SPEED = builder.comment("Normal and dyed pufferfish attacks per second.")

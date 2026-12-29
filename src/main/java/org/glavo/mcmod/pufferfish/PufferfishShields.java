@@ -6,6 +6,7 @@ package org.glavo.mcmod.pufferfish;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.enchantment.EnchantedItemInUse;
@@ -44,15 +45,20 @@ public final class PufferfishShields {
 
     public static void register(IEventBus bus) { ITEMS.register(bus); }
 
-    /// Successful blocks apply material effects and independently roll material-specific thorns.
-    public static void retaliate(LivingShieldBlockEvent event) {
+    /// Waives the blocking cost for sturdy shields against blasts and rolls retaliation against living attackers.
+    public static void onBlock(LivingShieldBlockEvent event) {
         var defender = event.getEntity();
         var source = event.getDamageSource();
         var shield = defender.getUseItem();
         if (!(defender.level() instanceof ServerLevel level) || defender.isSpectator()
                 || !event.getBlocked() || event.getBlockedDamage() <= 0 || source.is(DamageTypes.THORNS)
-                || !(source.getEntity() instanceof LivingEntity attacker) || attacker == defender
-                || !(shield.getItem() instanceof ShieldItem) || PufferfishVariant.of(shield) == null) return;
+                || !(shield.getItem() instanceof ShieldItem)) return;
+        @org.jetbrains.annotations.Nullable var variant = PufferfishVariant.of(shield);
+        if (variant == null) return;
+        if (variant == PufferfishVariant.STURDY && source.is(DamageTypeTags.IS_EXPLOSION)) {
+            event.setShieldDamage(0);
+        }
+        if (!(source.getEntity() instanceof LivingEntity attacker) || attacker == defender) return;
         PufferfishCombat.applyPassiveEffect(shield, attacker, defender);
         PufferfishRetaliation.thorns(level, PufferfishRetaliation.thornsLevel(shield),
                 new EnchantedItemInUse(shield, LivingEntity.getSlotForHand(defender.getUsedItemHand()), defender), defender, source);

@@ -12,6 +12,7 @@ import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -145,6 +146,32 @@ public final class PufferfishShieldGameTests {
                 helper.assertTrue(level.getRecipeManager().getRecipeFor(RecipeType.CRAFTING, invalid, level).isEmpty(),
                         "Skin shield recipe accepted invalid ingredients");
             }
+        }
+        helper.succeed();
+    }
+
+    /// Sturdy shields retain directional blocking and take no wear from blocked blasts.
+    @GameTest(template = "empty")
+    public static void sturdyShieldsBlockBlastsWithoutWear(GameTestHelper helper) {
+        for (var variant : List.of(PufferfishVariant.DIAMOND, PufferfishVariant.STURDY)) {
+            var player = helper.makeMockPlayer(GameType.SURVIVAL);
+            player.setPos(helper.absolutePos(new BlockPos(2, 2, 2)).getCenter());
+            player.setNoGravity(true);
+            player.setYRot(0);
+            var shield = PufferfishShields.VARIANTS.get(variant.skinName() + "_shield").toStack();
+            player.setItemInHand(InteractionHand.OFF_HAND, shield);
+            shield.use(helper.getLevel(), player, InteractionHand.OFF_HAND);
+            for (int tick = 0; tick < 6; tick++) player.tick();
+            helper.assertTrue(player.isBlocking(), "Shield was not raised");
+            var blast = player.damageSources().explosion(null, null).typeHolder();
+            player.hurt(new DamageSource(blast, player.position().add(0, 0, -2)), 6);
+            float health = player.getHealth();
+            helper.assertTrue(health < player.getMaxHealth() && !shield.isDamaged(), "A blast from behind counted as a block");
+            player.invulnerableTime = 0;
+            player.hurt(new DamageSource(blast, player.position().add(0, 0, 2)), 6);
+            boolean sturdy = variant == PufferfishVariant.STURDY;
+            helper.assertTrue(player.getHealth() == health && shield.isDamaged() != sturdy,
+                    "Unexpected blast damage to player or shield for " + variant.fishName());
         }
         helper.succeed();
     }

@@ -73,13 +73,14 @@ public final class PufferfishMobCombatGameTests {
                 var source = victim.getLastDamageSource();
                 helper.assertTrue(source != null && source.is(net.minecraft.world.damagesource.DamageTypes.MOB_ATTACK)
                         && source.getEntity() == fish && source.getDirectEntity() == fish, "Custom death message changed damage attribution");
-                String key = switch (fish.kind()) {
+                @org.jetbrains.annotations.Nullable String key = switch (fish.kind()) {
                     case COPPER, IRON -> "tetanus";
                     case DIAMOND -> "diamond_pufferfish";
+                    case STURDY -> "sturdy_pufferfish";
                     case NETHERITE -> "netherite_pufferfish";
                     case RADIANT -> "radiant_pufferfish";
                     case HEAVY -> "heavy_pufferfish";
-                    case GOLDEN, STURDY -> null;
+                    case GOLDEN -> null;
                 };
                 var message = (net.minecraft.network.chat.contents.TranslatableContents) deathMessage[0].getContents();
                 helper.assertTrue(message.getKey().equals(key == null ? "death.attack.mob" : "death.attack.pufferfish_please." + key)

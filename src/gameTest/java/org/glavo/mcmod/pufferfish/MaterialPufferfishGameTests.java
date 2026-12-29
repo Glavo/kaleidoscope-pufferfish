@@ -14,6 +14,7 @@ import net.minecraft.tags.TagKey;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.DyeColor;
@@ -96,6 +97,82 @@ public final class MaterialPufferfishGameTests {
         ineligible.setItemSlot(EquipmentSlot.HEAD, PufferfishItems.STURDY.toStack());
         helper.assertTrue(!PufferfishHeadgear.isWearing(ineligible) && Math.abs(healthLost(ineligible, blast) - bareCow) < 0.001F,
                 "Sturdy headgear reduced blast damage for an ineligible entity");
+        helper.succeed();
+    }
+
+    /// Each sturdy piece reduces blast damage independently of its diamond-tier armor attributes.
+    @GameTest(template = "empty")
+    public static void sturdySkinArmorReducesOnlyBlastDamage(GameTestHelper helper) {
+        var wearer = helper.makeMockPlayer(GameType.SURVIVAL);
+        var blast = wearer.damageSources().explosion(null, null);
+        var ordinary = wearer.damageSources().generic();
+        for (var type : PufferfishArmor.TYPES) {
+            wearer.setItemSlot(type.getSlot(), PufferfishArmor.VARIANTS.get("diamond_pufferfish_skin_" + type.getName()).toStack());
+        }
+        wearer.tick();
+        float baseline = healthLost(wearer, blast);
+        float normal = healthLost(wearer, ordinary);
+        int pieces = 0;
+        for (var type : PufferfishArmor.TYPES) {
+            wearer.setItemSlot(type.getSlot(), PufferfishArmor.VARIANTS.get("sturdy_pufferfish_skin_" + type.getName()).toStack());
+            wearer.tick();
+            pieces++;
+            helper.assertTrue(baseline > 0 && Math.abs(healthLost(wearer, blast) - baseline * (1 - pieces * 0.1F)) < 0.001F,
+                    "Incorrect blast reduction for " + pieces + " sturdy pieces");
+            helper.assertTrue(healthLost(wearer, ordinary) == normal, "Sturdy armor changed ordinary damage");
+        }
+        wearer.setItemSlot(EquipmentSlot.HEAD, PufferfishItems.STURDY.toStack());
+        wearer.tick();
+        float withFish = healthLost(wearer, blast);
+        wearer.setItemSlot(EquipmentSlot.HEAD, ItemStack.EMPTY);
+        helper.assertTrue(Math.abs(withFish - healthLost(wearer, blast) * 0.75F) < 0.001F,
+                "Fish headgear did not reduce the remaining blast damage");
+        helper.succeed();
+    }
+
+    /// Sturdy cat armor halves blast damage and sturdy hulls ignore it entirely.
+    @GameTest(template = "empty")
+    public static void sturdyCatArmorAndBoatsResistBlasts(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var blast = level.damageSources().explosion(null, null);
+        var ordinary = level.damageSources().generic();
+        var cat = java.util.Objects.requireNonNull(EntityType.CAT.create(level));
+        cat.setBodyArmorItem(PufferfishCatArmor.VARIANTS.get("diamond_pufferfish_skin_cat_armor").toStack());
+        cat.tick();
+        float baseline = healthLost(cat, blast);
+        float normal = healthLost(cat, ordinary);
+        cat.setBodyArmorItem(PufferfishCatArmor.VARIANTS.get("sturdy_pufferfish_skin_cat_armor").toStack());
+        cat.tick();
+        helper.assertTrue(baseline > 0 && Math.abs(healthLost(cat, blast) - baseline / 2) < 0.001F
+                && healthLost(cat, ordinary) == normal, "Incorrect sturdy cat armor protection");
+
+        var sturdy = java.util.Objects.requireNonNull(PufferfishBoats.VARIANTS.get("sturdy_pufferfish_skin_boat").entity().get().create(level));
+        var diamond = java.util.Objects.requireNonNull(PufferfishBoats.VARIANTS.get("diamond_pufferfish_skin_boat").entity().get().create(level));
+        helper.assertTrue(!sturdy.hurt(blast, 8) && !sturdy.isRemoved() && sturdy.getDamage() == 0,
+                "Blast damaged a sturdy boat");
+        helper.assertTrue(diamond.hurt(blast, 1) && sturdy.hurt(ordinary, 1) && sturdy.getDamage() == diamond.getDamage(),
+                "Sturdy hull immunity leaked to other damage or boats");
+        helper.succeed();
+    }
+
+    /// The sturdy fish and flail share one damage setting independent of diamond.
+    @GameTest(template = "empty")
+    public static void sturdyWeaponDamageIsIndependent(GameTestHelper helper) {
+        var damage = PufferfishCombatConfig.STURDY_DAMAGE;
+        double previous = damage.get();
+        float diamond = PufferfishCombat.damage(PufferfishItems.DIAMOND.toStack());
+        try {
+            damage.set(7.5);
+            damage.clearCache();
+            var flail = PufferfishItems.FLAIL_VARIANTS.stream().filter(item -> item.get().fishItem() == PufferfishItems.STURDY.get())
+                    .findFirst().orElseThrow().toStack();
+            helper.assertTrue(PufferfishCombat.damage(PufferfishItems.STURDY.toStack()) == 7.5F, "Sturdy fish ignored its damage setting");
+            helper.assertTrue(PufferfishCombat.damage(flail) == 7.5F, "Sturdy flail ignored its damage setting");
+            helper.assertTrue(PufferfishCombat.damage(PufferfishItems.DIAMOND.toStack()) == diamond, "Sturdy damage affected diamond fish");
+        } finally {
+            damage.set(previous);
+            damage.clearCache();
+        }
         helper.succeed();
     }
 

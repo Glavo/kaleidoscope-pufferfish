@@ -352,15 +352,17 @@ public final class MaterialPufferfish extends Pufferfish {
         if (getPuffState() > 0) PufferfishCombat.applyAttackEffect(fish(), target, this, 60 * getPuffState());
     }
 
+    /// Preserves mob attack attribution while selecting the variant's death message.
     private DamageSource attackDamageSource() {
         var source = damageSources().mobAttack(this);
         @org.jetbrains.annotations.Nullable String message = switch (kind()) {
             case COPPER, IRON -> "tetanus";
             case DIAMOND -> "diamond_pufferfish";
+            case STURDY -> "sturdy_pufferfish";
             case NETHERITE -> "netherite_pufferfish";
             case RADIANT -> "radiant_pufferfish";
             case HEAVY -> "heavy_pufferfish";
-            case GOLDEN, STURDY -> null;
+            case GOLDEN -> null;
         };
         if (message == null) return source;
         return new DamageSource(source.typeHolder(), this) {

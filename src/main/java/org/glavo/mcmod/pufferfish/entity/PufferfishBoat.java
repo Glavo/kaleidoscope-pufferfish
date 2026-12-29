@@ -3,6 +3,7 @@
 
 package org.glavo.mcmod.pufferfish.entity;
 
+import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityDimensions;
@@ -26,6 +27,13 @@ public final class PufferfishBoat extends Boat {
     public String skinBoatName() { return skinBoatName; }
 
     public boolean isHeavy() { return skinBoatName.equals("heavy_pufferfish_skin_boat"); }
+
+    /// Sturdy hulls ignore blast damage without protecting their passengers.
+    @Override
+    public boolean isInvulnerableTo(DamageSource source) {
+        return super.isInvulnerableTo(source)
+                || source.is(DamageTypeTags.IS_EXPLOSION) && skinBoatName.equals("sturdy_pufferfish_skin_boat");
+    }
 
     public void sinkInWater() {
         setDeltaMovement(getDeltaMovement().add(0, -getGravity(), 0).multiply(0.9F, 0.9F, 0.9F));
