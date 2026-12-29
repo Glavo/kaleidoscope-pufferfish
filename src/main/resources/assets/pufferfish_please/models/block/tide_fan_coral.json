@@ -1,0 +1,16 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": false,
+  "render_type": "minecraft:cutout",
+  "textures": {
+    "particle": "#fan",
+    "fan": "minecraft:block/horn_coral_fan",
+    "tip": "minecraft:block/horn_coral"
+  },
+  "elements": [
+    {"from":[0,0,8],"to":[16,14,8],"rotation":{"origin":[8,0,8],"axis":"y","angle":45},"faces":{"north":{"uv":[0,0,16,16],"texture":"#fan"},"south":{"uv":[16,0,0,16],"texture":"#fan"}}},
+    {"from":[0,0,8],"to":[16,14,8],"rotation":{"origin":[8,0,8],"axis":"y","angle":-45},"faces":{"north":{"uv":[0,0,16,16],"texture":"#fan"},"south":{"uv":[16,0,0,16],"texture":"#fan"}}},
+    {"from":[1,2,8],"to":[15,16,8],"rotation":{"origin":[8,0,8],"axis":"y","angle":22.5},"faces":{"north":{"uv":[0,0,16,16],"texture":"#tip"},"south":{"uv":[16,0,0,16],"texture":"#tip"}}},
+    {"from":[1,2,8],"to":[15,16,8],"rotation":{"origin":[8,0,8],"axis":"y","angle":-22.5},"faces":{"north":{"uv":[0,0,16,16],"texture":"#tip"},"south":{"uv":[16,0,0,16],"texture":"#tip"}}}
+  ]
+}

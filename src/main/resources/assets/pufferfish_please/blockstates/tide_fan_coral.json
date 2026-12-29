@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "open=false": {
+      "model": "pufferfish_please:block/tide_fan_coral_closed"
+    },
+    "open=true": {
+      "model": "pufferfish_please:block/tide_fan_coral"
+    }
+  }
+}

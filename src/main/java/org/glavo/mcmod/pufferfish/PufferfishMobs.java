@@ -31,6 +31,7 @@ import net.minecraft.world.item.MobBucketItem;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.biome.MobSpawnSettings;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.bus.api.IEventBus;
@@ -43,6 +44,7 @@ import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import org.glavo.mcmod.pufferfish.entity.MaterialPufferfish;
+import org.glavo.mcmod.pufferfish.shoal.PelagicShoal;
 import org.jetbrains.annotations.Nullable;
 
 public final class PufferfishMobs {
@@ -115,10 +117,14 @@ public final class PufferfishMobs {
         VARIANTS.values().forEach(variant -> event.put(variant.entity().get(), PufferfishMobConfig.attributes(variant.fish().toStack())));
     }
 
+    /// The Shoal also supports natural schools in deep water and sky pools at the usual material rarities.
     private static void placements(RegisterSpawnPlacementsEvent event) {
         VARIANTS.values().forEach(variant -> event.register(variant.entity().get(), SpawnPlacementTypes.IN_WATER,
                 Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, (type, level, reason, pos, random) ->
-                        WaterAnimal.checkSurfaceWaterAnimalSpawnRules(type, level, reason, pos, random)
+                        (reason == MobSpawnType.NATURAL && level.getLevel().dimension() == PelagicShoal.LEVEL
+                                ? level.getBlockState(pos).is(Blocks.WATER) && level.isWaterAt(pos.below())
+                                        && level.getBlockState(pos.above()).is(Blocks.WATER)
+                                : WaterAnimal.checkSurfaceWaterAnimalSpawnRules(type, level, reason, pos, random))
                                 && (reason != MobSpawnType.NATURAL || random.nextInt(PufferfishConduitSpawning.isInRange(level.getLevel(), pos)
                                         ? variant.conduitRarity() : variant.rarity()) == 0),
                 RegisterSpawnPlacementsEvent.Operation.REPLACE));

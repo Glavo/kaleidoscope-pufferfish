@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "age=0": {
+      "model": "pufferfish_please:block/tide_fan_coral_closed"
+    },
+    "age=1": {
+      "model": "pufferfish_please:block/tide_fan_coral"
+    },
+    "age=2": {
+      "model": "pufferfish_please:block/return_coral"
+    }
+  }
+}

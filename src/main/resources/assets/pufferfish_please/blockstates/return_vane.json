@@ -1,0 +1,50 @@
+{
+  "variants": {
+    "facing=north,lit=false": {
+      "model": "pufferfish_please:block/return_vane"
+    },
+    "facing=north,lit=true": {
+      "model": "pufferfish_please:block/return_vane_lit"
+    },
+    "facing=east,lit=false": {
+      "model": "pufferfish_please:block/return_vane",
+      "y": 90
+    },
+    "facing=east,lit=true": {
+      "model": "pufferfish_please:block/return_vane_lit",
+      "y": 90
+    },
+    "facing=south,lit=false": {
+      "model": "pufferfish_please:block/return_vane",
+      "y": 180
+    },
+    "facing=south,lit=true": {
+      "model": "pufferfish_please:block/return_vane_lit",
+      "y": 180
+    },
+    "facing=west,lit=false": {
+      "model": "pufferfish_please:block/return_vane",
+      "y": 270
+    },
+    "facing=west,lit=true": {
+      "model": "pufferfish_please:block/return_vane_lit",
+      "y": 270
+    },
+    "facing=up,lit=false": {
+      "model": "pufferfish_please:block/return_vane",
+      "x": 270
+    },
+    "facing=up,lit=true": {
+      "model": "pufferfish_please:block/return_vane_lit",
+      "x": 270
+    },
+    "facing=down,lit=false": {
+      "model": "pufferfish_please:block/return_vane",
+      "x": 90
+    },
+    "facing=down,lit=true": {
+      "model": "pufferfish_please:block/return_vane_lit",
+      "x": 90
+    }
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "parent": "pufferfish_please:block/return_vane",
+  "textures": {
+    "metal": "minecraft:block/gold_block",
+    "center": "minecraft:block/sea_lantern",
+    "arrow": "minecraft:block/sea_lantern"
+  }
+}

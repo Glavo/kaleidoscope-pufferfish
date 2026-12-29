@@ -1,0 +1,9 @@
+{
+  "type": "pufferfish_please:pelagic_shoal",
+  "generator": {
+    "type": "pufferfish_please:pelagic_shoal",
+    "biome_source": {
+      "type": "pufferfish_please:pelagic_shoal"
+    }
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "pufferfish_please:block/tidal_gill_bricks"
+    },
+    "facing=east": {
+      "model": "pufferfish_please:block/tidal_gill_bricks",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "pufferfish_please:block/tidal_gill_bricks",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "pufferfish_please:block/tidal_gill_bricks",
+      "y": 270
+    },
+    "facing=up": {
+      "model": "pufferfish_please:block/tidal_gill_bricks",
+      "x": 270
+    },
+    "facing=down": {
+      "model": "pufferfish_please:block/tidal_gill_bricks",
+      "x": 90
+    }
+  }
+}

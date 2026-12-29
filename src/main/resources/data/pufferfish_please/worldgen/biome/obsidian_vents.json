@@ -1,0 +1,24 @@
+{
+  "has_precipitation": false,
+  "temperature": 1.3,
+  "downfall": 0.5,
+  "effects": {
+    "fog_color": 13343117,
+    "sky_color": 10656695,
+    "water_color": 4936059,
+    "water_fog_color": 4599367
+  },
+  "carvers": {},
+  "features": [],
+  "spawn_costs": {},
+  "spawners": {
+    "water_ambient": [
+      { "type": "minecraft:tropical_fish", "weight": 7, "minCount": 2, "maxCount": 4 },
+      { "type": "pufferfish_please:sturdy_pufferfish", "weight": 12, "minCount": 1, "maxCount": 2 },
+      { "type": "pufferfish_please:netherite_pufferfish", "weight": 3, "minCount": 1, "maxCount": 1 }
+    ],
+    "underground_water_creature": [
+      { "type": "minecraft:glow_squid", "weight": 3, "minCount": 1, "maxCount": 2 }
+    ]
+  }
+}

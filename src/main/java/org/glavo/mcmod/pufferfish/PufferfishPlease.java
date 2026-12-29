@@ -29,6 +29,8 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 import net.neoforged.neoforge.registries.NeoForgeRegistries;
 import org.glavo.mcmod.pufferfish.entity.ThrownPufferfish;
 import org.glavo.mcmod.pufferfish.entity.PufferfishFlailHead;
+import org.glavo.mcmod.pufferfish.shoal.PelagicShoal;
+import org.glavo.mcmod.pufferfish.shoal.TidalBlocks;
 
 @Mod(PufferfishPlease.MODID)
 public class PufferfishPlease {
@@ -156,6 +158,9 @@ public class PufferfishPlease {
                     output.accept(PufferfishBlocks.ANCIENT_CONDUIT);
                     output.accept(PufferfishBlocks.ANCIENT_PRISMARINE);
                     output.accept(PufferfishBlocks.SUSPICIOUS_ANCIENT_PRISMARINE);
+                    output.accept(TidalBlocks.TIDE_FAN_CORAL);
+                    output.accept(TidalBlocks.GILL_PLATE);
+                    output.accept(TidalBlocks.TIDAL_GILL_BRICKS);
                 }).build());
     }
 
@@ -184,6 +189,7 @@ public class PufferfishPlease {
         PufferfishLamps.register(bus);
         PufferfishBlocks.register(bus);
         org.glavo.mcmod.pufferfish.worldgen.PufferfishRuins.register(bus);
+        PelagicShoal.register(bus);
         COMPONENTS.register(bus);
         ATTACHMENTS.register(bus);
         ENTITIES.register(bus);

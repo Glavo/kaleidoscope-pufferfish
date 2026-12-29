@@ -1,0 +1,21 @@
+{
+  "has_precipitation": false,
+  "temperature": 0.6,
+  "downfall": 0.5,
+  "effects": {
+    "fog_color": 14010367,
+    "sky_color": 8030175,
+    "water_color": 9149431,
+    "water_fog_color": 6444220
+  },
+  "carvers": {},
+  "features": [],
+  "spawn_costs": {},
+  "spawners": {
+    "water_ambient": [
+      { "type": "pufferfish_please:golden_pufferfish", "weight": 16, "minCount": 1, "maxCount": 2 },
+      { "type": "pufferfish_please:diamond_pufferfish", "weight": 3, "minCount": 1, "maxCount": 1 },
+      { "type": "pufferfish_please:radiant_pufferfish", "weight": 10, "minCount": 1, "maxCount": 1 }
+    ]
+  }
+}

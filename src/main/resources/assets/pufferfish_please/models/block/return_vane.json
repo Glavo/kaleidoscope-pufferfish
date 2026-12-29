@@ -1,0 +1,9 @@
+{
+  "parent": "pufferfish_please:block/tidal_gill_bricks",
+  "textures": {
+    "stone": "minecraft:block/prismarine",
+    "metal": "minecraft:block/cut_copper",
+    "center": "minecraft:block/dark_prismarine",
+    "arrow": "minecraft:block/raw_gold_block"
+  }
+}
