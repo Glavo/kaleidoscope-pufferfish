@@ -30,6 +30,10 @@ public final class PufferfishJeiPlugin implements IModPlugin {
                 net.minecraft.network.chat.Component.translatable("tooltip.pufferfish_please.processing_table.cut"),
                 net.minecraft.network.chat.Component.translatable("tooltip.pufferfish_please.processing_table.brush"),
                 net.minecraft.network.chat.Component.translatable("tooltip.pufferfish_please.processing_table.retrieve"));
+        registration.addItemStackInfo(new ItemStack(org.glavo.mcmod.pufferfish.PufferfishChariots.ITEM.get()),
+                net.minecraft.network.chat.Component.translatable("jei.pufferfish_please.chariot.wheels"),
+                net.minecraft.network.chat.Component.translatable("jei.pufferfish_please.chariot.pump"),
+                net.minecraft.network.chat.Component.translatable("jei.pufferfish_please.chariot.drive"));
     }
 
     @Override

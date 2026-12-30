@@ -23,7 +23,7 @@ public final class PufferfishEnchantments {
     private PufferfishEnchantments() {}
 
     /// Reads the stack's stored enchantments without applying runtime enchantment modifiers.
-    static int storedLevel(ItemStack stack, ResourceKey<Enchantment> key) {
+    public static int storedLevel(ItemStack stack, ResourceKey<Enchantment> key) {
         for (var entry : stack.getEnchantments().entrySet()) {
             if (entry.getKey().is(key)) return entry.getIntValue();
         }

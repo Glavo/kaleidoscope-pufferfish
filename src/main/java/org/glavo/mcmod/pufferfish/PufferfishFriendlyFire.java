@@ -57,12 +57,14 @@ public final class PufferfishFriendlyFire {
 
     private static boolean isPufferfishSource(Entity entity) {
         return entity instanceof Pufferfish || entity instanceof ThrownPufferfish || entity instanceof PufferfishFlailHead
+                || entity instanceof org.glavo.mcmod.pufferfish.entity.PufferfishChariot
                 || entity instanceof FallingBlockEntity falling && falling.getBlockState().getBlock() instanceof HeavyPufferfishBlock;
     }
 
     private static boolean isPufferfishDamage(DamageSource source) {
         if (isPufferfishSource(source.getDirectEntity()) || isPufferfishSource(source.getEntity())
-                || source.is(PufferfishContactDamage.DAMAGE_TYPE) || source.is(ThrownPufferfish.DAMAGE_TYPE)) return true;
+                || source.is(PufferfishContactDamage.DAMAGE_TYPE) || source.is(ThrownPufferfish.DAMAGE_TYPE)
+                || source.is(PufferfishChariots.RAM_DAMAGE_TYPE)) return true;
         if (source.is(DamageTypes.PLAYER_ATTACK) || source.is(DamageTypes.MOB_ATTACK) || source.is(DamageTypes.MOB_ATTACK_NO_AGGRO)) {
             var weapon = source.getWeaponItem();
             return weapon != null && PufferfishItems.isWeapon(weapon);

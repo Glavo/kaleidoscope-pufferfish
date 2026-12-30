@@ -1,0 +1,28 @@
+{
+  "parent": "pufferfish_please:adventure/pufferfish_chariot",
+  "display": {
+    "icon": {
+      "id": "pufferfish_please:heavy_pufferfish"
+    },
+    "title": {
+      "translate": "advancements.pufferfish_please.chariot_ram_kill.title"
+    },
+    "description": {
+      "translate": "advancements.pufferfish_please.chariot_ram_kill.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "ram_kill": {
+      "trigger": "pufferfish_please:chariot_ram_kill"
+    }
+  },
+  "requirements": [
+    [
+      "ram_kill"
+    ]
+  ]
+}

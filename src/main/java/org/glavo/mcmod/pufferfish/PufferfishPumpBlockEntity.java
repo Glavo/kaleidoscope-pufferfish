@@ -152,7 +152,7 @@ public final class PufferfishPumpBlockEntity extends BlockEntity {
         return super.triggerEvent(id, param);
     }
 
-    static DamageSource burstDamageSource(ServerLevel server, @Nullable Player player, Vec3 center) {
+    public static DamageSource burstDamageSource(ServerLevel server, @Nullable Player player, Vec3 center) {
         return new DamageSource(server.registryAccess().registryOrThrow(Registries.DAMAGE_TYPE)
                 .getHolderOrThrow(DamageTypes.EXPLOSION), null, player, center) {
             @Override

@@ -36,6 +36,12 @@ public final class PufferfishAdvancements {
     public static final DeferredHolder<CriterionTrigger<?>, PlayerTrigger> REACH_LEVEL_1 = TRIGGERS.register("reach_level_1", PlayerTrigger::new);
     public static final DeferredHolder<CriterionTrigger<?>, PlayerTrigger> REACH_LEVEL_5 = TRIGGERS.register("reach_level_5", PlayerTrigger::new);
     public static final DeferredHolder<CriterionTrigger<?>, PlayerTrigger> REACH_LEVEL_10 = TRIGGERS.register("reach_level_10", PlayerTrigger::new);
+    /// Granted when all four wheel slots of a pufferfish chariot are filled.
+    public static final DeferredHolder<CriterionTrigger<?>, PlayerTrigger> CHARIOT_EQUIP_FULL = TRIGGERS.register("chariot_equip_full", PlayerTrigger::new);
+    /// Granted when a driver kills an enemy by ramming it with a pufferfish chariot.
+    public static final DeferredHolder<CriterionTrigger<?>, PlayerTrigger> CHARIOT_RAM_KILL = TRIGGERS.register("chariot_ram_kill", PlayerTrigger::new);
+    /// Granted when overpumping bursts and ejects a chariot wheel.
+    public static final DeferredHolder<CriterionTrigger<?>, PlayerTrigger> CHARIOT_TIRE_BURST = TRIGGERS.register("chariot_tire_burst", PlayerTrigger::new);
 
     private PufferfishAdvancements() {}
 
@@ -61,10 +67,15 @@ public final class PufferfishAdvancements {
         boolean melee = source.is(DamageTypes.PLAYER_ATTACK) && direct == player && PufferfishItems.isWeapon(player.getMainHandItem());
         boolean projectile = source.is(ThrownPufferfish.DAMAGE_TYPE)
                 && (direct instanceof ThrownPufferfish || direct instanceof PufferfishFlailHead);
-        if (!melee && !projectile) return;
+        boolean chariotRam = source.is(PufferfishChariots.RAM_DAMAGE_TYPE)
+                && direct instanceof org.glavo.mcmod.pufferfish.entity.PufferfishChariot;
+        if (!melee && !projectile && !chariotRam) return;
         // Credit only deaths that remain valid after all death listeners have run.
         player.server.tell(new TickTask(player.server.getTickCount(), () -> {
-            if (!event.isCanceled() && victim.isDeadOrDying()) KILL_WITH_PUFFERFISH.get().trigger(player);
+            if (!event.isCanceled() && victim.isDeadOrDying()) {
+                if (chariotRam) CHARIOT_RAM_KILL.get().trigger(player);
+                else KILL_WITH_PUFFERFISH.get().trigger(player);
+            }
         }));
     }
 

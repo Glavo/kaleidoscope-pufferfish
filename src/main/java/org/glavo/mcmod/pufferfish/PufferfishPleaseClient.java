@@ -74,6 +74,7 @@ public class PufferfishPleaseClient {
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, org.glavo.mcmod.pufferfish.client.PufferfishFlailArmAnimation::renderHand);
         NeoForge.EVENT_BUS.addListener(org.glavo.mcmod.pufferfish.client.PufferfishFlailTether::beginFrame);
         NeoForge.EVENT_BUS.addListener(org.glavo.mcmod.pufferfish.client.PufferfishFlailInput::attack);
+        NeoForge.EVENT_BUS.addListener(org.glavo.mcmod.pufferfish.client.PufferfishChariotInput::tick);
         NeoForge.EVENT_BUS.addListener(org.glavo.mcmod.pufferfish.client.PufferfishFlailTether::captureWorld);
         NeoForge.EVENT_BUS.addListener(org.glavo.mcmod.pufferfish.client.HeavyPufferfishVisuals::tick);
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, PufferfishTooltips::hideCreativeCategory);
@@ -110,6 +111,7 @@ public class PufferfishPleaseClient {
                 org.glavo.mcmod.pufferfish.client.PufferfishBoatRenderer::new));
         event.registerEntityRenderer(PufferfishPlease.THROWN_PUFFERFISH.get(), ThrownItemRenderer::new);
         event.registerEntityRenderer(PufferfishPlease.FLAIL_HEAD.get(), PufferfishFlailHeadRenderer::new);
+        event.registerEntityRenderer(PufferfishChariots.ENTITY.get(), org.glavo.mcmod.pufferfish.client.PufferfishChariotRenderer::new);
         event.registerEntityRenderer(SovereignBlocks.LEVIATHAN.get(), PelagicLeviathanRenderer::new);
         event.registerBlockEntityRenderer(PufferfishBlocks.CONDUIT_ENTITY.get(), PufferfishConduitRenderer::new);
         event.registerBlockEntityRenderer(PufferfishBlocks.ANCIENT_PRISMARINE_ENTITY.get(),

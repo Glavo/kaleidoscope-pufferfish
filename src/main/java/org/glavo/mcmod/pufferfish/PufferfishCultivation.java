@@ -164,7 +164,7 @@ public record PufferfishCultivation(PufferfishLevel level, double talent, long e
         }));
     }
 
-    static void announcePromotion(Player player, ItemStack stack, PufferfishLevel previous) {
+    public static void announcePromotion(Player player, ItemStack stack, PufferfishLevel previous) {
         var current = stack.get(PufferfishPlease.CULTIVATION.get());
         if (current == null || current.level().compareTo(previous) <= 0) return;
         if (player instanceof ServerPlayer serverPlayer) PufferfishAdvancements.promoted(serverPlayer, previous, current.level());

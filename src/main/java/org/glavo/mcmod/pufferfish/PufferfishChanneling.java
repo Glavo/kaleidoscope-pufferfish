@@ -26,17 +26,22 @@ public final class PufferfishChanneling {
 
     /// Called only after a successful projectile hit; Endermen follow the trident exemption.
     public static void hitEntity(Projectile projectile, ItemStack stack, Entity target) {
-        if (target.getType() != EntityType.ENDERMAN) strike(projectile, stack, target.position());
+        hitEntity(projectile, projectile.getOwner(), stack, target);
+    }
+
+    /// Calls down lightning on valid sky-exposed targets when the source stack bears Channeling.
+    public static void hitEntity(Entity source, @org.jetbrains.annotations.Nullable Entity owner, ItemStack stack, Entity target) {
+        if (target.getType() != EntityType.ENDERMAN) strike(source, owner, stack, target.position());
     }
 
     public static void hitBlock(Projectile projectile, ItemStack stack, BlockHitResult hit) {
         if (projectile.level().getBlockState(hit.getBlockPos()).is(Blocks.LIGHTNING_ROD)) {
-            strike(projectile, stack, hit.getBlockPos().clampLocationWithin(hit.getLocation()));
+            strike(projectile, projectile.getOwner(), stack, hit.getBlockPos().clampLocationWithin(hit.getLocation()));
         }
     }
 
-    private static void strike(Projectile projectile, ItemStack stack, Vec3 position) {
-        if (!(projectile.level() instanceof ServerLevel level) || !level.isThundering()
+    private static void strike(Entity source, @org.jetbrains.annotations.Nullable Entity owner, ItemStack stack, Vec3 position) {
+        if (!(source.level() instanceof ServerLevel level) || !level.isThundering()
                 || !level.canSeeSky(BlockPos.containing(position))) return;
         var enchantment = level.registryAccess().registryOrThrow(Registries.ENCHANTMENT).getHolderOrThrow(Enchantments.CHANNELING);
         if (EnchantmentHelper.getItemEnchantmentLevel(enchantment, stack) <= 0) return;
@@ -44,7 +49,7 @@ public final class PufferfishChanneling {
         if (lightning == null) return;
         lightning.moveTo(position);
         lightning.getPersistentData().putBoolean(LIGHTNING_MARKER, true);
-        if (projectile.getOwner() instanceof ServerPlayer player) lightning.setCause(player);
+        if (owner instanceof ServerPlayer player) lightning.setCause(player);
         if (level.addFreshEntity(lightning)) {
             level.playSound(null, position.x, position.y, position.z, SoundEvents.TRIDENT_THUNDER, SoundSource.PLAYERS, 5, 1);
         }

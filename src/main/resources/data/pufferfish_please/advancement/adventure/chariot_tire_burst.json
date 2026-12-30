@@ -1,0 +1,28 @@
+{
+  "parent": "pufferfish_please:adventure/pufferfish_chariot",
+  "display": {
+    "icon": {
+      "id": "pufferfish_please:pufferfish_pump"
+    },
+    "title": {
+      "translate": "advancements.pufferfish_please.chariot_tire_burst.title"
+    },
+    "description": {
+      "translate": "advancements.pufferfish_please.chariot_tire_burst.description"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "tire_burst": {
+      "trigger": "pufferfish_please:chariot_tire_burst"
+    }
+  },
+  "requirements": [
+    [
+      "tire_burst"
+    ]
+  ]
+}

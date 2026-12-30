@@ -1,0 +1,28 @@
+{
+  "parent": "pufferfish_please:adventure/skin_craft",
+  "display": {
+    "icon": {
+      "id": "pufferfish_please:pufferfish_chariot"
+    },
+    "title": {
+      "translate": "advancements.pufferfish_please.pufferfish_chariot.title"
+    },
+    "description": {
+      "translate": "advancements.pufferfish_please.pufferfish_chariot.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "equip_full": {
+      "trigger": "pufferfish_please:chariot_equip_full"
+    }
+  },
+  "requirements": [
+    [
+      "equip_full"
+    ]
+  ]
+}

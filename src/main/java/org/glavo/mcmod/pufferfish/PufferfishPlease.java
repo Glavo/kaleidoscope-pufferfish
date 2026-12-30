@@ -150,6 +150,7 @@ public class PufferfishPlease {
                     PufferfishArmor.VARIANTS.values().forEach(output::accept);
                     PufferfishCatArmor.VARIANTS.values().forEach(output::accept);
                     PufferfishBoats.VARIANTS.values().forEach(variant -> output.accept(variant.item()));
+                    output.accept(PufferfishChariots.ITEM);
 
                     PufferfishLamps.VARIANTS.values().forEach(variant -> output.accept(variant.block().get()));
                     if (ModList.get().isLoaded("create")) {
@@ -172,6 +173,8 @@ public class PufferfishPlease {
                 MODID + "-mobs.toml");
         container.registerConfig(net.neoforged.fml.config.ModConfig.Type.SERVER, PufferfishCombatConfig.SPEC,
                 MODID + "-combat.toml");
+        container.registerConfig(net.neoforged.fml.config.ModConfig.Type.SERVER, PufferfishChariotConfig.SPEC,
+                MODID + "-chariot.toml");
         if (ModList.get().isLoaded("create")) {
             CreateIntegration.register(bus, container);
         }
@@ -189,6 +192,7 @@ public class PufferfishPlease {
         PufferfishArmor.register(bus);
         PufferfishCatArmor.register(bus);
         PufferfishBoats.register(bus);
+        PufferfishChariots.register(bus);
         PufferfishLamps.register(bus);
         PufferfishBlocks.register(bus);
         org.glavo.mcmod.pufferfish.worldgen.PufferfishRuins.register(bus);
@@ -201,6 +205,7 @@ public class PufferfishPlease {
         INGREDIENTS.register(bus);
         TABS.register(bus);
         bus.addListener(FlailAttackPayload::register);
+        bus.addListener(ChariotInputPayload::register);
         NeoForge.EVENT_BUS.addListener(PufferfishCommands::register);
         NeoForge.EVENT_BUS.addListener(FishProcessingTableBlockEntity::brushTick);
         NeoForge.EVENT_BUS.addListener(CopperPufferfish::interact);

@@ -1,0 +1,123 @@
+// Copyright (c) 2026 Glavo
+// SPDX-License-Identifier: MPL-2.0
+
+package org.glavo.mcmod.pufferfish.client;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
+import net.minecraft.client.model.geom.EntityModelSet;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.entity.EntityRenderer;
+import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import org.glavo.mcmod.pufferfish.PufferfishPlease;
+import org.glavo.mcmod.pufferfish.PufferfishSize;
+import org.glavo.mcmod.pufferfish.entity.PufferfishChariot;
+import org.jetbrains.annotations.NotNullByDefault;
+
+/// Renders the pufferfish chariot chassis and four live-animated pufferfish wheel slots.
+@NotNullByDefault
+public final class PufferfishChariotRenderer extends EntityRenderer<PufferfishChariot> {
+    /// Texture location for the chariot chassis.
+    public static final ResourceLocation TEXTURE = PufferfishPlease.id("textures/entity/chariot/pufferfish_chariot.png");
+    /// Chassis and telescoping axle geometry model.
+    private final PufferfishChariotModel chassisModel;
+    /// Shared pufferfish model supporting all four deflation stages and overpressure swelling.
+    private final DeflatingPufferfishModel<Entity> wheelModel;
+
+    /// Creates a chariot renderer from the entity renderer context.
+    public PufferfishChariotRenderer(EntityRendererProvider.Context context) {
+        this(context, context.getModelSet());
+    }
+
+    /// Creates a chariot renderer directly from an entity model set.
+    public PufferfishChariotRenderer(EntityRendererProvider.Context context, EntityModelSet models) {
+        super(context);
+        this.shadowRadius = 0.9F;
+        this.chassisModel = new PufferfishChariotModel();
+        this.wheelModel = new DeflatingPufferfishModel<>(models);
+    }
+
+    @Override
+    public ResourceLocation getTextureLocation(PufferfishChariot entity) {
+        return TEXTURE;
+    }
+
+    @Override
+    public void render(PufferfishChariot chariot, float entityYaw, float partialTick, PoseStack pose, MultiBufferSource buffers, int packedLight) {
+        pose.pushPose();
+        // Match physical local coordinates: +Z forward, +Y up, -X left, +X right.
+        pose.mulPose(Axis.YP.rotationDegrees(-entityYaw));
+
+        float hurtTime = chariot.getHurtTime() - partialTick;
+        float damage = chariot.getDamage() - partialTick;
+        if (damage < 0.0F) damage = 0.0F;
+        if (hurtTime > 0.0F) {
+            float wobble = Mth.sin(hurtTime) * hurtTime * damage / 10.0F * chariot.getHurtDir();
+            pose.mulPose(Axis.ZP.rotationDegrees(Mth.clamp(wobble * 0.4F, -10.0F, 10.0F)));
+        }
+
+        // Apply imbalance roll and boost/slope pitch.
+        pose.mulPose(Axis.ZP.rotationDegrees(chariot.roll(partialTick)));
+        pose.mulPose(Axis.XP.rotationDegrees(chariot.chassisPitch(partialTick)));
+
+        var chassisBuffer = buffers.getBuffer(RenderType.entityCutoutNoCull(getTextureLocation(chariot)));
+        chassisModel.setupAnim(chariot, 0.0F, 0.0F, chariot.tickCount + partialTick, 0.0F, 0.0F);
+        chassisModel.renderToBuffer(pose, chassisBuffer, packedLight, OverlayTexture.NO_OVERLAY, 0xFFFFFFFF);
+
+        float steer = chariot.steerAngle();
+        float spin = chariot.wheelSpin(partialTick);
+        float squash = chariot.squash(partialTick);
+        float age = chariot.tickCount + partialTick;
+
+        for (int slot = 0; slot < PufferfishChariot.WHEEL_COUNT; slot++) {
+            var wheel = chariot.wheel(slot);
+            float scale = wheel.isEmpty() ? 1.0F : PufferfishSize.scale(wheel);
+            var local = PufferfishChariot.wheelLocalOffset(slot, scale);
+            chassisModel.renderAxle(pose, chassisBuffer, packedLight, OverlayTexture.NO_OVERLAY, slot, local);
+            if (wheel.isEmpty()) continue;
+
+            int pressure = chariot.pressure(slot);
+            pose.pushPose();
+            double jitterX = 0.0;
+            double jitterY = 0.0;
+            double jitterZ = 0.0;
+            if (pressure >= 3) {
+                double amp = 0.015 * (pressure - 2);
+                jitterX = Math.sin(age * 2.1 + slot * 1.7) * amp;
+                jitterY = Math.cos(age * 2.7 + slot * 1.1) * amp;
+                jitterZ = Math.sin(age * 2.4 + slot * 2.3) * amp;
+            }
+            pose.translate(local.x + jitterX, local.y + jitterY, local.z + jitterZ);
+
+            // Front wheels pivot around Y when steering.
+            if (slot == PufferfishChariot.FRONT_LEFT || slot == PufferfishChariot.FRONT_RIGHT) {
+                pose.mulPose(Axis.YP.rotationDegrees(-steer));
+            }
+            // Apply brief vertical squash and lateral stretch on boost or hard landing.
+            if (squash > 0.001F) {
+                pose.scale(1.0F + squash * 0.20F, 1.0F - squash * 0.35F, 1.0F + squash * 0.20F);
+            }
+            // Spin forward around the lateral axle axis.
+            pose.mulPose(Axis.XP.rotation(spin));
+
+            // Flip the vanilla pufferfish model upright with its face oriented toward +Z, centered at the hub.
+            pose.scale(scale, -scale, -scale);
+            pose.translate(0.0F, -18.0F / 16.0F, 0.0F);
+            wheelModel.prepare(wheel, pressure);
+            wheelModel.setupAnim(null, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F);
+            var wheelTexture = PufferfishTextures.entity(wheel);
+            wheelModel.renderToBuffer(pose, buffers.getBuffer(RenderType.entityCutoutNoCull(wheelTexture)),
+                    packedLight, OverlayTexture.NO_OVERLAY, 0xFFFFFFFF);
+            RadiantPufferfishVisuals.render(wheel, pose, buffers, OverlayTexture.NO_OVERLAY);
+            pose.popPose();
+        }
+
+        pose.popPose();
+        super.render(chariot, entityYaw, partialTick, pose, buffers, packedLight);
+    }
+}

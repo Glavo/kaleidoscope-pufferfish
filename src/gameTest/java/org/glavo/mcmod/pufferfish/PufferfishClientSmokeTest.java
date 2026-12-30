@@ -34,6 +34,9 @@ public final class PufferfishClientSmokeTest {
             if (!(event.getRenderer(SovereignBlocks.LEVIATHAN.get()) instanceof PelagicLeviathanRenderer)) {
                 throw new IllegalStateException("Missing leviathan renderer");
             }
+            if (!(event.getRenderer(PufferfishChariots.ENTITY.get()) instanceof org.glavo.mcmod.pufferfish.client.PufferfishChariotRenderer)) {
+                throw new IllegalStateException("Missing chariot renderer");
+            }
             projectileRendererChecked = true;
         }
     }
@@ -72,6 +75,7 @@ public final class PufferfishClientSmokeTest {
         PufferfishArmorClientTest.verify(minecraft);
         PufferfishCatArmorClientTest.verify(minecraft);
         PufferfishBoatClientTest.verify(minecraft);
+        PufferfishChariotClientTest.verify(minecraft);
         PufferfishRowingClientTest.verify(minecraft);
         PufferfishFlailFirstPersonClientTest.verify(minecraft);
         PufferfishFlailOrbitClientTest.verify(minecraft);

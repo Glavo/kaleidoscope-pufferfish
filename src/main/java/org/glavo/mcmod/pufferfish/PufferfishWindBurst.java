@@ -21,9 +21,14 @@ public final class PufferfishWindBurst {
     private PufferfishWindBurst() {}
 
     public static void burst(ThrownPufferfish fish, Vec3 position) {
-        if (!(fish.level() instanceof ServerLevel level)) return;
+        burst(fish, fish.getItem(), position);
+    }
+
+    /// Triggers a nondamaging Wind Burst gust from the given source entity and enchanted stack.
+    public static void burst(net.minecraft.world.entity.Entity source, net.minecraft.world.item.ItemStack stack, Vec3 position) {
+        if (!(source.level() instanceof ServerLevel level)) return;
         var enchantment = level.registryAccess().registryOrThrow(Registries.ENCHANTMENT).getHolderOrThrow(Enchantments.WIND_BURST);
-        int rank = EnchantmentHelper.getItemEnchantmentLevel(enchantment, fish.getItem());
+        int rank = EnchantmentHelper.getItemEnchantmentLevel(enchantment, stack);
         if (rank <= 0) return;
         float strength = switch (rank) {
             case 1 -> 1.00F;
@@ -36,10 +41,10 @@ public final class PufferfishWindBurst {
                 return entity instanceof net.minecraft.world.entity.animal.Cat ? 0 : super.getKnockbackMultiplier(entity);
             }
         };
-        var explosion = level.explode(fish, null, calculator, position.x, position.y, position.z, 1.2F, false,
+        var explosion = level.explode(source, null, calculator, position.x, position.y, position.z, 1.2F, false,
                 Level.ExplosionInteraction.NONE, ParticleTypes.GUST_EMITTER_SMALL, ParticleTypes.GUST_EMITTER_LARGE,
                 SoundEvents.WIND_CHARGE_BURST);
-        // Keep native landing-height accounting while retaining the fish as the explosion source.
+        // Keep native landing-height accounting while retaining the entity as the explosion source.
         explosion.getHitPlayers().forEach((player, impulse) -> {
             if (player instanceof ServerPlayer && impulse.lengthSqr() > 0) {
                 player.setIgnoreFallDamageFromCurrentImpulse(true);
