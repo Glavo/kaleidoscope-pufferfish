@@ -30,6 +30,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
@@ -100,6 +101,10 @@ public final class PufferfishChariot extends VehicleEntity {
     private static final int BOOST_DURATION_TICKS = 12;
     /// Ticks before the same target may be rammed again.
     private static final int RAM_COOLDOWN_TICKS = 15;
+    /// Fraction of incoming damage transmitted to the chassis outside direct player attacks.
+    private static final float CHASSIS_DAMAGE_MULTIPLIER = 0.25F;
+    /// Two full hits reach the vanilla vehicle damage limit without exceeding it.
+    private static final float MAX_MELEE_DAMAGE = 2.0F;
     /// Minimum horizontal speed in blocks per tick required to ram living entities.
     private static final double RAM_SPEED_THRESHOLD = 0.22;
     /// Minimum horizontal speed in blocks per tick required to crush weak decorative blocks.
@@ -367,9 +372,12 @@ public final class PufferfishChariot extends VehicleEntity {
         return specs.lavaProof() || super.fireImmune();
     }
 
+    /// Thrown fish never damage the chassis. Only direct hits may trigger creative dismantling.
     @Override
     public boolean isInvulnerableTo(DamageSource source) {
         return super.isInvulnerableTo(source)
+                || source.is(ThrownPufferfish.DAMAGE_TYPE)
+                || source.getEntity() instanceof Player player && source.getDirectEntity() != player && player.getAbilities().instabuild
                 || source.is(DamageTypeTags.IS_EXPLOSION) && specs.blastProofChassis()
                 || source.is(DamageTypeTags.IS_FIRE) && specs.lavaProof();
     }
@@ -634,13 +642,17 @@ public final class PufferfishChariot extends VehicleEntity {
         return false;
     }
 
+    /// Keeps repeated hand strikes useful for recovery while absorbing stray hits and stacking wheel protection.
     @Override
     public boolean hurt(DamageSource source, float amount) {
+        if (source.is(DamageTypes.PLAYER_ATTACK) && source.getDirectEntity() instanceof Player) {
+            return super.hurt(source, Math.min(amount, MAX_MELEE_DAMAGE));
+        }
         if (source.is(DamageTypeTags.IS_EXPLOSION)) {
             amount *= specs.chassisExplosionMultiplier();
             if (amount <= 0.0F) return false;
         }
-        return super.hurt(source, amount);
+        return super.hurt(source, amount * CHASSIS_DAMAGE_MULTIPLIER);
     }
 
     @Override
@@ -725,7 +737,7 @@ public final class PufferfishChariot extends VehicleEntity {
     public void tick() {
         super.tick();
         if (getHurtTime() > 0) setHurtTime(getHurtTime() - 1);
-        if (getDamage() > 0.0F) setDamage(getDamage() - 1.0F);
+        if (getDamage() > 0.0F) setDamage(Math.max(0.0F, getDamage() - 1.0F));
         if (boostCooldown() > 0) entityData.set(BOOST_COOLDOWN, boostCooldown() - 1);
         if (boostTicks() > 0) entityData.set(BOOST_TICKS, boostTicks() - 1);
 

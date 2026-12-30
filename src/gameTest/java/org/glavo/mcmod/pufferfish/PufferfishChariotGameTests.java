@@ -35,6 +35,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import org.glavo.mcmod.pufferfish.entity.PufferfishChariot;
+import org.glavo.mcmod.pufferfish.entity.ThrownPufferfish;
 
 /// Server-side GameTest suite verifying wheel management, physics, combat, pumping, and block crushing.
 @GameTestHolder(PufferfishPlease.MODID)
@@ -150,6 +151,46 @@ public final class PufferfishChariotGameTests {
         second.hurt(level.damageSources().playerAttack(creative), 1.0F);
         var creativeDrops = level.getEntitiesOfClass(ItemEntity.class, second.getBoundingBox().inflate(3.0));
         helper.assertTrue(second.isRemoved() && creativeDrops.isEmpty(), "Creative hit did not discard cleanly without drops");
+        helper.succeed();
+    }
+
+    /// A real fish impact must leave the wheels installed even when the thrower has creative privileges.
+    @GameTest(template = "chariot_arena")
+    public static void thrownFishLeaveChariotIntact(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var chariot = spawnChariot(helper, new BlockPos(4, 2, 6));
+        chariot.setWheel(0, new ItemStack(PufferfishItems.IRON.get()));
+        for (var mode : List.of(GameType.SURVIVAL, GameType.CREATIVE)) {
+            var player = helper.makeMockPlayer(mode);
+            player.getAbilities().instabuild = mode == GameType.CREATIVE;
+            var projectile = new ThrownPufferfish(level, player);
+            projectile.setItem(new ItemStack(PufferfishItems.HEAVY.get()));
+            projectile.setPos(chariot.position().add(0, 0.75, -3));
+            projectile.setDeltaMovement(0, 0, 4);
+            level.addFreshEntity(projectile);
+            projectile.tick();
+            helper.assertTrue(projectile.isRemoved(), "Fish missed the chariot");
+            helper.assertTrue(!chariot.isRemoved() && chariot.getDamage() == 0 && chariot.getHurtTime() == 0
+                    && chariot.wheel(0).is(PufferfishItems.IRON.get()), "Thrown fish damaged the chariot in " + mode);
+        }
+        helper.succeed();
+    }
+
+    /// The chassis withstands stray damage but remains recoverable through repeated direct strikes.
+    @GameTest(template = "chariot_arena")
+    public static void chariotResistsStrayHitsAndCanBeDismantled(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var chariot = spawnChariot(helper, new BlockPos(4, 2, 4));
+        chariot.hurt(level.damageSources().generic(), 12.0F);
+        helper.assertTrue(!chariot.isRemoved() && chariot.getDamage() > 0, "Chassis did not absorb a stray hit");
+        chariot.setDamage(0);
+        var attack = level.damageSources().playerAttack(helper.makeMockPlayer(GameType.SURVIVAL));
+        chariot.hurt(attack, 10.0F);
+        chariot.hurt(attack, 10.0F);
+        helper.assertTrue(!chariot.isRemoved(), "Chariot broke after two melee hits");
+        chariot.hurt(attack, 10.0F);
+        helper.assertTrue(chariot.isRemoved() && level.getEntitiesOfClass(ItemEntity.class, chariot.getBoundingBox().inflate(2),
+                item -> item.getItem().is(PufferfishChariots.ITEM.get())).size() == 1, "Repeated strikes did not drop the chassis");
         helper.succeed();
     }
 
