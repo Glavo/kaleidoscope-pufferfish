@@ -36,6 +36,7 @@ import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import org.glavo.mcmod.pufferfish.entity.PufferfishChariot;
 import org.glavo.mcmod.pufferfish.entity.ThrownPufferfish;
+import org.jetbrains.annotations.Nullable;
 
 /// Server-side GameTest suite verifying wheel management, physics, combat, pumping, and block crushing.
 @GameTestHolder(PufferfishPlease.MODID)
@@ -343,6 +344,31 @@ public final class PufferfishChariotGameTests {
         helper.assertTrue(Math.abs(riderTaken - baseTaken * 0.4F) < 0.1F,
                 "Expected 60% rider blast reduction, rider=" + riderTaken + ", base=" + baseTaken);
         helper.succeed();
+    }
+
+    /// A ticking passenger must never enter the last ten seconds of night vision while riding.
+    @GameTest(template = "chariot_arena", timeoutTicks = 180)
+    public static void radiantWheelsKeepNightVisionSteady(GameTestHelper helper) {
+        fillFloor(helper, 0, 0, 6, 6);
+        var chariot = spawnChariot(helper, new BlockPos(3, 2, 3));
+        chariot.setWheel(0, new ItemStack(PufferfishItems.RADIANT.get()));
+        var rider = helper.spawn(EntityType.PIG, new BlockPos(3, 3, 3));
+        rider.setNoAi(true);
+        helper.assertTrue(rider.startRiding(chariot, true), "Passenger could not board");
+        for (int tick = 2; tick <= 130; tick++) {
+            helper.runAtTickTime(tick, () -> {
+                @Nullable var vision = rider.getEffect(MobEffects.NIGHT_VISION);
+                helper.assertTrue(vision != null && !vision.endsWithin(200), "Radiant night vision entered its flashing phase");
+            });
+        }
+        helper.runAtTickTime(131, () -> {
+            rider.stopRiding();
+            rider.removeEffect(MobEffects.NIGHT_VISION);
+        });
+        helper.runAtTickTime(135, () -> {
+            helper.assertTrue(!rider.hasEffect(MobEffects.NIGHT_VISION), "Dismounted passenger regained night vision");
+            helper.succeed();
+        });
     }
 
     /// Ordinary wheels clear a full block and larger wheels retain their extra clearance.

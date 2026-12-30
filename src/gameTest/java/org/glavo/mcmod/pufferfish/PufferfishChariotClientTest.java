@@ -4,8 +4,11 @@
 package org.glavo.mcmod.pufferfish;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.ClientRecipeBook;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.stats.StatsCounter;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -73,6 +76,28 @@ public final class PufferfishChariotClientTest {
         var realPose = new PoseStack();
         chariotRenderer.render(chariot, 35.0F, 0.5F, realPose, bufferSource, LightTexture.FULL_BRIGHT);
         bufferSource.endBatch();
+        verifyDismount(minecraft, chariot);
+    }
+
+    /// The first relative update after driving must start at the parked chariot, even across a rotation update.
+    private static void verifyDismount(Minecraft minecraft, PufferfishChariot chariot) {
+        var driver = new LocalPlayer(minecraft, ClientTestLevel.level(minecraft), ClientTestLevel.connection(minecraft),
+                new StatsCounter(), new ClientRecipeBook(), false, false);
+        chariot.syncPacketPositionCodec(0, 64, 0);
+        if (!driver.startRiding(chariot, true)) throw new IllegalStateException("Local driver could not board");
+        chariot.setPos(25, 72, -13);
+        chariot.setDeltaMovement(0, 0, 0.3);
+        chariot.tick();
+        var parked = chariot.position();
+        driver.stopRiding();
+        var target = chariot.getPositionCodec().decode(0, 0, 1024);
+        chariot.lerpTo(target.x, target.y, target.z, 0, 0, 3);
+        chariot.tick();
+        chariot.lerpTo(chariot.lerpTargetX(), chariot.lerpTargetY(), chariot.lerpTargetZ(), 30, 0, 3);
+        for (int i = 0; i < 3; i++) chariot.tick();
+        if (chariot.isRemoved() || chariot.position().distanceTo(parked.add(0, 0, 0.25)) > 0.001) {
+            throw new IllegalStateException("Dismount moved the chariot from " + parked + " to " + chariot.position());
+        }
     }
 
     /// Renders the chariot once and asserts that the PoseStack matrices match their prior values exactly.

@@ -99,6 +99,10 @@ public final class PufferfishChariot extends VehicleEntity {
     private static final int RELEASE_INTERVAL = 20;
     /// Duration of the active puff-jet boost state in ticks.
     private static final int BOOST_DURATION_TICKS = 12;
+    /// Duration of each radiant wheel night vision grant.
+    private static final int NIGHT_VISION_DURATION = 300;
+    /// Refresh two seconds before vanilla starts pulsing at 200 ticks remaining.
+    private static final int NIGHT_VISION_REFRESH = 240;
     /// Ticks before the same target may be rammed again.
     private static final int RAM_COOLDOWN_TICKS = 15;
     /// Fraction of incoming damage transmitted to the chassis outside direct player attacks.
@@ -733,6 +737,36 @@ public final class PufferfishChariot extends VehicleEntity {
         this.lerpSteps = Math.max(1, steps);
     }
 
+    /// Preserves the pending X coordinate when a rotation-only packet arrives.
+    @Override
+    public double lerpTargetX() {
+        return lerpSteps > 0 ? lerpX : getX();
+    }
+
+    /// Preserves the pending Y coordinate when a rotation-only packet arrives.
+    @Override
+    public double lerpTargetY() {
+        return lerpSteps > 0 ? lerpY : getY();
+    }
+
+    /// Preserves the pending Z coordinate when a rotation-only packet arrives.
+    @Override
+    public double lerpTargetZ() {
+        return lerpSteps > 0 ? lerpZ : getZ();
+    }
+
+    /// Preserves the pending yaw when a position-only packet arrives.
+    @Override
+    public float lerpTargetYRot() {
+        return lerpSteps > 0 ? (float) lerpYRot : getYRot();
+    }
+
+    /// Preserves the pending pitch when a position-only packet arrives.
+    @Override
+    public float lerpTargetXRot() {
+        return lerpSteps > 0 ? (float) lerpXRot : getXRot();
+    }
+
     @Override
     public void tick() {
         super.tick();
@@ -809,6 +843,8 @@ public final class PufferfishChariot extends VehicleEntity {
         if (isControlledByLocalInstance()) {
             lerpSteps = 0;
             tickPhysics();
+            // Local drivers ignore relative move packets. Resume decoding at the parking spot after dismount.
+            syncPacketPositionCodec(getX(), getY(), getZ());
         } else {
             tickLerp();
         }
@@ -1058,9 +1094,9 @@ public final class PufferfishChariot extends VehicleEntity {
         if (!specs.hasRadiant()) return;
         for (var passenger : getPassengers()) {
             if (passenger instanceof LivingEntity living && !(passenger instanceof Cat)) {
-                var existing = living.getEffect(MobEffects.NIGHT_VISION);
-                if (existing == null || existing.getDuration() <= 40) {
-                    living.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, 220, 0, true, false, false));
+                @Nullable var existing = living.getEffect(MobEffects.NIGHT_VISION);
+                if (existing == null || existing.endsWithin(NIGHT_VISION_REFRESH)) {
+                    living.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, NIGHT_VISION_DURATION, 0, true, false, false));
                 }
             }
         }
