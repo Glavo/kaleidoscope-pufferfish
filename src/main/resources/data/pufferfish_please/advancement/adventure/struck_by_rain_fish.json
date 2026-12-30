@@ -1,0 +1,28 @@
+{
+  "parent": "pufferfish_please:adventure/root",
+  "display": {
+    "icon": {
+      "id": "minecraft:pufferfish"
+    },
+    "title": {
+      "translate": "advancements.pufferfish_please.struck_by_rain_fish.title"
+    },
+    "description": {
+      "translate": "advancements.pufferfish_please.struck_by_rain_fish.description"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": true
+  },
+  "criteria": {
+    "struck": {
+      "trigger": "pufferfish_please:struck_by_rain_fish"
+    }
+  },
+  "requirements": [
+    [
+      "struck"
+    ]
+  ]
+}

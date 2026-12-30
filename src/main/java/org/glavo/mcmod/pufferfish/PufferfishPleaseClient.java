@@ -46,6 +46,15 @@ public class PufferfishPleaseClient {
         var shoal = new PelagicShoalEffects();
         bus.addListener(shoal::register);
         NeoForge.EVENT_BUS.addListener(EventPriority.LOW, shoal::renderFog);
+        org.glavo.mcmod.pufferfish.weather.WeatherSyncPayload.setClientHandler(
+                org.glavo.mcmod.pufferfish.client.ClientWeatherState::apply);
+        org.glavo.mcmod.pufferfish.weather.PufferfishWeather.setClientStateLookups(
+                org.glavo.mcmod.pufferfish.client.ClientWeatherState::activeType,
+                org.glavo.mcmod.pufferfish.client.ClientWeatherState::intensity);
+        NeoForge.EVENT_BUS.addListener(org.glavo.mcmod.pufferfish.client.PufferfishWeatherRenderer::loggingOut);
+        NeoForge.EVENT_BUS.addListener(org.glavo.mcmod.pufferfish.client.PufferfishWeatherRenderer::tick);
+        NeoForge.EVENT_BUS.addListener(org.glavo.mcmod.pufferfish.client.PufferfishWeatherRenderer::computeFogColor);
+        NeoForge.EVENT_BUS.addListener(org.glavo.mcmod.pufferfish.client.PufferfishWeatherRenderer::renderFog);
         if (ModList.get().isLoaded("create")) {
             CreateClientIntegration.register(bus);
         }
@@ -112,6 +121,8 @@ public class PufferfishPleaseClient {
         event.registerEntityRenderer(PufferfishPlease.THROWN_PUFFERFISH.get(), ThrownItemRenderer::new);
         event.registerEntityRenderer(PufferfishPlease.FLAIL_HEAD.get(), PufferfishFlailHeadRenderer::new);
         event.registerEntityRenderer(PufferfishChariots.ENTITY.get(), org.glavo.mcmod.pufferfish.client.PufferfishChariotRenderer::new);
+        event.registerEntityRenderer(org.glavo.mcmod.pufferfish.weather.PufferfishWeather.RAIN_PUFFERFISH.get(),
+                org.glavo.mcmod.pufferfish.client.RainPufferfishRenderer::new);
         event.registerEntityRenderer(SovereignBlocks.LEVIATHAN.get(), PelagicLeviathanRenderer::new);
         event.registerBlockEntityRenderer(PufferfishBlocks.CONDUIT_ENTITY.get(), PufferfishConduitRenderer::new);
         event.registerBlockEntityRenderer(PufferfishBlocks.ANCIENT_PRISMARINE_ENTITY.get(),

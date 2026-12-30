@@ -123,6 +123,7 @@ public final class PufferfishAwakening {
         var stack = recipient.stack().get();
         if (!eligible(stack) || !(target instanceof Mob || target instanceof net.minecraft.world.entity.player.Player)) return;
         double chance = killed && target instanceof Mob ? target instanceof Enemy ? 0.5 : 0.1 : 0.05;
+        chance = Math.min(1.0, chance * org.glavo.mcmod.pufferfish.weather.PufferfishWeather.cultivationMultiplier(target.level()));
         var random = recipient.owner().getRandom();
         if (random.nextDouble() >= chance) return;
         PufferfishDurability.activate(stack);

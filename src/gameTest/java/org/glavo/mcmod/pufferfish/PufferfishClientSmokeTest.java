@@ -37,6 +37,10 @@ public final class PufferfishClientSmokeTest {
             if (!(event.getRenderer(PufferfishChariots.ENTITY.get()) instanceof org.glavo.mcmod.pufferfish.client.PufferfishChariotRenderer)) {
                 throw new IllegalStateException("Missing chariot renderer");
             }
+            if (!(event.getRenderer(org.glavo.mcmod.pufferfish.weather.PufferfishWeather.RAIN_PUFFERFISH.get())
+                    instanceof org.glavo.mcmod.pufferfish.client.RainPufferfishRenderer)) {
+                throw new IllegalStateException("Missing rain pufferfish renderer");
+            }
             projectileRendererChecked = true;
         }
     }
@@ -76,6 +80,7 @@ public final class PufferfishClientSmokeTest {
         PufferfishCatArmorClientTest.verify(minecraft);
         PufferfishBoatClientTest.verify(minecraft);
         PufferfishChariotClientTest.verify(minecraft);
+        PufferfishWeatherClientTest.verify(minecraft);
         PufferfishRowingClientTest.verify(minecraft);
         PufferfishFlailFirstPersonClientTest.verify(minecraft);
         PufferfishFlailOrbitClientTest.verify(minecraft);

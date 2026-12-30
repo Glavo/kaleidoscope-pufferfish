@@ -62,4 +62,30 @@ public final class PufferfishBoat extends Boat {
         }
         return false;
     }
+
+    /// Applies Pelagic Shoal weather bonuses: Starlight Tide radiant boost and Abyssal Squall surface drift.
+    @Override
+    public void tick() {
+        super.tick();
+        if (level().dimension() != org.glavo.mcmod.pufferfish.shoal.PelagicShoal.LEVEL) return;
+        if (skinBoatName.equals("radiant_pufferfish_skin_boat")
+                && isInWater()
+                && getControllingPassenger() != null
+                && org.glavo.mcmod.pufferfish.weather.PufferfishWeather.isActive(
+                        level(), org.glavo.mcmod.pufferfish.weather.PufferfishWeatherType.STARLIGHT_TIDE)) {
+            var motion = getDeltaMovement();
+            double speed = motion.horizontalDistance();
+            if (speed > 0.02 && speed < 0.72) {
+                setDeltaMovement(motion.x * 1.03, motion.y, motion.z * 1.03);
+            }
+        } else if (org.glavo.mcmod.pufferfish.weather.PufferfishWeather.isActive(
+                        level(), org.glavo.mcmod.pufferfish.weather.PufferfishWeatherType.ABYSSAL_SQUALL)
+                && getY() >= 126.0
+                && !isHeavy()
+                && !skinBoatName.equals("sturdy_pufferfish_skin_boat")
+                && level().canSeeSky(blockPosition())) {
+            double angle = level().getGameTime() * 0.002;
+            setDeltaMovement(getDeltaMovement().add(Math.cos(angle) * 0.004, 0.0, Math.sin(angle) * 0.004));
+        }
+    }
 }

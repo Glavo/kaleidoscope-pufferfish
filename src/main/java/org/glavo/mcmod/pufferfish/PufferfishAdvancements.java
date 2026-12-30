@@ -42,6 +42,10 @@ public final class PufferfishAdvancements {
     public static final DeferredHolder<CriterionTrigger<?>, PlayerTrigger> CHARIOT_RAM_KILL = TRIGGERS.register("chariot_ram_kill", PlayerTrigger::new);
     /// Granted when overpumping bursts and ejects a chariot wheel.
     public static final DeferredHolder<CriterionTrigger<?>, PlayerTrigger> CHARIOT_TIRE_BURST = TRIGGERS.register("chariot_tire_burst", PlayerTrigger::new);
+    /// Granted when a player is defeated by a falling volatile rain pufferfish.
+    public static final DeferredHolder<CriterionTrigger<?>, PlayerTrigger> STRUCK_BY_RAIN_FISH = TRIGGERS.register("struck_by_rain_fish", PlayerTrigger::new);
+    /// Granted when a pufferfish advances in rank during Starlight Tide.
+    public static final DeferredHolder<CriterionTrigger<?>, PlayerTrigger> STARLIGHT_BREAKTHROUGH = TRIGGERS.register("starlight_breakthrough", PlayerTrigger::new);
 
     private PufferfishAdvancements() {}
 
@@ -50,6 +54,10 @@ public final class PufferfishAdvancements {
         if (previous.compareTo(PufferfishLevel.LEVEL_1) < 0 && current.compareTo(PufferfishLevel.LEVEL_1) >= 0) REACH_LEVEL_1.get().trigger(player);
         if (previous.compareTo(PufferfishLevel.LEVEL_5) < 0 && current.compareTo(PufferfishLevel.LEVEL_5) >= 0) REACH_LEVEL_5.get().trigger(player);
         if (previous.compareTo(PufferfishLevel.LEVEL_10) < 0 && current.compareTo(PufferfishLevel.LEVEL_10) >= 0) REACH_LEVEL_10.get().trigger(player);
+        if (org.glavo.mcmod.pufferfish.weather.PufferfishWeather.isActive(player.level(),
+                org.glavo.mcmod.pufferfish.weather.PufferfishWeatherType.STARLIGHT_TIDE)) {
+            STARLIGHT_BREAKTHROUGH.get().trigger(player);
+        }
     }
 
     public static void register(IEventBus bus) {

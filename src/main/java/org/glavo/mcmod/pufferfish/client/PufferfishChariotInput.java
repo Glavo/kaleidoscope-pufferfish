@@ -40,10 +40,11 @@ public final class PufferfishChariotInput {
         boolean left = options.keyLeft.isDown();
         boolean right = options.keyRight.isDown();
         boolean jump = options.keyJump.isDown();
-        boolean boostEdge = jump && !previousJump;
+        // Apply thrust before the server can synchronize the new cooldown.
+        boolean boostEdge = jump && !previousJump && chariot.triggerBoost();
         previousJump = jump;
 
-        chariot.setInput(forward, back, left, right, boostEdge);
+        chariot.setInput(forward, back, left, right);
 
         int flags = (forward ? 1 : 0) | (back ? 2 : 0) | (left ? 4 : 0) | (right ? 8 : 0) | (boostEdge ? 16 : 0);
         if (flags != lastSentFlags || boostEdge || ++resendTicks >= 4) {

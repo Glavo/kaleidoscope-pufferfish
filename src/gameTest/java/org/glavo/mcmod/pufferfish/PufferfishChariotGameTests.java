@@ -272,7 +272,7 @@ public final class PufferfishChariotGameTests {
         });
         for (int tick = 1; tick < 50; tick++) {
             helper.runAtTickTime(tick, () -> {
-                for (var chariot : chariots) chariot.setInput(true, false, false, false, false);
+                for (var chariot : chariots) chariot.setInput(true, false, false, false);
             });
         }
     }
@@ -401,7 +401,7 @@ public final class PufferfishChariotGameTests {
         double startZ = chariot.getZ();
         for (int tick = 1; tick < 60; tick++) {
             helper.runAtTickTime(tick, () -> {
-                chariot.setInput(true, false, false, false, false);
+                chariot.setInput(true, false, false, false);
                 double distance = chariot.getZ() - startZ;
                 if (distance > 5 && distance < 9) {
                     helper.assertTrue(chariot.onGround() && chariot.getY() == startY + 1, "Failed to climb the step");
@@ -465,6 +465,31 @@ public final class PufferfishChariotGameTests {
         });
     }
 
+    /// A driver's boost packet must start cooldown without sending stale velocity back after a U-turn.
+    @GameTest(template = "chariot_arena")
+    public static void boostAfterTurnUsesOnlyDriverMotion(GameTestHelper helper) {
+        var simulated = spawnChariot(helper, new BlockPos(3, 2, 3));
+        var tracked = spawnChariot(helper, new BlockPos(9, 2, 3));
+        for (int i = 0; i < 4; i++) {
+            simulated.setWheel(i, PufferfishItems.RADIANT.toStack());
+            tracked.setWheel(i, PufferfishItems.RADIANT.toStack());
+        }
+        simulated.setYRot(180.0F);
+        tracked.setYRot(180.0F);
+        var staleVelocity = new Vec3(0.0, 0.0, 0.64);
+        tracked.setDeltaMovement(staleVelocity);
+        tracked.hasImpulse = false;
+
+        helper.assertTrue(simulated.triggerBoost() && simulated.getDeltaMovement().z < 0.0,
+                "Boost did not follow the new heading");
+        tracked.applyClientInput(false, false, false, false, true);
+        helper.assertTrue(tracked.boostCooldown() > 0 && tracked.boostTicks() > 0 && !tracked.triggerBoost(),
+                "Server did not enforce boost cooldown");
+        helper.assertTrue(!tracked.hasImpulse && tracked.getDeltaMovement().equals(staleVelocity),
+                "Boost packet applied a second impulse to stale server motion");
+        helper.succeed();
+    }
+
     /// Verifies high-speed ramming damage, poison, knockback, boost cooldown, and friendly-fire immunity.
     @GameTest(template = "chariot_arena", timeoutTicks = 100)
     public static void rammingCombatBoostAndFriendlyFire(GameTestHelper helper) {
@@ -491,7 +516,7 @@ public final class PufferfishChariotGameTests {
         helper.assertTrue(!chariot.triggerBoost() && chariot.boostCooldown() > 0, "Boost ignored cooldown");
 
         for (int tick = 1; tick < 35; tick++) {
-            helper.runAtTickTime(tick, () -> chariot.setInput(true, false, false, false, false));
+            helper.runAtTickTime(tick, () -> chariot.setInput(true, false, false, false));
         }
         helper.runAtTickTime(40, () -> {
             helper.assertTrue(target.getHealth() < targetHp, "High-speed chariot did not damage target");
@@ -529,7 +554,7 @@ public final class PufferfishChariotGameTests {
         boolean[] summoned = {false};
         for (int tick = 1; tick < 30; tick++) {
             helper.runAtTickTime(tick, () -> {
-                chariot.setInput(true, false, false, false, false);
+                chariot.setInput(true, false, false, false);
                 var bolts = level.getEntitiesOfClass(LightningBolt.class, chariot.getBoundingBox().inflate(12.0));
                 if (bolts.stream().anyMatch(bolt -> bolt.getPersistentData().getBoolean(PufferfishChanneling.LIGHTNING_MARKER))) {
                     summoned[0] = true;
@@ -599,8 +624,8 @@ public final class PufferfishChariotGameTests {
 
         for (int tick = 1; tick < 35; tick++) {
             helper.runAtTickTime(tick, () -> {
-                ironChariot.setInput(true, false, false, false, false);
-                normalChariot.setInput(true, false, false, false, false);
+                ironChariot.setInput(true, false, false, false);
+                normalChariot.setInput(true, false, false, false);
             });
         }
         helper.runAtTickTime(45, () -> {
@@ -627,7 +652,7 @@ public final class PufferfishChariotGameTests {
         boolean previous = loaded ? PufferfishChariotConfig.CRUSH_WEAK_BLOCKS.get() : true;
         if (loaded) PufferfishChariotConfig.CRUSH_WEAK_BLOCKS.set(false);
         for (int tick = 1; tick < 35; tick++) {
-            helper.runAtTickTime(tick, () -> chariot.setInput(true, false, false, false, false));
+            helper.runAtTickTime(tick, () -> chariot.setInput(true, false, false, false));
         }
         helper.runAtTickTime(45, () -> {
             boolean intact = helper.getBlockState(grassPos).is(Blocks.SHORT_GRASS);

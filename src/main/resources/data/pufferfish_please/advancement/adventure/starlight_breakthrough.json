@@ -1,0 +1,28 @@
+{
+  "parent": "pufferfish_please:adventure/cultivation_level_1",
+  "display": {
+    "icon": {
+      "id": "pufferfish_please:radiant_pufferfish"
+    },
+    "title": {
+      "translate": "advancements.pufferfish_please.starlight_breakthrough.title"
+    },
+    "description": {
+      "translate": "advancements.pufferfish_please.starlight_breakthrough.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "breakthrough": {
+      "trigger": "pufferfish_please:starlight_breakthrough"
+    }
+  },
+  "requirements": [
+    [
+      "breakthrough"
+    ]
+  ]
+}

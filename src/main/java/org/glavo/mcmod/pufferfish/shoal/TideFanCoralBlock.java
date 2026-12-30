@@ -61,7 +61,7 @@ final class TideFanCoralBlock extends Block implements BonemealableBlock {
     public @Nullable BlockState getStateForPlacement(BlockPlaceContext context) {
         Level level = context.getLevel();
         if (!level.getFluidState(context.getClickedPos()).isSourceOfType(Fluids.WATER)) return null;
-        return defaultBlockState().setValue(OPEN, spread(level.getGameTime()));
+        return defaultBlockState().setValue(OPEN, spread(level));
     }
 
     /// Requires solid ground.
@@ -97,8 +97,13 @@ final class TideFanCoralBlock extends Block implements BonemealableBlock {
         if (!level.isClientSide && !previous.is(this)) level.scheduleTick(pos, this, 1);
     }
 
-    /// Keeps the previous half-cycle's posture through the six seconds of slack water.
-    private static boolean spread(long time) {
+    /// Keeps the previous half-cycle's posture through slack water, or opens fully during Starlight Tide.
+    private static boolean spread(Level level) {
+        if (org.glavo.mcmod.pufferfish.weather.PufferfishWeather.isActive(
+                level, org.glavo.mcmod.pufferfish.weather.PufferfishWeatherType.STARLIGHT_TIDE)) {
+            return true;
+        }
+        long time = level.getGameTime();
         int tide = PelagicShoal.tide(time);
         return tide > 0 || tide == 0 && PelagicShoal.tide(time - 120) > 0;
     }
@@ -107,7 +112,7 @@ final class TideFanCoralBlock extends Block implements BonemealableBlock {
     @Override
     protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
         long time = level.getGameTime();
-        boolean open = spread(time);
+        boolean open = spread(level);
         if (state.getValue(OPEN) != open) level.setBlock(pos, state.setValue(OPEN, open), UPDATE_CLIENTS);
         level.scheduleTick(pos, this, 40 - Math.floorMod(time, 40));
     }

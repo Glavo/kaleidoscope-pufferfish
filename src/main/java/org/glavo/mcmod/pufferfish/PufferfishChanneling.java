@@ -41,7 +41,8 @@ public final class PufferfishChanneling {
     }
 
     private static void strike(Entity source, @org.jetbrains.annotations.Nullable Entity owner, ItemStack stack, Vec3 position) {
-        if (!(source.level() instanceof ServerLevel level) || !level.isThundering()
+        if (!(source.level() instanceof ServerLevel level)
+                || !org.glavo.mcmod.pufferfish.weather.PufferfishWeather.allowsChanneling(level)
                 || !level.canSeeSky(BlockPos.containing(position))) return;
         var enchantment = level.registryAccess().registryOrThrow(Registries.ENCHANTMENT).getHolderOrThrow(Enchantments.CHANNELING);
         if (EnchantmentHelper.getItemEnchantmentLevel(enchantment, stack) <= 0) return;

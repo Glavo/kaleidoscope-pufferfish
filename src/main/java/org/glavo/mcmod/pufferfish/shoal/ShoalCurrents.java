@@ -38,7 +38,9 @@ final class ShoalCurrents {
         if (time % 120 == 0 && y < 74 && level.getBlockState(new BlockPos(x, 64, z + 10)).is(Blocks.DARK_PRISMARINE)) {
             hint(player, "puzzle");
         }
-        if (time % 5 == 0) {
+        boolean squall = org.glavo.mcmod.pufferfish.weather.PufferfishWeather.isActive(
+                level, org.glavo.mcmod.pufferfish.weather.PufferfishWeatherType.ABYSSAL_SQUALL);
+        if (time % (squall ? 3 : 5) == 0) {
             // The pulse traverses a shaft once per active half-cycle.
             double progress = Math.min(1, (time % 600) / 480.0);
             double pulse = Mth.lerp(time % 1200 < 600 ? 1 - progress : progress, low, high);
@@ -58,8 +60,9 @@ final class ShoalCurrents {
         BlockPos target = pos.offset(0, tide < 0 ? -1 : 2, 0);
         if (!level.isWaterAt(target) || !level.getBlockState(target).getCollisionShape(level, target).isEmpty()) return;
         var velocity = player.getDeltaMovement();
-        double speed = tide * Math.min(.34, .08 * (tide < 0 ? y - low : high - y));
-        player.setDeltaMovement(velocity.x, Mth.lerp(.45, velocity.y, speed), velocity.z);
+        double boost = squall ? 1.35 : 1.0;
+        double speed = tide * Math.min(.34, .08 * (tide < 0 ? y - low : high - y)) * boost;
+        player.setDeltaMovement(velocity.x, Mth.lerp(.45 * boost, velocity.y, speed), velocity.z);
         player.hurtMarked = true;
     }
 

@@ -125,8 +125,10 @@ public final class PufferfishMobs {
                                 ? level.getBlockState(pos).is(Blocks.WATER) && level.isWaterAt(pos.below())
                                         && level.getBlockState(pos.above()).is(Blocks.WATER)
                                 : WaterAnimal.checkSurfaceWaterAnimalSpawnRules(type, level, reason, pos, random))
-                                && (reason != MobSpawnType.NATURAL || random.nextInt(PufferfishConduitSpawning.isInRange(level.getLevel(), pos)
-                                        ? variant.conduitRarity() : variant.rarity()) == 0),
+                                && (reason != MobSpawnType.NATURAL || random.nextInt(Math.max(1,
+                                        (PufferfishConduitSpawning.isInRange(level.getLevel(), pos)
+                                                ? variant.conduitRarity() : variant.rarity())
+                                                / org.glavo.mcmod.pufferfish.weather.PufferfishWeather.rarityDivisor(level.getLevel()))) == 0),
                 RegisterSpawnPlacementsEvent.Operation.REPLACE));
     }
 
@@ -136,10 +138,14 @@ public final class PufferfishMobs {
             PufferfishColors.set(fish, DyeColor.byId(fish.getRandom().nextInt(16)));
         }
         if (PufferfishData.stored(fish).has(PufferfishPlease.CULTIVATION.get())) return;
-        // Natural chances are 10%, 2%, and 0.2%; active conduits divide each by four.
+        // Natural chances are 10%, 2%, and 0.2%; active conduits divide each by four, while weather boosts them.
+        double traitBoost = org.glavo.mcmod.pufferfish.weather.PufferfishWeather.naturalTraitMultiplier(fish.level());
         int roll = fish.getRandom().nextInt(PufferfishConduitSpawning.isInRange(fish.level(), fish.blockPosition()) ? 2000 : 500);
-        var rank = roll < 50 ? PufferfishLevel.LEVEL_1 : roll < 60 ? PufferfishLevel.LEVEL_2
-                : roll == 60 ? PufferfishLevel.LEVEL_3 : null;
+        int commonLimit = (int) Math.round(50 * traitBoost);
+        int rareLimit = commonLimit + (int) Math.round(10 * traitBoost);
+        int epicLimit = rareLimit + (int) Math.max(1, Math.round(traitBoost));
+        var rank = roll < commonLimit ? PufferfishLevel.LEVEL_1 : roll < rareLimit ? PufferfishLevel.LEVEL_2
+                : roll < epicLimit ? PufferfishLevel.LEVEL_3 : null;
         if (rank == null) return;
         var stack = PufferfishData.copy(fish);
         PufferfishDurability.activate(stack);

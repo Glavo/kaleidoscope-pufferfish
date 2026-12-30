@@ -175,6 +175,9 @@ public class PufferfishPlease {
                 MODID + "-combat.toml");
         container.registerConfig(net.neoforged.fml.config.ModConfig.Type.SERVER, PufferfishChariotConfig.SPEC,
                 MODID + "-chariot.toml");
+        container.registerConfig(net.neoforged.fml.config.ModConfig.Type.SERVER,
+                org.glavo.mcmod.pufferfish.weather.PufferfishWeatherConfig.SPEC,
+                MODID + "-weather.toml");
         if (ModList.get().isLoaded("create")) {
             CreateIntegration.register(bus, container);
         }
@@ -193,6 +196,7 @@ public class PufferfishPlease {
         PufferfishCatArmor.register(bus);
         PufferfishBoats.register(bus);
         PufferfishChariots.register(bus);
+        org.glavo.mcmod.pufferfish.weather.PufferfishWeather.register(bus);
         PufferfishLamps.register(bus);
         PufferfishBlocks.register(bus);
         org.glavo.mcmod.pufferfish.worldgen.PufferfishRuins.register(bus);

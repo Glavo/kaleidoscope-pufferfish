@@ -175,8 +175,6 @@ public final class PufferfishChariot extends VehicleEntity {
     private boolean inputLeft;
     /// Current right steering input flag.
     private boolean inputRight;
-    /// Current pending jump/boost press flag.
-    private boolean inputBoost;
     /// Interpolation remaining steps for remote clients.
     private int lerpSteps;
     /// Target interpolated world X coordinate.
@@ -678,39 +676,34 @@ public final class PufferfishChariot extends VehicleEntity {
         }
     }
 
-    /// Sets driving inputs directly for local prediction, server tests, or packet handlers.
-    public void setInput(boolean forward, boolean back, boolean left, boolean right, boolean boost) {
+    /// Sets the held driving controls independently of one-shot boost requests.
+    public void setInput(boolean forward, boolean back, boolean left, boolean right) {
         this.inputForward = forward;
         this.inputBack = back;
         this.inputLeft = left;
         this.inputRight = right;
-        if (boost) this.inputBoost = true;
     }
 
-    /// Applies driving input sent by the controlling client over the network.
+    /// Processes the driver's controls and boost costs without overriding client-simulated motion.
     public void applyClientInput(boolean forward, boolean back, boolean left, boolean right, boolean boost) {
-        this.inputForward = forward;
-        this.inputBack = back;
-        this.inputLeft = left;
-        this.inputRight = right;
-        if (boost) triggerBoost();
+        setInput(forward, back, left, right);
+        // Vehicle packets carry position and rotation, so server velocity can be stale after a turn.
+        if (boost) startBoost(false);
         updateSteerAngle();
     }
 
-    /// Triggers a puff-jet horizontal surge and small hop when cooled down.
+    /// Triggers a puff-jet surge and small hop on the side simulating movement.
     public boolean triggerBoost() {
+        return startBoost(true);
+    }
+
+    /// Starts the cooldown and effects, applying thrust only when this side owns movement.
+    private boolean startBoost(boolean applyImpulse) {
         if (specs.wheelCount() == 0 || boostCooldown() > 0) return false;
         int cooldown = PufferfishChariotConfig.value(PufferfishChariotConfig.BOOST_COOLDOWN_TICKS);
         entityData.set(BOOST_COOLDOWN, cooldown);
         entityData.set(BOOST_TICKS, BOOST_DURATION_TICKS);
-        double speedScale = PufferfishChariotConfig.value(PufferfishChariotConfig.SPEED_MULTIPLIER)
-                * ChariotSpecs.missingWheelFactor(specs.wheelCount());
-        double rad = getYRot() * Mth.DEG_TO_RAD;
-        double boostX = -Mth.sin((float) rad) * 0.32 * speedScale;
-        double boostZ = Mth.cos((float) rad) * 0.32 * speedScale;
-        double nextY = (onGround() || isInWater() || isInLava()) ? Math.max(getDeltaMovement().y, 0.42) : getDeltaMovement().y;
-        setDeltaMovement(getDeltaMovement().x + boostX, nextY, getDeltaMovement().z + boostZ);
-        hasImpulse = true;
+        if (applyImpulse) applyBoostImpulse();
         if (level() instanceof ServerLevel server) {
             server.playSound(null, blockPosition(), SoundEvents.PUFFER_FISH_BLOW_OUT, SoundSource.PLAYERS, 0.9F, 0.85F);
             var rear = position().add(toWorldOffset(new Vec3(0.0, 0.68, -1.55)));
@@ -725,6 +718,19 @@ public final class PufferfishChariot extends VehicleEntity {
             squash = 0.28F;
         }
         return true;
+    }
+
+    /// Adds thrust along the current heading and lifts the chariot off ground or fluid.
+    private void applyBoostImpulse() {
+        double speedScale = PufferfishChariotConfig.value(PufferfishChariotConfig.SPEED_MULTIPLIER)
+                * ChariotSpecs.missingWheelFactor(specs.wheelCount());
+        float rad = getYRot() * Mth.DEG_TO_RAD;
+        double boostX = -Mth.sin(rad) * 0.32 * speedScale;
+        double boostZ = Mth.cos(rad) * 0.32 * speedScale;
+        var velocity = getDeltaMovement();
+        double nextY = (onGround() || isInWater() || isInLava()) ? Math.max(velocity.y, 0.42) : velocity.y;
+        setDeltaMovement(velocity.x + boostX, nextY, velocity.z + boostZ);
+        hasImpulse = true;
     }
 
     @Override
@@ -789,10 +795,6 @@ public final class PufferfishChariot extends VehicleEntity {
             tickPhysics();
         } else {
             // Real connected player clients drive movement via ServerboundMoveVehiclePacket.
-            if (inputBoost) {
-                inputBoost = false;
-                triggerBoost();
-            }
             tickSittingCatAutoSeat();
             if (!onGround()) {
                 peakFallDistance = Math.max(peakFallDistance, fallDistance);
@@ -898,12 +900,8 @@ public final class PufferfishChariot extends VehicleEntity {
         setPos(x, y, z);
     }
 
-    /// Runs authoritative movement, steering, fluid buoyancy/sinking, gravity, and boost impulse.
+    /// Simulates movement, steering, fluid buoyancy, and gravity.
     private void tickPhysics() {
-        if (inputBoost) {
-            inputBoost = false;
-            triggerBoost();
-        }
         tickSittingCatAutoSeat();
 
         var driver = getControllingPassenger();
@@ -969,6 +967,10 @@ public final class PufferfishChariot extends VehicleEntity {
         if (driven) {
             double speedMult = PufferfishChariotConfig.value(PufferfishChariotConfig.SPEED_MULTIPLIER);
             double topSpeed = specs.maxSpeed() * speedMult;
+            if (specs.hasRadiant() && org.glavo.mcmod.pufferfish.weather.PufferfishWeather.isActive(
+                    level(), org.glavo.mcmod.pufferfish.weather.PufferfishWeatherType.STARLIGHT_TIDE)) {
+                topSpeed *= 1.10;
+            }
             if (specs.heavyCount() > 0 && isMovingDownhill(fwdX, fwdZ)) {
                 double downhillCap = specs.downhillMaxSpeed() * speedMult;
                 topSpeed = Math.max(topSpeed, downhillCap);
@@ -1106,7 +1108,9 @@ public final class PufferfishChariot extends VehicleEntity {
     private void tickWheelOxidation(ServerLevel server, double horizDist) {
         boolean wet = isInWater() || server.isRainingAt(blockPosition());
         if (!wet && horizDist < 0.05) return;
-        int denominator = isInWater() ? 1200 : wet ? 2400 : 4800;
+        int baseDenominator = isInWater() ? 1200 : wet ? 2400 : 4800;
+        float weatherBoost = org.glavo.mcmod.pufferfish.weather.PufferfishWeather.oxidationMultiplier(server, blockPosition());
+        int denominator = Math.max(1, Math.round(baseDenominator / weatherBoost));
         for (int i = 0; i < WHEEL_COUNT; i++) {
             var stack = wheelRaw(i);
             int copper = CopperPufferfish.index(stack);
@@ -1123,7 +1127,7 @@ public final class PufferfishChariot extends VehicleEntity {
     private void addWearDistance(ServerLevel server, int slot, double distance) {
         double perDamage = specs.wheelWearDistances()[slot] * PufferfishChariotConfig.value(PufferfishChariotConfig.WEAR_DISTANCE_MULTIPLIER);
         if (perDamage <= 0.0) return;
-        odometer[slot] += (float) distance;
+        odometer[slot] += (float) (distance * org.glavo.mcmod.pufferfish.weather.PufferfishWeather.tireWearMultiplier(server, blockPosition()));
         while (odometer[slot] >= perDamage) {
             odometer[slot] -= (float) perDamage;
             if (!damageWheel(server, slot)) return;
@@ -1307,6 +1311,8 @@ public final class PufferfishChariot extends VehicleEntity {
     public void absorbExperience(ServerPlayer player, int amount) {
         if (specs.wheelCount() == 0) return;
         boolean inConduitRange = org.glavo.mcmod.pufferfish.PufferfishConduitSpawning.isInRange(player.level(), player.blockPosition());
+        int cultivationAward = (int) Math.min(Integer.MAX_VALUE,
+                Math.round(amount * org.glavo.mcmod.pufferfish.weather.PufferfishWeather.cultivationMultiplier(player.level())));
         for (int i = 0; i < WHEEL_COUNT; i++) {
             var stack = wheel(i);
             if (stack.isEmpty()) continue;
@@ -1319,7 +1325,7 @@ public final class PufferfishChariot extends VehicleEntity {
             }
             var cultivation = stack.get(PufferfishPlease.CULTIVATION.get());
             if (cultivation != null) {
-                var updated = cultivation.addExperience(amount);
+                var updated = cultivation.addExperience(cultivationAward);
                 if (inConduitRange) updated = updated.advanceAtConduit();
                 stack.set(PufferfishPlease.CULTIVATION.get(), updated);
                 PufferfishCultivation.announcePromotion(player, stack, cultivation.level());

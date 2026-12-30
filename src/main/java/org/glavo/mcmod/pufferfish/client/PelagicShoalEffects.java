@@ -3,8 +3,11 @@
 
 package org.glavo.mcmod.pufferfish.client;
 
+import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.DimensionSpecialEffects;
+import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.util.Mth;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
@@ -14,6 +17,7 @@ import net.neoforged.neoforge.client.event.RegisterDimensionSpecialEffectsEvent;
 import net.neoforged.neoforge.client.event.ViewportEvent;
 import org.glavo.mcmod.pufferfish.PufferfishEffects;
 import org.glavo.mcmod.pufferfish.shoal.PelagicShoal;
+import org.glavo.mcmod.pufferfish.weather.PufferfishWeatherType;
 import org.jetbrains.annotations.NotNullByDefault;
 import org.jetbrains.annotations.Nullable;
 
@@ -80,6 +84,25 @@ public final class PelagicShoalEffects extends DimensionSpecialEffects {
         return assisted ? base * 1.2F : base;
     }
 
+    /// Computes underwater visibility including the Starlight Tide clarity bonus.
+    public static float visibility(String biome, boolean assisted, PufferfishWeatherType weather, float intensity) {
+        float base = visibility(biome, assisted);
+        return weather == PufferfishWeatherType.STARLIGHT_TIDE
+                ? base * (1.0F + 0.25F * Mth.clamp(intensity, 0.0F, 1.0F))
+                : base;
+    }
+
+    @Override
+    public boolean renderSnowAndRain(ClientLevel level, int ticks, float partialTick, LightTexture lightTexture,
+                                     double camX, double camY, double camZ) {
+        return PufferfishWeatherRenderer.renderShoalPrecipitation(level, ticks, partialTick, lightTexture, camX, camY, camZ);
+    }
+
+    @Override
+    public boolean tickRain(ClientLevel level, int ticks, Camera camera) {
+        return ClientWeatherState.displayType(level.dimension()) != PufferfishWeatherType.NONE;
+    }
+
     /// Interpolates across biome borders without overwriting reduced vision from status effects.
     public void renderFog(ViewportEvent.RenderFog event) {
         if (event.isCanceled() || event.getType() != FogType.WATER) {
@@ -98,7 +121,9 @@ public final class PelagicShoalEffects extends DimensionSpecialEffects {
         var name = biome.unwrapKey().map(key -> key.location().getPath()).orElse("");
         boolean assisted = player.hasEffect(MobEffects.WATER_BREATHING) || player.hasEffect(MobEffects.CONDUIT_POWER)
                 || player.hasEffect(PufferfishEffects.PUFFERFISH_POWER);
-        float target = visibility(name, assisted);
+        float target = visibility(name, assisted,
+                ClientWeatherState.displayType(PelagicShoal.LEVEL),
+                ClientWeatherState.intensity(PelagicShoal.LEVEL));
         double now = player.level().getGameTime() + event.getPartialTick();
         double elapsed = now - lastSample;
         lastSample = now;

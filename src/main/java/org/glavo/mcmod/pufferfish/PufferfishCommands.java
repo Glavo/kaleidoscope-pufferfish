@@ -5,6 +5,7 @@ package org.glavo.mcmod.pufferfish;
 
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.LongArgumentType;
+import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.exceptions.DynamicCommandExceptionType;
 import java.util.ArrayList;
@@ -59,7 +60,55 @@ public final class PufferfishCommands {
                     .then(Commands.literal("query").then(Commands.argument("target", EntityArgument.entity())
                             .executes(context -> query(context.getSource(), EntityArgument.getEntity(context, "target"), property)))));
         }
+        root.then(Commands.literal("weather")
+                .then(Commands.literal("query").executes(context -> weatherQuery(context.getSource())))
+                .then(Commands.literal("clear").executes(context -> weatherClear(context.getSource())))
+                .then(Commands.literal("set").then(Commands.argument("type", StringArgumentType.word())
+                        .suggests((context, builder) -> {
+                            for (var type : org.glavo.mcmod.pufferfish.weather.PufferfishWeatherType.values()) {
+                                if (type == org.glavo.mcmod.pufferfish.weather.PufferfishWeatherType.NONE) continue;
+                                if (type.getSerializedName().startsWith(builder.getRemaining())) {
+                                    builder.suggest(type.getSerializedName(), type.displayName());
+                                }
+                            }
+                            return builder.buildFuture();
+                        })
+                        .executes(context -> weatherSet(context.getSource(), StringArgumentType.getString(context, "type"), 300))
+                        .then(Commands.argument("durationSeconds", IntegerArgumentType.integer(1, 36000))
+                                .executes(context -> weatherSet(context.getSource(),
+                                        StringArgumentType.getString(context, "type"),
+                                        IntegerArgumentType.getInteger(context, "durationSeconds")))))));
         event.getDispatcher().register(root);
+    }
+
+    private static int weatherQuery(CommandSourceStack source) {
+        var level = source.getLevel();
+        var data = org.glavo.mcmod.pufferfish.weather.PufferfishWeatherData.get(level);
+        int seconds = data.remainingTicks() / 20;
+        int percent = Math.round(data.intensity() * 100.0F);
+        source.sendSuccess(() -> Component.translatable("commands.pufferfish_please.weather.query",
+                data.activeType().displayName(), percent, seconds), false);
+        return seconds;
+    }
+
+    private static int weatherSet(CommandSourceStack source, String name, int durationSeconds) throws CommandSyntaxException {
+        var type = org.glavo.mcmod.pufferfish.weather.PufferfishWeatherType.byName(name);
+        if (type == null || type == org.glavo.mcmod.pufferfish.weather.PufferfishWeatherType.NONE) {
+            throw new DynamicCommandExceptionType(id ->
+                    Component.translatable("commands.pufferfish_please.weather.unknown", id)).create(name);
+        }
+        var level = source.getLevel();
+        org.glavo.mcmod.pufferfish.weather.PufferfishWeather.setWeather(level, type, durationSeconds * 20);
+        source.sendSuccess(() -> Component.translatable("commands.pufferfish_please.weather.set",
+                type.displayName(), durationSeconds), true);
+        return durationSeconds;
+    }
+
+    private static int weatherClear(CommandSourceStack source) {
+        var level = source.getLevel();
+        org.glavo.mcmod.pufferfish.weather.PufferfishWeather.clearWeather(level);
+        source.sendSuccess(() -> Component.translatable("commands.pufferfish_please.weather.clear"), true);
+        return 1;
     }
 
     private static int query(CommandSourceStack source, Entity entity, Property property) throws CommandSyntaxException {

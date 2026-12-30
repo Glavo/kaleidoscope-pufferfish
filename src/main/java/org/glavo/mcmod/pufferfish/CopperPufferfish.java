@@ -96,7 +96,8 @@ public final class CopperPufferfish {
     /// Applies copper weathering with nearby fish, skins, and vanilla copper contributing their oxidation stages.
     public static void randomTick(ServerLevel level, BlockPos pos, RandomSource random) {
         int age = placedIndex(level, pos, level.getBlockState(pos));
-        if (age < 0 || age >= 3 || random.nextFloat() >= 0.05688889F) return;
+        float weatherBoost = org.glavo.mcmod.pufferfish.weather.PufferfishWeather.oxidationMultiplier(level, pos);
+        if (age < 0 || age >= 3 || random.nextFloat() >= 0.05688889F * weatherBoost) return;
         int same = 0;
         int older = 0;
         for (var neighbor : BlockPos.withinManhattan(pos, 4, 4, 4)) {

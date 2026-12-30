@@ -152,10 +152,12 @@ public record PufferfishCultivation(PufferfishLevel level, double talent, long e
         player.server.tell(new TickTask(player.server.getTickCount(), () -> {
             if (event.isCanceled()) return;
             boolean inConduitRange = PufferfishConduitSpawning.isInRange(player.level(), player.blockPosition());
+            int awarded = (int) Math.min(Integer.MAX_VALUE,
+                    Math.round(amount * org.glavo.mcmod.pufferfish.weather.PufferfishWeather.cultivationMultiplier(player.level())));
             for (var stack : recipients) {
                 @Nullable var cultivation = stack.get(PufferfishPlease.CULTIVATION.get());
                 if (!stack.isEmpty() && cultivation != null) {
-                    var updated = cultivation.addExperience(amount);
+                    var updated = cultivation.addExperience(awarded);
                     if (inConduitRange) updated = updated.advanceAtConduit();
                     stack.set(PufferfishPlease.CULTIVATION.get(), updated);
                     announcePromotion(player, stack, cultivation.level());
