@@ -10,12 +10,15 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 
 /// Counts emitted geometry without allocating a framebuffer or depending on artwork pixels.
+/// Enforces single-active-buffer lifecycle semantics matching vanilla MultiBufferSource.BufferSource.
 public final class RenderCapture implements MultiBufferSource {
     private final Map<RenderType, Vertices> buffers = new HashMap<>();
+    private RenderType activeType;
 
     @Override
     public VertexConsumer getBuffer(RenderType type) {
-        return buffers.computeIfAbsent(type, ignored -> new Vertices());
+        activeType = type;
+        return buffers.computeIfAbsent(type, Vertices::new);
     }
 
     public int count() { return buffers.values().stream().mapToInt(vertices -> vertices.count).sum(); }
@@ -31,13 +34,25 @@ public final class RenderCapture implements MultiBufferSource {
         return vertices == null ? 0 : vertices.count;
     }
 
-    private static final class Vertices implements VertexConsumer {
+    private final class Vertices implements VertexConsumer {
+        private final RenderType type;
         private int count;
         private float minX = Float.POSITIVE_INFINITY, minY = Float.POSITIVE_INFINITY, minZ = Float.POSITIVE_INFINITY;
         private float maxX = Float.NEGATIVE_INFINITY, maxY = Float.NEGATIVE_INFINITY, maxZ = Float.NEGATIVE_INFINITY;
 
+        private Vertices(RenderType type) {
+            this.type = type;
+        }
+
+        private void ensureBuilding() {
+            if (activeType != type) {
+                throw new IllegalStateException("Not building! Buffer for " + type + " was ended when switching to " + activeType);
+            }
+        }
+
         @Override
         public VertexConsumer addVertex(float x, float y, float z) {
+            ensureBuilding();
             if (!Float.isFinite(x) || !Float.isFinite(y) || !Float.isFinite(z)) {
                 throw new IllegalStateException("Renderer emitted a non-finite vertex");
             }
@@ -47,10 +62,10 @@ public final class RenderCapture implements MultiBufferSource {
             return this;
         }
 
-        @Override public VertexConsumer setColor(int red, int green, int blue, int alpha) { return this; }
-        @Override public VertexConsumer setUv(float u, float v) { return this; }
-        @Override public VertexConsumer setUv1(int u, int v) { return this; }
-        @Override public VertexConsumer setUv2(int u, int v) { return this; }
-        @Override public VertexConsumer setNormal(float x, float y, float z) { return this; }
+        @Override public VertexConsumer setColor(int red, int green, int blue, int alpha) { ensureBuilding(); return this; }
+        @Override public VertexConsumer setUv(float u, float v) { ensureBuilding(); return this; }
+        @Override public VertexConsumer setUv1(int u, int v) { ensureBuilding(); return this; }
+        @Override public VertexConsumer setUv2(int u, int v) { ensureBuilding(); return this; }
+        @Override public VertexConsumer setNormal(float x, float y, float z) { ensureBuilding(); return this; }
     }
 }

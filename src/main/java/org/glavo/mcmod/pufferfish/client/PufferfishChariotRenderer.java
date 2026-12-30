@@ -73,6 +73,16 @@ public final class PufferfishChariotRenderer extends EntityRenderer<PufferfishCh
         chassisModel.renderToBuffer(pose, chassisBuffer, packedLight, OverlayTexture.NO_OVERLAY, 0xFFFFFFFF);
         pose.popPose();
 
+        // Precompute hub offsets and render all axles in the chassis batch before switching RenderTypes.
+        var wheelOffsets = new net.minecraft.world.phys.Vec3[PufferfishChariot.WHEEL_COUNT];
+        for (int slot = 0; slot < PufferfishChariot.WHEEL_COUNT; slot++) {
+            var wheel = chariot.wheel(slot);
+            float scale = wheel.isEmpty() ? 1.0F : PufferfishSize.scale(wheel);
+            var local = PufferfishChariot.wheelLocalOffset(slot, scale);
+            wheelOffsets[slot] = local;
+            chassisModel.renderAxle(pose, chassisBuffer, packedLight, OverlayTexture.NO_OVERLAY, slot, local);
+        }
+
         float steer = chariot.steerAngle();
         float spin = chariot.wheelSpin(partialTick);
         float squash = chariot.squash(partialTick);
@@ -80,10 +90,9 @@ public final class PufferfishChariotRenderer extends EntityRenderer<PufferfishCh
 
         for (int slot = 0; slot < PufferfishChariot.WHEEL_COUNT; slot++) {
             var wheel = chariot.wheel(slot);
-            float scale = wheel.isEmpty() ? 1.0F : PufferfishSize.scale(wheel);
-            var local = PufferfishChariot.wheelLocalOffset(slot, scale);
-            chassisModel.renderAxle(pose, chassisBuffer, packedLight, OverlayTexture.NO_OVERLAY, slot, local);
             if (wheel.isEmpty()) continue;
+            float scale = PufferfishSize.scale(wheel);
+            var local = wheelOffsets[slot];
 
             int pressure = chariot.pressure(slot);
             pose.pushPose();

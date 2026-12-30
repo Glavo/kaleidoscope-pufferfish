@@ -67,6 +67,12 @@ public final class PufferfishChariotClientTest {
         if (mixedCapture.count() <= emptyCapture.count()) {
             throw new IllegalStateException("Mixed wheels added no geometry beyond empty chassis");
         }
+
+        // Also exercise a real BufferSource to catch BufferBuilder lifecycle regressions.
+        var bufferSource = minecraft.renderBuffers().bufferSource();
+        var realPose = new PoseStack();
+        chariotRenderer.render(chariot, 35.0F, 0.5F, realPose, bufferSource, LightTexture.FULL_BRIGHT);
+        bufferSource.endBatch();
     }
 
     /// Renders the chariot once and asserts that the PoseStack matrices match their prior values exactly.
