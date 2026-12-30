@@ -45,8 +45,8 @@ public final class PufferfishChariots {
     public static final DeferredHolder<EntityType<?>, EntityType<PufferfishChariot>> ENTITY =
             ENTITIES.register("pufferfish_chariot", () -> EntityType.Builder.<PufferfishChariot>of(
                     PufferfishChariot::new, MobCategory.MISC)
-                    .sized(1.6F, 1.15F)
-                    .eyeHeight(0.95F)
+                    .sized(2.4F, 1.5F)
+                    .eyeHeight(1.3F)
                     .clientTrackingRange(10)
                     .updateInterval(1)
                     .build(PufferfishPlease.id("pufferfish_chariot").toString()));

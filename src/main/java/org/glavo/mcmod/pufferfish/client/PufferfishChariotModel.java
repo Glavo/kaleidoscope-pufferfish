@@ -82,10 +82,11 @@ public final class PufferfishChariotModel extends EntityModel<PufferfishChariot>
         root.render(pose, buffer, light, overlay, color);
     }
 
-    /// Renders one telescoping axle connecting the chassis side beam to the scaled wheel hub offset.
+    /// Renders one telescoping axle connecting the scaled chassis side beam to the scaled wheel hub offset.
     public void renderAxle(PoseStack pose, VertexConsumer buffer, int light, int overlay, int slot, Vec3 wheelLocalOffset) {
-        float anchorX = (slot == PufferfishChariot.FRONT_LEFT || slot == PufferfishChariot.REAR_LEFT) ? -8.5F : 8.5F;
-        float anchorY = 6.5F;
+        float chassisScale = PufferfishChariot.CHASSIS_SCALE;
+        float anchorX = ((slot == PufferfishChariot.FRONT_LEFT || slot == PufferfishChariot.REAR_LEFT) ? -8.5F : 8.5F) * chassisScale;
+        float anchorY = 6.5F * chassisScale;
         float anchorZ = (float) (wheelLocalOffset.z * 16.0);
         float hubX = (float) (wheelLocalOffset.x * 16.0);
         float hubY = (float) (wheelLocalOffset.y * 16.0);
@@ -98,7 +99,7 @@ public final class PufferfishChariotModel extends EntityModel<PufferfishChariot>
         pose.translate(anchorX / 16.0F, anchorY / 16.0F, anchorZ / 16.0F);
         float angleZ = (float) Math.atan2(dy, dx);
         pose.mulPose(com.mojang.math.Axis.ZP.rotation(angleZ));
-        pose.scale(length, 1.0F, 1.0F);
+        pose.scale(length, 1.35F, 1.35F);
         axleCube.render(pose, buffer, light, overlay, 0xFFFFFFFF);
         pose.popPose();
     }

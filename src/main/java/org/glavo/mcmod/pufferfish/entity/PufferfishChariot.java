@@ -77,7 +77,7 @@ import org.jetbrains.annotations.NotNullByDefault;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
-/// A four-wheel bigfoot chariot powered by hot-swappable pufferfish wheels.
+/// A four-wheel chariot powered by hot-swappable pufferfish wheels.
 @NotNullByDefault
 public final class PufferfishChariot extends VehicleEntity {
     /// Slot index for the front-left wheel.
@@ -105,11 +105,15 @@ public final class PufferfishChariot extends VehicleEntity {
     /// Minimum horizontal speed in blocks per tick required to crush weak decorative blocks.
     private static final double CRUSH_SPEED_THRESHOLD = 0.25;
     /// Base horizontal width of the chariot collision box.
-    private static final float BASE_WIDTH = 1.6F;
+    private static final float BASE_WIDTH = 2.4F;
+    /// Uniform visual scale applied to the chassis geometry.
+    public static final float CHASSIS_SCALE = 1.5F;
+    /// Base visual scale multiplier applied to equipped pufferfish wheels before cultivation scaling.
+    public static final float BASE_WHEEL_SCALE = 1.5F;
     /// Base local lateral offset of each wheel axle from the chassis center.
-    public static final float WHEEL_BASE_X = 0.82F;
+    public static final float WHEEL_BASE_X = 1.30F;
     /// Base local longitudinal offset of each wheel axle from the chassis center.
-    public static final float WHEEL_BASE_Z = 0.72F;
+    public static final float WHEEL_BASE_Z = 1.08F;
     /// Maximum wheel steering angle in degrees for the front axle.
     public static final float MAX_STEER_DEGREES = 25.0F;
     /// Equivalence of travel wear charged to each active wheel when triggering a puff-jet boost.
@@ -306,13 +310,14 @@ public final class PufferfishChariot extends VehicleEntity {
         refreshDimensions();
     }
 
-    /// Computes the local wheel hub offset relative to the chassis origin for a given slot and scale.
+    /// Computes the local wheel hub offset relative to the chassis origin for a given slot and cultivation scale.
     public static Vec3 wheelLocalOffset(int slot, float scale) {
+        float visualScale = scale * BASE_WHEEL_SCALE;
         float baseX = (slot == FRONT_LEFT || slot == REAR_LEFT) ? -WHEEL_BASE_X : WHEEL_BASE_X;
         float baseZ = (slot == FRONT_LEFT || slot == FRONT_RIGHT) ? WHEEL_BASE_Z : -WHEEL_BASE_Z;
-        float x = baseX + Math.signum(baseX) * (scale - 1.0F) * 0.42F;
-        float z = baseZ + Math.signum(baseZ) * (scale - 1.0F) * 0.25F;
-        return new Vec3(x, 0.5F * scale, z);
+        float x = baseX + Math.signum(baseX) * (visualScale - BASE_WHEEL_SCALE) * 0.42F;
+        float z = baseZ + Math.signum(baseZ) * (visualScale - BASE_WHEEL_SCALE) * 0.25F;
+        return new Vec3(x, 0.5F * visualScale, z);
     }
 
     /// Converts a world-space offset relative to the chariot origin into chassis-local coordinates.
@@ -398,14 +403,14 @@ public final class PufferfishChariot extends VehicleEntity {
 
     @Override
     protected Vec3 getPassengerAttachmentPoint(Entity passenger, EntityDimensions dimensions, float partialTick) {
-        double seatY = 0.52 + (specs.avgScale() - 1.0F) * 0.25;
+        double seatY = 0.80 + (specs.avgScale() - 1.0F) * 0.35;
         int index = getPassengers().indexOf(passenger);
         boolean coPilot = index > 0 || (passenger instanceof Cat && getControllingPassenger() != null);
-        double seatX = coPilot ? 0.32 : -0.32;
+        double seatX = coPilot ? 0.46 : -0.46;
         if (getPassengers().size() == 1 && !(passenger instanceof Cat)) {
-            seatX = -0.32;
+            seatX = -0.46;
         }
-        return toWorldOffset(new Vec3(seatX, seatY, -0.18));
+        return toWorldOffset(new Vec3(seatX, seatY, -0.26));
     }
 
     @Override
@@ -690,7 +695,7 @@ public final class PufferfishChariot extends VehicleEntity {
         hasImpulse = true;
         if (level() instanceof ServerLevel server) {
             server.playSound(null, blockPosition(), SoundEvents.PUFFER_FISH_BLOW_OUT, SoundSource.PLAYERS, 0.9F, 0.85F);
-            var rear = position().add(toWorldOffset(new Vec3(0.0, 0.45, -1.05)));
+            var rear = position().add(toWorldOffset(new Vec3(0.0, 0.68, -1.55)));
             server.sendParticles(ParticleTypes.CLOUD, rear.x, rear.y, rear.z, 12, 0.35, 0.2, 0.35, 0.08);
             server.sendParticles(ParticleTypes.BUBBLE_POP, rear.x, rear.y, rear.z, 8, 0.35, 0.2, 0.35, 0.05);
             for (int i = 0; i < WHEEL_COUNT; i++) {
@@ -808,7 +813,7 @@ public final class PufferfishChariot extends VehicleEntity {
         double rad = getYRot() * Mth.DEG_TO_RAD;
         double forwardDot = (getX() - before.x) * -Math.sin(rad) + (getZ() - before.z) * Math.cos(rad);
         float sign = forwardDot < -1.0E-4 ? -1.0F : 1.0F;
-        float radius = Math.max(0.25F, 0.5F * specs.avgScale());
+        float radius = Math.max(0.35F, 0.5F * specs.avgScale() * BASE_WHEEL_SCALE);
         wheelSpin += (float) ((horizDist / radius) * sign);
 
         if (!clientWasOnGround && onGround()) {
@@ -818,7 +823,7 @@ public final class PufferfishChariot extends VehicleEntity {
         squash *= 0.80F;
 
         if (specs.hasRadiant() && horizDist > 0.05) {
-            var rear = position().add(toWorldOffset(new Vec3(0.0, 0.35, -0.9)));
+            var rear = position().add(toWorldOffset(new Vec3(0.0, 0.55, -1.35)));
             level().addParticle(ParticleTypes.END_ROD, rear.x, rear.y, rear.z,
                     (random.nextDouble() - 0.5) * 0.04, 0.02, (random.nextDouble() - 0.5) * 0.04);
         }

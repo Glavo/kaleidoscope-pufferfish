@@ -75,7 +75,7 @@ public final class PufferfishChariotGameTests {
         var level = helper.getLevel();
         fillFloor(helper, 0, 0, 6, 6);
         var chariot = spawnChariot(helper, new BlockPos(3, 2, 3));
-        chariot.setCustomName(Component.literal("Bigfoot"));
+        chariot.setCustomName(Component.literal("Chariot"));
         var player = helper.makeMockPlayer(GameType.SURVIVAL);
 
         var frontLeft = PufferfishColors.dye(new ItemStack(Items.PUFFERFISH), DyeColor.RED);
@@ -86,10 +86,10 @@ public final class PufferfishChariotGameTests {
 
         // Install into exact quadrants matching local (+Z front, -X left, +X right).
         Vec3[] hits = {
-                new Vec3(-0.8, 0.5, 0.7),
-                new Vec3(0.8, 0.5, 0.7),
-                new Vec3(-0.8, 0.5, -0.7),
-                new Vec3(0.8, 0.5, -0.7)
+                new Vec3(-1.3, 0.75, 1.08),
+                new Vec3(1.3, 0.75, 1.08),
+                new Vec3(-1.3, 0.75, -1.08),
+                new Vec3(1.3, 0.75, -1.08)
         };
         ItemStack[] expected = {frontLeft, frontRight, rearLeft, rearRight};
         for (int i = 0; i < 4; i++) {
@@ -138,7 +138,7 @@ public final class PufferfishChariotGameTests {
         var drops = level.getEntitiesOfClass(ItemEntity.class, chariot.getBoundingBox().inflate(3.0));
         helper.assertTrue(drops.size() == 4, "Expected chassis + 3 wheels on destroy, got " + drops.size());
         helper.assertTrue(drops.stream().anyMatch(e -> e.getItem().is(PufferfishChariots.ITEM.get())
-                        && e.getItem().getHoverName().getString().equals("Bigfoot")),
+                        && e.getItem().getHoverName().getString().equals("Chariot")),
                 "Destroy drop lost chassis or custom name");
         drops.forEach(ItemEntity::discard);
 

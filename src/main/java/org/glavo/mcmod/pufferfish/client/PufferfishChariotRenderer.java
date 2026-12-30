@@ -37,7 +37,7 @@ public final class PufferfishChariotRenderer extends EntityRenderer<PufferfishCh
     /// Creates a chariot renderer directly from an entity model set.
     public PufferfishChariotRenderer(EntityRendererProvider.Context context, EntityModelSet models) {
         super(context);
-        this.shadowRadius = 0.9F;
+        this.shadowRadius = 1.35F;
         this.chassisModel = new PufferfishChariotModel();
         this.wheelModel = new DeflatingPufferfishModel<>(models);
     }
@@ -67,7 +67,11 @@ public final class PufferfishChariotRenderer extends EntityRenderer<PufferfishCh
 
         var chassisBuffer = buffers.getBuffer(RenderType.entityCutoutNoCull(getTextureLocation(chariot)));
         chassisModel.setupAnim(chariot, 0.0F, 0.0F, chariot.tickCount + partialTick, 0.0F, 0.0F);
+        pose.pushPose();
+        float chassisScale = PufferfishChariot.CHASSIS_SCALE;
+        pose.scale(chassisScale, chassisScale, chassisScale);
         chassisModel.renderToBuffer(pose, chassisBuffer, packedLight, OverlayTexture.NO_OVERLAY, 0xFFFFFFFF);
+        pose.popPose();
 
         float steer = chariot.steerAngle();
         float spin = chariot.wheelSpin(partialTick);
@@ -106,7 +110,8 @@ public final class PufferfishChariotRenderer extends EntityRenderer<PufferfishCh
             pose.mulPose(Axis.XP.rotation(spin));
 
             // Flip the vanilla pufferfish model upright with its face oriented toward +Z, centered at the hub.
-            pose.scale(scale, -scale, -scale);
+            float visualScale = scale * PufferfishChariot.BASE_WHEEL_SCALE;
+            pose.scale(visualScale, -visualScale, -visualScale);
             pose.translate(0.0F, -18.0F / 16.0F, 0.0F);
             wheelModel.prepare(wheel, pressure);
             wheelModel.setupAnim(null, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F);
