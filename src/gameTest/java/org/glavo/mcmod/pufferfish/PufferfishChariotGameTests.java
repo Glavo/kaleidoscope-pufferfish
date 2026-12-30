@@ -304,7 +304,7 @@ public final class PufferfishChariotGameTests {
         helper.succeed();
     }
 
-    /// Verifies high-rank wheels raise maxUpStep above a full block.
+    /// Ordinary wheels clear a full block and larger wheels retain their extra clearance.
     @GameTest(template = "chariot_arena")
     public static void cultivationRankRaisesStepHeight(GameTestHelper helper) {
         var low = spawnChariot(helper, new BlockPos(2, 2, 2));
@@ -315,9 +315,40 @@ public final class PufferfishChariotGameTests {
             wheel.set(PufferfishPlease.CULTIVATION.get(), new PufferfishCultivation(PufferfishLevel.LEVEL_7, 0.5, 0, 0));
             high.setWheel(i, wheel);
         }
-        helper.assertTrue(Math.abs(low.maxUpStep() - 0.6F) < 0.01F, "Unexpected base step height: " + low.maxUpStep());
+        helper.assertTrue(low.maxUpStep() == 1.0F, "Unexpected base step height: " + low.maxUpStep());
         helper.assertTrue(high.maxUpStep() >= 1.05F, "Level 7 wheels did not raise step height over 1 block: " + high.maxUpStep());
         helper.succeed();
+    }
+
+    /// Drives over a raised stretch without boosting and stops at a two-block wall.
+    @GameTest(template = "chariot_arena")
+    public static void ordinaryWheelsFollowOneBlockSteps(GameTestHelper helper) {
+        fillFloor(helper, 0, 0, 6, 22);
+        for (var pos : BlockPos.betweenClosed(0, 2, 6, 6, 2, 11)) helper.setBlock(pos, Blocks.STONE);
+        for (var pos : BlockPos.betweenClosed(0, 2, 20, 6, 3, 20)) helper.setBlock(pos, Blocks.STONE);
+
+        var chariot = spawnChariot(helper, new BlockPos(3, 2, 2));
+        for (int i = 0; i < 4; i++) chariot.setWheel(i, new ItemStack(Items.PUFFERFISH));
+        helper.makeMockPlayer(GameType.SURVIVAL).startRiding(chariot, true);
+        double startY = chariot.getY();
+        double startZ = chariot.getZ();
+        for (int tick = 1; tick < 60; tick++) {
+            helper.runAtTickTime(tick, () -> {
+                chariot.setInput(true, false, false, false, false);
+                double distance = chariot.getZ() - startZ;
+                if (distance > 5 && distance < 9) {
+                    helper.assertTrue(chariot.onGround() && chariot.getY() == startY + 1, "Failed to climb the step");
+                } else if (distance > 11.5 && distance < 15) {
+                    helper.assertTrue(chariot.onGround() && chariot.getY() == startY, "Lost contact on the descent");
+                }
+            });
+        }
+        helper.runAtTickTime(60, () -> {
+            double distance = chariot.getZ() - startZ;
+            helper.assertTrue(distance > 16 && distance < 17 && chariot.getY() == startY,
+                    "Expected to stop at the two-block wall, traveled " + distance);
+            helper.succeed();
+        });
     }
 
     /// Verifies pump repair on worn wheels and overpressure bursting on full wheels with cat immunity.

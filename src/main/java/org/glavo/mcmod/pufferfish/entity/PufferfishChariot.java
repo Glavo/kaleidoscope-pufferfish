@@ -106,6 +106,8 @@ public final class PufferfishChariot extends VehicleEntity {
     private static final double CRUSH_SPEED_THRESHOLD = 0.25;
     /// Base horizontal width of the chariot collision box.
     private static final float BASE_WIDTH = 2.4F;
+    /// Extends just past one block so a full step down registers a ground collision.
+    private static final Vec3 STEP_DOWN_PROBE = new Vec3(0.0, -1.00001, 0.0);
     /// Uniform visual scale applied to the chassis geometry.
     public static final float CHASSIS_SCALE = 1.5F;
     /// Base visual scale multiplier applied to equipped pufferfish wheels before cultivation scaling.
@@ -982,7 +984,13 @@ public final class PufferfishChariot extends VehicleEntity {
         }
 
         setDeltaMovement(vx, vy, vz);
-        move(MoverType.SELF, getDeltaMovement());
+        var motion = getDeltaMovement();
+        if (driven && onGround() && vy < 0.0 && !inWater && !inLava && motion.horizontalDistanceSqr() > 0.0) {
+            // After the rear wheels clear a ledge, follow the next tread without accelerating a longer fall.
+            double floorY = collideBoundingBox(this, STEP_DOWN_PROBE, getBoundingBox(), level(), List.of()).y;
+            if (floorY < vy && floorY >= -1.0) motion = new Vec3(vx, STEP_DOWN_PROBE.y, vz);
+        }
+        move(MoverType.SELF, motion);
         if (!onGround()) {
             peakFallDistance = Math.max(peakFallDistance, fallDistance);
         }

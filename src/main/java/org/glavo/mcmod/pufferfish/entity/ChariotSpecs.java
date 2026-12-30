@@ -188,7 +188,8 @@ public record ChariotSpecs(
         double avgRam = sumRam / count;
         double avgDensity = sumDensity / count;
         float avgScale = sumScale / count;
-        float stepHeight = 0.6F + 0.5F * Mth.clamp((avgScale - 1.0F) / 0.5F, 0.0F, 1.0F);
+        // Every drivable chassis clears a full block. Larger wheels retain clearance up to 1.1 blocks.
+        float stepHeight = 1.0F + 0.1F * Mth.clamp((avgScale - 1.0F) / 0.5F, 0.0F, 1.0F);
         float chassisHeight = Mth.clamp(1.50F + (avgScale - 1.0F) * 0.55F, 1.50F, 2.10F);
 
         // Compare left (slots 0, 2) vs right (slots 1, 3) wheel effectiveness for lean and gentle pull.
