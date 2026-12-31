@@ -186,16 +186,6 @@ public record PufferfishGenes(
         return traitGrade(stack, trait) > 0;
     }
 
-    /// Combines the strongest expressed grade of every trait across two genomes (used for riders/equipment).
-    public static PufferfishGenes mergeMax(PufferfishGenes first, PufferfishGenes second) {
-        var result = DEFAULT;
-        for (var trait : PufferfishTrait.values()) {
-            int grade = Math.max(first.traitGrade(trait), second.traitGrade(trait));
-            if (grade > 0) result = result.withTrait(trait, grade);
-        }
-        return result;
-    }
-
     /// One expressed trait slot paired with its breeding grade (1 = wild, 2 = purebred).
     public record TraitAllele(PufferfishTrait trait, int grade) {
         /// Persistent codec validating grade bounds.

@@ -17,7 +17,7 @@ public record PufferfishPoison(int amplifier, float lethalChance, float meleeCha
     public static PufferfishPoison of(ItemStack stack) {
         var variant = PufferfishVariant.of(stack);
         if (variant == null || variant.waxed()) return null;
-        return switch (variant.material()) {
+        var base = switch (variant.material()) {
             case NORMAL, STURDY -> new PufferfishPoison(0, 0, 0.6F);
             case COPPER -> switch (variant.oxidation()) {
                 case 0 -> new PufferfishPoison(0, 0.25F, 0.6F);
@@ -33,6 +33,13 @@ public record PufferfishPoison(int amplifier, float lethalChance, float meleeCha
             case HEAVY -> new PufferfishPoison(1, 1, 1);
             case RADIANT -> null;
         };
+        if (base == null) return null;
+        int venomous = org.glavo.mcmod.pufferfish.genetics.PufferfishGenes.traitGrade(stack,
+                org.glavo.mcmod.pufferfish.genetics.PufferfishTrait.VENOMOUS);
+        if (venomous <= 0) return base;
+        int amp = base.amplifier + (venomous >= 2 ? 1 : 0);
+        float lethal = Math.min(1.0F, base.lethalChance + (venomous >= 2 ? 0.40F : 0.20F));
+        return new PufferfishPoison(amp, lethal, base.meleeChance);
     }
 
     /// Mixed equipment and overlapping surfaces select one profile before rolling.

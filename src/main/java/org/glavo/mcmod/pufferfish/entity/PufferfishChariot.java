@@ -524,6 +524,12 @@ public final class PufferfishChariot extends VehicleEntity {
         lastPumpTick = time;
         if (PufferfishPumpItem.canInflate(wheel)) {
             int repair = (wheel.getMaxDamage() + 9) / 10;
+            if (org.glavo.mcmod.pufferfish.genetics.PufferfishGenes.hasTrait(wheel,
+                    org.glavo.mcmod.pufferfish.genetics.PufferfishTrait.VOLATILE)) repair *= 2;
+            int thick = org.glavo.mcmod.pufferfish.genetics.PufferfishGenes.traitGrade(wheel,
+                    org.glavo.mcmod.pufferfish.genetics.PufferfishTrait.THICK_SKINNED);
+            if (thick == 2) repair = Math.max(1, (int) Math.round(repair * 0.70));
+            else if (thick == 1) repair = Math.max(1, (int) Math.round(repair * 0.80));
             wheel.setDamageValue(Math.max(0, wheel.getDamageValue() - repair));
             entityData.set(WHEEL_DATA[slot], wheel);
             setPressure(slot, 0);
@@ -536,11 +542,12 @@ public final class PufferfishChariot extends VehicleEntity {
             return true;
         }
         int nextPressure = pressure(slot) + 1;
-        if (nextPressure >= BURST_PRESSURE && PufferfishChariotConfig.value(PufferfishChariotConfig.OVERPRESSURE_BURST_ENABLED)) {
+        int burstLimit = org.glavo.mcmod.pufferfish.genetics.PufferfishGeneEffects.burstPressure(wheel);
+        if (nextPressure >= burstLimit && PufferfishChariotConfig.value(PufferfishChariotConfig.OVERPRESSURE_BURST_ENABLED)) {
             burstWheel(slot, player);
             return true;
         }
-        int capped = Math.min(nextPressure, BURST_PRESSURE - 1);
+        int capped = Math.min(nextPressure, burstLimit - 1);
         setPressure(slot, capped);
         releaseTicks[slot] = RELEASE_DELAY;
         if (capped >= 3) {
@@ -726,8 +733,9 @@ public final class PufferfishChariot extends VehicleEntity {
 
     /// Adds thrust along the current heading and lifts the chariot off ground or fluid.
     private void applyBoostImpulse() {
+        double boostMult = specs.maxVolatileGrade() >= 2 ? 1.50 : specs.maxVolatileGrade() == 1 ? 1.25 : 1.0;
         double speedScale = PufferfishChariotConfig.value(PufferfishChariotConfig.SPEED_MULTIPLIER)
-                * ChariotSpecs.missingWheelFactor(specs.wheelCount());
+                * ChariotSpecs.missingWheelFactor(specs.wheelCount()) * boostMult;
         float rad = getYRot() * Mth.DEG_TO_RAD;
         double boostX = -Mth.sin(rad) * 0.32 * speedScale;
         double boostZ = Mth.cos(rad) * 0.32 * speedScale;
@@ -1098,14 +1106,21 @@ public final class PufferfishChariot extends VehicleEntity {
         }
     }
 
-    /// Grants passive night vision to riders when at least one radiant wheel is installed.
+    /// Grants passive night vision and wheel gene benefits to chariot riders.
     private void tickRadiantRiderBenefits() {
-        if (!specs.hasRadiant()) return;
+        boolean radiant = specs.hasRadiant();
+        boolean hasTraits = specs.hasAnyTrait();
+        if (!radiant && !hasTraits) return;
         for (var passenger : getPassengers()) {
             if (passenger instanceof LivingEntity living && !(passenger instanceof Cat)) {
-                @Nullable var existing = living.getEffect(MobEffects.NIGHT_VISION);
-                if (existing == null || existing.endsWithin(NIGHT_VISION_REFRESH)) {
-                    living.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, NIGHT_VISION_DURATION, 0, true, false, false));
+                if (radiant) {
+                    @Nullable var existing = living.getEffect(MobEffects.NIGHT_VISION);
+                    if (existing == null || existing.endsWithin(NIGHT_VISION_REFRESH)) {
+                        living.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, NIGHT_VISION_DURATION, 0, true, false, false));
+                    }
+                }
+                if (hasTraits && tickCount % 20 == 0) {
+                    org.glavo.mcmod.pufferfish.genetics.PufferfishGeneEffects.applyRiderBenefits(living, specs.mergedTraitGrades());
                 }
             }
         }

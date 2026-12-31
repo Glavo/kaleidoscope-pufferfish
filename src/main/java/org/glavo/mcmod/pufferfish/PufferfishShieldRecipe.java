@@ -21,10 +21,21 @@ public final class PufferfishShieldRecipe extends ShapelessRecipe {
 
     @Override
     public ItemStack assemble(CraftingInput input, HolderLookup.Provider registries) {
+        ItemStack shield = ItemStack.EMPTY;
+        int thickGrade = 0;
         for (var stack : input.items()) {
-            if (stack.is(Items.SHIELD)) return stack.transmuteCopy(getResultItem(registries).getItem(), 1);
+            if (stack.is(Items.SHIELD)) shield = stack;
+            else if (PufferfishSkinBlock.isSkin(stack)) {
+                thickGrade = Math.max(thickGrade, org.glavo.mcmod.pufferfish.genetics.PufferfishGenes.traitGrade(
+                        stack, org.glavo.mcmod.pufferfish.genetics.PufferfishTrait.THICK_SKINNED));
+            }
         }
-        return ItemStack.EMPTY;
+        if (shield.isEmpty()) return ItemStack.EMPTY;
+        var result = shield.transmuteCopy(getResultItem(registries).getItem(), 1);
+        if (thickGrade > 0) {
+            org.glavo.mcmod.pufferfish.genetics.PufferfishGeneEffects.applyThickSkinBonus(result, thickGrade);
+        }
+        return result;
     }
 
     @Override

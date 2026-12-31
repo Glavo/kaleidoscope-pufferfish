@@ -148,10 +148,18 @@ public final class PufferfishCombat {
         if (target instanceof Cat) return;
         if (applyEffect) applyAttackEffect(stack, target, source);
         int punch = PufferfishEnchantments.storedLevel(stack, Enchantments.PUNCH);
-        if (punch > 0) {
+        double geneKnockback = org.glavo.mcmod.pufferfish.genetics.PufferfishGeneEffects.weaponKnockbackBonus(stack);
+        if (punch > 0 || geneKnockback > 0) {
             double resistance = Math.max(0, 1 - target.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE));
-            Vec3 push = direction.multiply(1, 0, 1).normalize().scale(punch * 0.6 * resistance);
+            Vec3 push = direction.multiply(1, 0, 1).normalize().scale((punch * 0.6 + geneKnockback) * resistance);
             if (push.lengthSqr() > 0) target.push(push.x, 0.1, push.z);
+        }
+        int volatileGrade = org.glavo.mcmod.pufferfish.genetics.PufferfishGenes.traitGrade(stack,
+                org.glavo.mcmod.pufferfish.genetics.PufferfishTrait.VOLATILE);
+        if (volatileGrade > 0 && target.level() instanceof ServerLevel server
+                && org.glavo.mcmod.pufferfish.genetics.PufferfishGeneEffects.volatileBurst(server, target.blockPosition(), source, volatileGrade)
+                && source instanceof LivingEntity living && !living.hasInfiniteMaterials()) {
+            PufferfishDurability.damage(stack, server, living, net.minecraft.world.entity.EquipmentSlot.MAINHAND);
         }
         @org.jetbrains.annotations.Nullable var variant = PufferfishVariant.of(stack);
         if (variant != null && variant.material() == PufferfishMaterial.AMETHYST

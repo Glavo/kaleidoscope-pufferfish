@@ -97,9 +97,14 @@ public final class PufferfishEngineBlockEntity extends GeneratingKineticBlockEnt
     /// Content changes require a network update even when redstone and configured output are unchanged.
     private void refreshPower(boolean contentsChanged) {
         boolean nextPowered = level.hasNeighborSignal(worldPosition);
-        int nextSpeed = CreateIntegration.SPEED.get();
-        int nextCapacity = (PufferfishItems.isHeavy(fish) ? CreateIntegration.HEAVY_CAPACITY
+        var genes = org.glavo.mcmod.pufferfish.genetics.PufferfishGenes.of(fish);
+        int swift = genes.traitGrade(org.glavo.mcmod.pufferfish.genetics.PufferfishTrait.SWIFT);
+        double speedMult = genes.body().engineSpeedMultiplier() * (swift == 2 ? 1.30 : swift == 1 ? 1.15 : 1.0);
+        double capMult = genes.body().engineCapacityMultiplier();
+        int nextSpeed = Math.max(1, (int) Math.round(CreateIntegration.SPEED.get() * speedMult));
+        int baseCapacity = (PufferfishItems.isHeavy(fish) ? CreateIntegration.HEAVY_CAPACITY
                 : PufferfishItems.hasNetheriteCombat(fish) ? CreateIntegration.NETHERITE_CAPACITY : CreateIntegration.NORMAL_CAPACITY).get();
+        int nextCapacity = Math.max(1, (int) Math.round(baseCapacity * capMult));
         if (contentsChanged || powered != nextPowered || configuredSpeed != nextSpeed || configuredCapacity != nextCapacity) {
             powered = nextPowered;
             configuredSpeed = nextSpeed;

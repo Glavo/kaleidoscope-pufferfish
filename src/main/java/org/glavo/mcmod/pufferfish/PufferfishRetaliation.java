@@ -39,7 +39,9 @@ public final class PufferfishRetaliation {
     public static int thornsLevel(ItemStack stack) {
         var variant = PufferfishVariant.of(stack);
         if (variant == null) return 0;
-        return PufferfishItems.isWeapon(stack) ? variant.material().headThorns() : variant.material().skinThorns();
+        int base = PufferfishItems.isWeapon(stack) ? variant.material().headThorns() : variant.material().skinThorns();
+        return base + (org.glavo.mcmod.pufferfish.genetics.PufferfishGenes.hasTrait(stack,
+                org.glavo.mcmod.pufferfish.genetics.PufferfishTrait.VOLATILE) ? 1 : 0);
     }
 
     /// Equipment effects follow successful intrinsic or enchanted thorns, including damage absorbed by absorption hearts.
@@ -66,6 +68,11 @@ public final class PufferfishRetaliation {
         }
         if (wearer.level() instanceof ServerLevel server && hasMaterialEquipped(wearer, PufferfishMaterial.SCULK)) {
             SculkPufferfishBehavior.sonarPulse(server, wearer.blockPosition(), wearer, SculkPufferfishBehavior.DEFAULT_SONAR_RADIUS);
+        }
+        if (wearer.level() instanceof ServerLevel server && PufferfishHeadgear.isWearing(wearer)
+                && org.glavo.mcmod.pufferfish.genetics.PufferfishGenes.traitGrade(wearer.getItemBySlot(EquipmentSlot.HEAD),
+                        org.glavo.mcmod.pufferfish.genetics.PufferfishTrait.VOLATILE) >= 2) {
+            org.glavo.mcmod.pufferfish.genetics.PufferfishGeneEffects.volatileRetaliationBurst(server, wearer);
         }
     }
 

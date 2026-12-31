@@ -38,9 +38,48 @@ public record FishProcessingRecipe(Ingredient ingredient, Ingredient tool, int s
         @Override public int size() { return 2; }
     }
 
-    /// Creates detached outputs, transferring rank only to eligible skins.
+    /// Creates detached outputs, transferring rank, flavor genes, thick-skinned heritage and body bonus yields.
     public @Unmodifiable List<ItemStack> process(ItemStack fish) {
-        return results.stream().map(result -> createResult(fish, result)).toList();
+        return process(fish, net.minecraft.util.RandomSource.create());
+    }
+
+    /// Creates detached outputs using the supplied random source for bonus yield rolls.
+    public @Unmodifiable List<ItemStack> process(ItemStack fish, net.minecraft.util.RandomSource random) {
+        var genes = org.glavo.mcmod.pufferfish.genetics.PufferfishGenes.of(fish);
+        var outputs = new java.util.ArrayList<ItemStack>(results.size());
+        for (var result : results) {
+            var stack = createResult(fish, result);
+            if (!genes.isDefault()) {
+                if (stack.is(PufferfishItems.SASHIMI.get())) {
+                    org.glavo.mcmod.pufferfish.genetics.PufferfishGenes.set(stack, genes.forFood());
+                } else if (PufferfishSkinBlock.isSkin(stack)) {
+                    org.glavo.mcmod.pufferfish.genetics.PufferfishGenes.set(stack, genes.forSkin());
+                }
+                int extra = 0;
+                double bodyChance = genes.body().extraCutChance();
+                if (bodyChance >= 1.0 || (bodyChance > 0.0 && random.nextDouble() < bodyChance)) {
+                    extra += stack.getCount();
+                }
+                if (stack.is(PufferfishItems.SASHIMI.get())) {
+                    int plump = genes.traitGrade(org.glavo.mcmod.pufferfish.genetics.PufferfishTrait.PLUMP);
+                    if (plump >= 2 || (plump == 1 && random.nextDouble() < 0.50)) {
+                        extra += 1;
+                    }
+                }
+                if (extra > 0) {
+                    int total = stack.getCount() + extra;
+                    int maxStack = stack.getMaxStackSize();
+                    while (total > 0) {
+                        int chunk = Math.min(maxStack, total);
+                        outputs.add(stack.copyWithCount(chunk));
+                        total -= chunk;
+                    }
+                    continue;
+                }
+            }
+            outputs.add(stack);
+        }
+        return List.copyOf(outputs);
     }
 
     /// Copies one result and applies this recipe's rank inheritance policy.

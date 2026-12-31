@@ -36,12 +36,15 @@ public final class PufferfishThrowing {
                     ? PufferfishCombatConfig.NETHERITE_THROW_SPEED : PufferfishCombatConfig.NORMAL_THROW_SPEED).floatValue();
             int density = stack.getEnchantmentLevel(level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.DENSITY));
             speed /= 1 + PufferfishCombatConfig.value(PufferfishCombatConfig.DENSITY_THROW_SPEED_PENALTY) * density;
+            speed *= (float) org.glavo.mcmod.pufferfish.genetics.PufferfishGenes.body(stack).throwSpeedMultiplier();
             projectile.shootFromRotation(player, player.getXRot(), player.getYRot(), 0.0F, speed, 1.0F);
             if (!level.addFreshEntity(projectile)) {
                 event.setCancellationResult(InteractionResult.FAIL);
                 return;
             }
-            int cooldown = PufferfishCombatConfig.value(PufferfishCombatConfig.THROW_COOLDOWN_TICKS);
+            int cooldown = Math.max(0, (int) Math.round(
+                    PufferfishCombatConfig.value(PufferfishCombatConfig.THROW_COOLDOWN_TICKS)
+                            * org.glavo.mcmod.pufferfish.genetics.PufferfishGenes.body(stack).throwCooldownMultiplier()));
             if (cooldown > 0) {
                 player.getCooldowns().addCooldown(Items.PUFFERFISH, cooldown);
                 player.getCooldowns().addCooldown(PufferfishItems.NETHERITE.get(), cooldown);

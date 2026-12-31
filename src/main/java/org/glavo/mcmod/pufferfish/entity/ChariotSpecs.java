@@ -27,6 +27,9 @@ public record ChariotSpecs(
         int fireResistantCount,
         int crushCapableCount,
         int maxPunchLevel,
+        int colossalCount,
+        int maxVolatileGrade,
+        int @Unmodifiable [] mergedTraitGrades,
         double maxSpeed,
         double downhillMaxSpeed,
         double accel,
@@ -50,7 +53,8 @@ public record ChariotSpecs(
 
     /// Empty chassis specifications used before any wheel is equipped.
     public static final ChariotSpecs EMPTY = new ChariotSpecs(
-            0, 0, 0, 0, 0, 0, 0,
+            0, 0, 0, 0, 0, 0, 0, 0, 0,
+            new int[org.glavo.mcmod.pufferfish.genetics.PufferfishTrait.values().length],
             0.0, 0.0, 0.0, 0.0, 0.0,
             1.0F, 0.6F, 1.50F, 0.0F, 0.0F,
             false, false, false, false,
@@ -152,6 +156,9 @@ public record ChariotSpecs(
         int fireResistant = 0;
         int crushCapable = 0;
         int maxPunch = 0;
+        int colossal = 0;
+        int maxVolatile = 0;
+        var mergedTraits = new int[org.glavo.mcmod.pufferfish.genetics.PufferfishTrait.values().length];
         double sumSpeed = 0.0;
         double sumDownhill = 0.0;
         double sumAccel = 0.0;
@@ -170,12 +177,27 @@ public record ChariotSpecs(
             count++;
             float effectiveness = deflationFactor(PufferfishDurability.deflationStage(stack));
             effect[i] = effectiveness;
-            wear[i] = profile.blocksPerDamage();
+            var genes = org.glavo.mcmod.pufferfish.genetics.PufferfishGenes.of(stack);
+            var body = genes.body();
+            org.glavo.mcmod.pufferfish.genetics.PufferfishGeneEffects.mergeTraitGrades(mergedTraits, genes);
+            if (body == org.glavo.mcmod.pufferfish.genetics.PufferfishBodyGene.COLOSSAL) colossal++;
+            int vol = genes.traitGrade(org.glavo.mcmod.pufferfish.genetics.PufferfishTrait.VOLATILE);
+            maxVolatile = Math.max(maxVolatile, vol);
+            int swift = genes.traitGrade(org.glavo.mcmod.pufferfish.genetics.PufferfishTrait.SWIFT);
+            int plump = genes.traitGrade(org.glavo.mcmod.pufferfish.genetics.PufferfishTrait.PLUMP);
+            int buoyant = genes.traitGrade(org.glavo.mcmod.pufferfish.genetics.PufferfishTrait.BUOYANT);
+            double speedGene = body.chariotSpeedMultiplier()
+                    * (swift == 2 ? 1.24 : swift == 1 ? 1.12 : 1.0)
+                    * (plump == 2 ? 0.85 : plump == 1 ? 0.92 : 1.0);
+            double downhillGene = speedGene * (buoyant == 2 ? 0.75 : buoyant == 1 ? 0.85 : 1.0);
+            double accelGene = body.chariotAccelMultiplier() * (swift == 2 ? 1.30 : swift == 1 ? 1.15 : 1.0);
+            wear[i] = profile.blocksPerDamage()
+                    * org.glavo.mcmod.pufferfish.genetics.PufferfishGeneEffects.wearDistanceMultiplier(stack);
             sumEffect += effectiveness;
-            sumSpeed += profile.maxSpeed() * effectiveness;
-            sumDownhill += profile.downhillMaxSpeed() * effectiveness;
-            sumAccel += profile.accel() * effectiveness;
-            sumRam += profile.ramDamage();
+            sumSpeed += profile.maxSpeed() * effectiveness * speedGene;
+            sumDownhill += profile.downhillMaxSpeed() * effectiveness * downhillGene;
+            sumAccel += profile.accel() * effectiveness * accelGene;
+            sumRam += profile.ramDamage() * body.chariotRamMultiplier();
             int density = PufferfishEnchantments.storedLevel(stack, Enchantments.DENSITY);
             if (density > 0) sumDensity += 0.5 + 0.5 * density;
             maxPunch = Math.max(maxPunch, PufferfishEnchantments.storedLevel(stack, Enchantments.PUNCH));
@@ -214,15 +236,28 @@ public record ChariotSpecs(
 
         boolean sinks = heavy * 2 >= count;
         boolean lavaProof = count == SLOT_COUNT && fireResistant == SLOT_COUNT;
-        boolean canCrush = crushCapable > 0;
+        boolean canCrush = crushCapable > 0 || colossal >= 2;
 
         return new ChariotSpecs(
-                count, sturdy, heavy, radiant, fireResistant, crushCapable, maxPunch,
+                count, sturdy, heavy, radiant, fireResistant, crushCapable, maxPunch, colossal, maxVolatile, mergedTraits.clone(),
                 maxSpeed, downhill, accel, avgRam, avgDensity,
                 avgScale, stepHeight, chassisHeight, targetRoll, steeringBias,
                 sinks, lavaProof, canCrush, radiant > 0,
                 poison, wear, effect
         );
+    }
+
+    /// Returns the strongest expressed grade (0, 1 or 2) of the requested trait across all equipped wheels.
+    public int traitGrade(org.glavo.mcmod.pufferfish.genetics.PufferfishTrait trait) {
+        return mergedTraitGrades[trait.ordinal()];
+    }
+
+    /// Returns whether any equipped wheel expresses at least one functional gene trait.
+    public boolean hasAnyTrait() {
+        for (int grade : mergedTraitGrades) {
+            if (grade > 0) return true;
+        }
+        return false;
     }
 
     /// Returns whether the chariot carries enough sturdy wheels to resist all explosions.

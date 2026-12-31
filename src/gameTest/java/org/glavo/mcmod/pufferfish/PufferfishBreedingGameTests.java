@@ -52,8 +52,9 @@ public final class PufferfishBreedingGameTests {
         var baby = PufferfishBreeding.mate(level, a, b);
         helper.assertTrue(baby != null, "Mating should spawn a juvenile");
         helper.assertTrue(PufferfishBreeding.isJuvenile(baby), "Offspring must start as juvenile");
-        helper.assertTrue(Math.abs(baby.getScale() - PufferfishBreeding.JUVENILE_SCALE) < 0.001F,
-                "Juvenile scale mismatch: " + baby.getScale());
+        float expectedScale = PufferfishSize.liveScale(PufferfishData.stored(baby)) * PufferfishBreeding.JUVENILE_SCALE;
+        helper.assertTrue(Math.abs(baby.getScale() - expectedScale) < 0.001F,
+                "Juvenile scale mismatch: expected " + expectedScale + ", got " + baby.getScale());
         helper.assertTrue(PufferfishBreeding.state(a).onCooldown() && PufferfishBreeding.state(b).onCooldown(),
                 "Parents must enter breeding cooldown after mating");
         a.discard();

@@ -136,21 +136,35 @@ public record BalloonSpecs(
         double rankClimbMult = 1.0 + 0.04 * rank;
         int windBurst = PufferfishEnchantments.storedLevel(stack, Enchantments.WIND_BURST);
         int channeling = PufferfishEnchantments.storedLevel(stack, Enchantments.CHANNELING);
-        double climb = profile.heavy() ? 0.0 : profile.climb() * rankClimbMult * effectiveness * (1.0 + 0.15 * windBurst);
+        var genes = org.glavo.mcmod.pufferfish.genetics.PufferfishGenes.of(stack);
+        var body = genes.body();
+        int buoyant = genes.traitGrade(org.glavo.mcmod.pufferfish.genetics.PufferfishTrait.BUOYANT);
+        int swift = genes.traitGrade(org.glavo.mcmod.pufferfish.genetics.PufferfishTrait.SWIFT);
+        int plump = genes.traitGrade(org.glavo.mcmod.pufferfish.genetics.PufferfishTrait.PLUMP);
+        int vol = genes.traitGrade(org.glavo.mcmod.pufferfish.genetics.PufferfishTrait.VOLATILE);
+        double geneClimb = (buoyant == 2 ? 1.38 : buoyant == 1 ? 1.20 : 1.0) * (vol == 2 ? 1.50 : vol == 1 ? 1.25 : 1.0);
+        double geneSpeed = body.balloonSpeedMultiplier()
+                * (buoyant == 2 ? 1.28 : buoyant == 1 ? 1.15 : 1.0)
+                * (swift == 2 ? 1.22 : swift == 1 ? 1.12 : 1.0)
+                * (plump == 2 ? 0.85 : plump == 1 ? 0.92 : 1.0);
+        double climb = profile.heavy() ? 0.0 : profile.climb() * rankClimbMult * effectiveness * (1.0 + 0.15 * windBurst) * geneClimb;
         if (stage >= 3) climb = 0.0;
-        double speed = profile.speed() * effectiveness;
-        int ceiling = profile.heavy() ? 0 : Math.round((profile.ceiling() + rank * 14) * (stage == 1 ? 0.90F : stage >= 2 ? 0.65F : 1.0F));
+        double speed = profile.speed() * effectiveness * geneSpeed;
+        int ceiling = profile.heavy() ? 0 : Math.max(10,
+                Math.round((profile.ceiling() + rank * 14 + body.balloonCeilingBonus()) * (stage == 1 ? 0.90F : stage >= 2 ? 0.65F : 1.0F)));
+        double wear = profile.wear() * org.glavo.mcmod.pufferfish.genetics.PufferfishGeneEffects.wearDistanceMultiplier(stack);
         float sizeScale = PufferfishSize.balloonVisualScale(stack);
         float height = Mth.clamp(2.2F + 2.4F * sizeScale, 4.2F, 6.6F);
         boolean fireResistant = variant.material().fireResistant();
-        boolean windStable = profile.sturdy() || profile.netherite() || profile.radiant() || profile.heavy();
+        boolean windStable = profile.sturdy() || profile.netherite() || profile.radiant() || profile.heavy()
+                || body == org.glavo.mcmod.pufferfish.genetics.PufferfishBodyGene.COLOSSAL;
         boolean unwaxedCopper = variant.material() == PufferfishMaterial.COPPER && !variant.waxed();
 
         return new BalloonSpecs(
                 true, speed, climb,
                 profile.heavy() ? 0.26 : speed * 0.45,
                 profile.heavy() ? 0.16 : 0.0,
-                ceiling, profile.wear(), stage, rank, windBurst, channeling,
+                ceiling, wear, stage, rank, windBurst, channeling,
                 sizeScale, height,
                 profile.iron(), profile.sturdy(), profile.netherite(), profile.radiant(), profile.heavy(),
                 fireResistant, windStable, unwaxedCopper, PufferfishPoison.of(stack)

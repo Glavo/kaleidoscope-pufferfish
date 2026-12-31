@@ -238,6 +238,13 @@ public class PufferfishPlease {
         NeoForge.EVENT_BUS.addListener(PufferfishSize::joinLevel);
         NeoForge.EVENT_BUS.addListener(org.glavo.mcmod.pufferfish.genetics.PufferfishBreeding::joinLevel);
         NeoForge.EVENT_BUS.addListener(org.glavo.mcmod.pufferfish.genetics.PufferfishBreeding::tickEntity);
+        NeoForge.EVENT_BUS.addListener(org.glavo.mcmod.pufferfish.genetics.PufferfishGeneEffects::attributes);
+        NeoForge.EVENT_BUS.addListener(org.glavo.mcmod.pufferfish.genetics.PufferfishGeneEffects::tickPlayer);
+        NeoForge.EVENT_BUS.addListener(org.glavo.mcmod.pufferfish.genetics.PufferfishGeneEffects::tickMob);
+        NeoForge.EVENT_BUS.addListener(org.glavo.mcmod.pufferfish.genetics.PufferfishGeneEffects::blockEffects);
+        NeoForge.EVENT_BUS.addListener(org.glavo.mcmod.pufferfish.genetics.PufferfishGeneEffects::onFoodFinished);
+        NeoForge.EVENT_BUS.addListener(org.glavo.mcmod.pufferfish.genetics.PufferfishGeneEffects::onArmorCrafted);
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, org.glavo.mcmod.pufferfish.genetics.PufferfishGeneEffects::luckyMobDropXp);
         NeoForge.EVENT_BUS.addListener(PufferfishHealth::joinLevel);
         NeoForge.EVENT_BUS.addListener(PufferfishZombieHeadgear::prepare);
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, PufferfishZombieHeadgear::equip);

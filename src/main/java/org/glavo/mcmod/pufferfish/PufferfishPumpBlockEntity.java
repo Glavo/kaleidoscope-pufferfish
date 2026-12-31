@@ -80,12 +80,21 @@ public final class PufferfishPumpBlockEntity extends BlockEntity {
         lastPress = time;
         level.blockEvent(worldPosition, getBlockState().getBlock(), 1, 0);
         if (PufferfishPumpItem.canInflate(fish)) {
-            fish.setDamageValue(Math.max(0, fish.getDamageValue() - (fish.getMaxDamage() + 9) / 10));
+            int repair = (fish.getMaxDamage() + 9) / 10;
+            if (org.glavo.mcmod.pufferfish.genetics.PufferfishGenes.hasTrait(fish,
+                    org.glavo.mcmod.pufferfish.genetics.PufferfishTrait.VOLATILE)) {
+                repair *= 2;
+            }
+            int thick = org.glavo.mcmod.pufferfish.genetics.PufferfishGenes.traitGrade(fish,
+                    org.glavo.mcmod.pufferfish.genetics.PufferfishTrait.THICK_SKINNED);
+            if (thick == 2) repair = Math.max(1, (int) Math.round(repair * 0.70));
+            else if (thick == 1) repair = Math.max(1, (int) Math.round(repair * 0.80));
+            fish.setDamageValue(Math.max(0, fish.getDamageValue() - repair));
             pressure = releaseTicks = 0;
             reachedHighPressure = false;
             if (player instanceof ServerPlayer serverPlayer) PufferfishAdvancements.INFLATE_PUFFERFISH.get().trigger(serverPlayer);
         } else if (PufferfishItems.isPufferfish(fish)) {
-            if (++pressure >= BURST_PRESSURE) {
+            if (++pressure >= org.glavo.mcmod.pufferfish.genetics.PufferfishGeneEffects.burstPressure(fish)) {
                 burst(server, player);
                 return true;
             }

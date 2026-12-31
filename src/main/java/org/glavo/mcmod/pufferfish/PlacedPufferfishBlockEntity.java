@@ -17,6 +17,8 @@ public final class PlacedPufferfishBlockEntity extends BlockEntity {
     private ItemStack fish = ItemStack.EMPTY;
     /// Active proximity-driven redstone output level (0, 7, or 15) for placed redstone fish.
     private int redstonePower;
+    /// Cached block light emission read safely by lighting threads without copying the ItemStack.
+    private volatile int lightEmission;
     /// Remaining cooldown ticks before a placed sculk pufferfish may emit its next sonar pulse.
     private int sculkSonarCooldown;
 
@@ -31,6 +33,9 @@ public final class PlacedPufferfishBlockEntity extends BlockEntity {
 
     /// Returns the active redstone signal emitted by a placed redstone fish.
     public int redstonePower() { return fish.is(PufferfishItems.REDSTONE.get()) ? redstonePower : 0; }
+
+    /// Returns the thread-safe cached block light emission for this placed fish.
+    public int lightEmission() { return lightEmission; }
 
     public net.minecraft.world.phys.shapes.VoxelShape shape(net.minecraft.core.Direction facing) {
         return PufferfishSize.placedShape(fish, facing);
@@ -64,6 +69,9 @@ public final class PlacedPufferfishBlockEntity extends BlockEntity {
             }
         }
         if (level.getGameTime() % 40 != 1) return;
+        if (level instanceof net.minecraft.server.level.ServerLevel server) {
+            org.glavo.mcmod.pufferfish.genetics.PufferfishGeneEffects.tickPlacedDisplay(server, pos, entity.fish);
+        }
         var cultivation = entity.fish.get(PufferfishPlease.CULTIVATION.get());
         if (cultivation != null && cultivation.level() == PufferfishLevel.LEVEL_4 && cultivation.isExperienceComplete()
                 && PufferfishConduitSpawning.isInRange(level, pos) && PufferfishCultivation.advanceAtConduit(entity.fish)) {
@@ -73,6 +81,14 @@ public final class PlacedPufferfishBlockEntity extends BlockEntity {
 
     public void setFish(ItemStack stack) {
         fish = PufferfishItems.isPufferfish(stack) ? stack.copyWithCount(1) : ItemStack.EMPTY;
+        lightEmission = org.glavo.mcmod.pufferfish.genetics.PufferfishGeneEffects.placedLightEmission(
+                fish,
+                fish.is(PufferfishItems.RADIANT.get())
+                        || (fish.is(PufferfishItems.REDSTONE.get()) && redstonePower > 0)
+                        || org.glavo.mcmod.pufferfish.genetics.PufferfishGenes.hasTrait(fish,
+                                org.glavo.mcmod.pufferfish.genetics.PufferfishTrait.LUMINOUS),
+                redstonePower,
+                0);
         setChanged();
         if (level != null) level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
         updateLight();
@@ -85,12 +101,20 @@ public final class PlacedPufferfishBlockEntity extends BlockEntity {
     }
 
     private void updateLight() {
+        lightEmission = org.glavo.mcmod.pufferfish.genetics.PufferfishGeneEffects.placedLightEmission(
+                fish,
+                fish.is(PufferfishItems.RADIANT.get())
+                        || (fish.is(PufferfishItems.REDSTONE.get()) && redstonePower > 0)
+                        || org.glavo.mcmod.pufferfish.genetics.PufferfishGenes.hasTrait(fish,
+                                org.glavo.mcmod.pufferfish.genetics.PufferfishTrait.LUMINOUS),
+                redstonePower,
+                0);
         if (level == null || level.isClientSide || !getBlockState().is(PufferfishBlocks.PLACED_FISH.get())) return;
-        boolean lit = fish.is(PufferfishItems.RADIANT.get())
-                || (fish.is(PufferfishItems.REDSTONE.get()) && redstonePower > 0);
+        boolean lit = lightEmission > 0;
         if (getBlockState().getValue(PlacedPufferfishBlock.LIT) != lit) {
             level.setBlock(worldPosition, getBlockState().setValue(PlacedPufferfishBlock.LIT, lit), 3);
         }
+        level.getChunkSource().getLightEngine().checkBlock(worldPosition);
     }
 
     @Override
@@ -104,6 +128,14 @@ public final class PlacedPufferfishBlockEntity extends BlockEntity {
         super.loadAdditional(tag, registries);
         var stack = ItemStack.parseOptional(registries, tag.getCompound("Fish"));
         fish = PufferfishItems.isPufferfish(stack) ? stack.copyWithCount(1) : ItemStack.EMPTY;
+        lightEmission = org.glavo.mcmod.pufferfish.genetics.PufferfishGeneEffects.placedLightEmission(
+                fish,
+                fish.is(PufferfishItems.RADIANT.get())
+                        || (fish.is(PufferfishItems.REDSTONE.get()) && redstonePower > 0)
+                        || org.glavo.mcmod.pufferfish.genetics.PufferfishGenes.hasTrait(fish,
+                                org.glavo.mcmod.pufferfish.genetics.PufferfishTrait.LUMINOUS),
+                redstonePower,
+                0);
     }
 
     @Override

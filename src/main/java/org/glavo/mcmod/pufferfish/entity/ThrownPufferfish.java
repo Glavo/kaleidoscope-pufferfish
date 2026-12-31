@@ -145,6 +145,11 @@ public class ThrownPufferfish extends ThrowableItemProjectile {
     }
 
     @Override
+    protected double getDefaultGravity() {
+        return super.getDefaultGravity() * org.glavo.mcmod.pufferfish.genetics.PufferfishGeneEffects.throwGravityScale(getItem());
+    }
+
+    @Override
     protected Item getDefaultItem() {
         return Items.PUFFERFISH;
     }

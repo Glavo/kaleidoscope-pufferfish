@@ -86,13 +86,40 @@ public class PlacedPufferfishBlock extends BaseEntityBlock implements SimpleWate
         }
     }
 
-    /// Uses the displayed sturdy fish's obsidian shell when an explosion traces this block.
+    /// Uses sturdy obsidian resistance or thick-skinned hide resistance when explosions trace this block.
     @Override
     public float getExplosionResistance(BlockState state, BlockGetter level, BlockPos pos, net.minecraft.world.level.Explosion explosion) {
-        if (level.getBlockEntity(pos) instanceof PlacedPufferfishBlockEntity fish && fish.hasObsidianShell()) {
-            return net.minecraft.world.level.block.Blocks.OBSIDIAN.getExplosionResistance();
+        if (level.getBlockEntity(pos) instanceof PlacedPufferfishBlockEntity fish) {
+            float res = super.getExplosionResistance(state, level, pos, explosion);
+            if (fish.hasObsidianShell()) {
+                res = Math.max(res, net.minecraft.world.level.block.Blocks.OBSIDIAN.getExplosionResistance());
+            }
+            int thick = org.glavo.mcmod.pufferfish.genetics.PufferfishGenes.traitGrade(
+                    fish.fish(), org.glavo.mcmod.pufferfish.genetics.PufferfishTrait.THICK_SKINNED);
+            if (thick >= 2) res = Math.max(res, 36.0F);
+            else if (thick == 1) res = Math.max(res, 18.0F);
+            return res;
         }
         return super.getExplosionResistance(state, level, pos, explosion);
+    }
+
+    /// Declares dynamic per-block-entity light emission for radiant, luminous and redstone placed fish.
+    @Override
+    public boolean hasDynamicLightEmission(BlockState state) {
+        return !PufferfishLamps.isLamp(this);
+    }
+
+    /// Dynamically emits light for radiant, luminous and active redstone placed fish or lamps.
+    @Override
+    public int getLightEmission(BlockState state, BlockGetter level, BlockPos pos) {
+        int fallback = super.getLightEmission(state, level, pos);
+        if (PufferfishLamps.isLamp(this)) {
+            return fallback;
+        }
+        if (level.getBlockEntity(pos) instanceof PlacedPufferfishBlockEntity entity) {
+            return entity.lightEmission();
+        }
+        return fallback;
     }
 
     @Override

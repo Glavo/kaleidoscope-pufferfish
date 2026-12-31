@@ -96,7 +96,7 @@ public final class FishProcessingTableBlockEntity extends BlockEntity {
         level.blockEvent(worldPosition, getBlockState().getBlock(), 1, 0);
         level.playSound(null, worldPosition, SoundEvents.SHEEP_SHEAR, SoundSource.BLOCKS, 0.7F, 1.1F);
         if (++cuts >= recipe.value().strokes()) {
-            var outputs = recipe.value().process(item);
+            var outputs = recipe.value().process(item, server.random);
             removeItem();
             outputs.forEach(output -> Block.popResource(server, worldPosition.above(), output));
             tool.hurtAndBreak(1, player, slot(hand));

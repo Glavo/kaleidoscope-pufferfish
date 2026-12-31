@@ -157,7 +157,9 @@ public record PufferfishCultivation(PufferfishLevel level, double talent, long e
             for (var stack : recipients) {
                 @Nullable var cultivation = stack.get(PufferfishPlease.CULTIVATION.get());
                 if (!stack.isEmpty() && cultivation != null) {
-                    var updated = cultivation.addExperience(awarded);
+                    int stackAward = (int) Math.min(Integer.MAX_VALUE,
+                            Math.round(awarded * org.glavo.mcmod.pufferfish.genetics.PufferfishGeneEffects.cultivationMultiplier(stack)));
+                    var updated = cultivation.addExperience(stackAward);
                     if (inConduitRange) updated = updated.advanceAtConduit();
                     stack.set(PufferfishPlease.CULTIVATION.get(), updated);
                     announcePromotion(player, stack, cultivation.level());

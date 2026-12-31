@@ -341,6 +341,19 @@ public final class PufferfishBalloon extends VehicleEntity implements Leashable 
         }
     }
 
+    /// Grants buoyant parachute slow falling when a passenger exits an active balloon.
+    @Override
+    protected void removePassenger(Entity passenger) {
+        if (!level().isClientSide() && passenger instanceof LivingEntity living) {
+            int buoyant = org.glavo.mcmod.pufferfish.genetics.PufferfishGenes.traitGrade(balloonFishRaw(),
+                    org.glavo.mcmod.pufferfish.genetics.PufferfishTrait.BUOYANT);
+            if (buoyant > 0) {
+                living.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, buoyant >= 2 ? 200 : 100, 0));
+            }
+        }
+        super.removePassenger(passenger);
+    }
+
     @Override
     public void onPassengerTurned(Entity passenger) {
         float diff = Mth.wrapDegrees(passenger.getYRot() - getYRot());
@@ -452,14 +465,15 @@ public final class PufferfishBalloon extends VehicleEntity implements Leashable 
         }
 
         int next = pressure() + 1;
-        if (next >= BURST_PRESSURE && PufferfishBalloonConfig.value(PufferfishBalloonConfig.OVERPRESSURE_BURST_ENABLED)) {
+        int burstLimit = org.glavo.mcmod.pufferfish.genetics.PufferfishGeneEffects.burstPressure(fish);
+        if (next >= burstLimit && PufferfishBalloonConfig.value(PufferfishBalloonConfig.OVERPRESSURE_BURST_ENABLED)) {
             burstBalloon(server, player);
             if (!player.getAbilities().instabuild) {
                 pump.hurtAndBreak(1, server, player, item -> player.onEquippedItemBroken(item, LivingEntity.getSlotForHand(hand)));
             }
             return;
         }
-        setPressure(Math.min(next, BURST_PRESSURE - 1));
+        setPressure(Math.min(next, burstLimit - 1));
         server.playSound(null, blockPosition(), SoundEvents.PUFFER_FISH_BLOW_UP, SoundSource.PLAYERS,
                 0.85F, 0.85F + 0.14F * pressure());
         server.sendParticles(ParticleTypes.CLOUD, getX(), getY() + balloonCenterY(specs.visualScale()), getZ(),
@@ -473,6 +487,16 @@ public final class PufferfishBalloon extends VehicleEntity implements Leashable 
     public void burstBalloon(ServerLevel server, @Nullable Entity actor) {
         var fish = balloonFish();
         if (fish.isEmpty()) return;
+        int buoyant = org.glavo.mcmod.pufferfish.genetics.PufferfishGenes.traitGrade(fish,
+                org.glavo.mcmod.pufferfish.genetics.PufferfishTrait.BUOYANT);
+        if (buoyant > 0) {
+            int duration = buoyant >= 2 ? 200 : 100;
+            for (var passenger : getPassengers()) {
+                if (passenger instanceof LivingEntity living) {
+                    living.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, duration, 0));
+                }
+            }
+        }
         var center = position().add(0.0, balloonCenterY(specs.visualScale()), 0.0);
         setBalloonFish(ItemStack.EMPTY);
 
@@ -636,12 +660,19 @@ public final class PufferfishBalloon extends VehicleEntity implements Leashable 
             tryOxidizeCopper(server);
         }
 
-        if (specs.radiant()) {
+        var envelopeGenes = org.glavo.mcmod.pufferfish.genetics.PufferfishGenes.of(balloonFishRaw());
+        if (specs.radiant() || !envelopeGenes.isDefault()) {
             for (var passenger : getPassengers()) {
                 if (passenger instanceof LivingEntity living) {
-                    var current = living.getEffect(MobEffects.NIGHT_VISION);
-                    if (current == null || current.getDuration() < NIGHT_VISION_REFRESH) {
-                        living.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, NIGHT_VISION_DURATION, 0, false, false));
+                    if (specs.radiant()) {
+                        var current = living.getEffect(MobEffects.NIGHT_VISION);
+                        if (current == null || current.getDuration() < NIGHT_VISION_REFRESH) {
+                            living.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, NIGHT_VISION_DURATION, 0, false, false));
+                        }
+                    }
+                    if (!envelopeGenes.isDefault() && tickCount % 20 == 0) {
+                        org.glavo.mcmod.pufferfish.genetics.PufferfishGeneEffects.applyRiderBenefits(
+                                living, org.glavo.mcmod.pufferfish.genetics.PufferfishGeneEffects.traitGrades(envelopeGenes));
                     }
                 }
             }
