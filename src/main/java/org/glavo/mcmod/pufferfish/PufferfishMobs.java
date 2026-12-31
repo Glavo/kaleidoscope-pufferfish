@@ -141,7 +141,7 @@ public final class PufferfishMobs {
             PufferfishColors.set(fish, DyeColor.byId(fish.getRandom().nextInt(16)));
         }
         if (PufferfishData.stored(fish).has(PufferfishPlease.CULTIVATION.get())) return;
-        // Natural chances are 10%, 2%, and 0.2%; active conduits divide each by four, while weather boosts them.
+        // Natural cultivation chances are 10%, 2%, and 0.2%; active conduits divide each by four.
         double traitBoost = org.glavo.mcmod.pufferfish.weather.PufferfishWeather.naturalTraitMultiplier(fish.level());
         int roll = fish.getRandom().nextInt(PufferfishConduitSpawning.isInRange(fish.level(), fish.blockPosition()) ? 2000 : 500);
         int commonLimit = (int) Math.round(50 * traitBoost);
@@ -149,11 +149,22 @@ public final class PufferfishMobs {
         int epicLimit = rareLimit + (int) Math.max(1, Math.round(traitBoost));
         var rank = roll < commonLimit ? PufferfishLevel.LEVEL_1 : roll < rareLimit ? PufferfishLevel.LEVEL_2
                 : roll < epicLimit ? PufferfishLevel.LEVEL_3 : null;
-        if (rank == null) return;
         var stack = PufferfishData.copy(fish);
-        PufferfishDurability.activate(stack);
-        stack.set(PufferfishPlease.CULTIVATION.get(), new PufferfishCultivation(rank, fish.getRandom().nextDouble(), 0, 0));
-        PufferfishData.set(fish, stack);
+        boolean changed = false;
+        if (rank != null) {
+            PufferfishDurability.activate(stack);
+            stack.set(PufferfishPlease.CULTIVATION.get(), new PufferfishCultivation(rank, fish.getRandom().nextDouble(), 0, 0));
+            changed = true;
+        }
+        if (!stack.has(PufferfishPlease.GENES.get())) {
+            var genes = org.glavo.mcmod.pufferfish.genetics.PufferfishBreeding.rollNaturalGenes(
+                    fish.level(), fish.blockPosition(), fish.getRandom());
+            if (!genes.isDefault()) {
+                org.glavo.mcmod.pufferfish.genetics.PufferfishGenes.set(stack, genes);
+                changed = true;
+            }
+        }
+        if (changed) PufferfishData.set(fish, stack);
     }
 
     /// Samples unranked fish using warm-ocean spawn weights adjusted by natural rarity checks.
@@ -191,15 +202,30 @@ public final class PufferfishMobs {
 
     public static void feed(PlayerInteractEvent.EntityInteract event) {
         var player = event.getEntity();
-        if (!(event.getTarget() instanceof Pufferfish fish) || !fish.isAlive() || fish.getHealth() >= fish.getMaxHealth()
+        if (!(event.getTarget() instanceof Pufferfish fish) || !fish.isAlive()
                 || player.isSpectator() || !player.mayBuild()) return;
         var stack = event.getItemStack();
+        if (fish.level() instanceof ServerLevel server
+                && org.glavo.mcmod.pufferfish.genetics.PufferfishBreeding.tryFeedForBreeding(server, fish, player, stack)) {
+            if (!player.hasInfiniteMaterials()) {
+                var remainder = stack.getCraftingRemainingItem().copy();
+                player.setItemInHand(event.getHand(), ItemUtils.createFilledResult(stack, player, remainder));
+            }
+            event.setCancellationResult(InteractionResult.sidedSuccess(false));
+            event.setCanceled(true);
+            return;
+        }
+        if (fish.getHealth() >= fish.getMaxHealth()) return;
         if (!stack.is(FOOD)) return;
         var food = stack.getFoodProperties(fish);
         if (food == null || food.nutrition() <= 0) return;
         if (fish.level() instanceof ServerLevel level) {
             var crumbs = new ItemParticleOption(ParticleTypes.ITEM, stack.copyWithCount(1));
-            fish.heal(food.nutrition());
+            float heal = food.nutrition();
+            var genes = org.glavo.mcmod.pufferfish.genetics.PufferfishGenes.of(PufferfishData.stored(fish));
+            if (genes.hasTrait(org.glavo.mcmod.pufferfish.genetics.PufferfishTrait.PLUMP)) heal *= 1.5F;
+            if (genes.hasTrait(org.glavo.mcmod.pufferfish.genetics.PufferfishTrait.VENOMOUS)) heal *= 0.8F;
+            fish.heal(heal);
             fish.setPersistenceRequired();
             if (!player.hasInfiniteMaterials()) {
                 var remainder = food.usingConvertsTo().orElseGet(stack::getCraftingRemainingItem).copy();

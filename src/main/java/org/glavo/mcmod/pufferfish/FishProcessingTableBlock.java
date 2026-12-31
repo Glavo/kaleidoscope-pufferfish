@@ -65,6 +65,15 @@ public final class FishProcessingTableBlock extends BaseEntityBlock {
         } else if (stack.getItem() instanceof BrushItem) {
             if (!level.isClientSide && !table.canBrush(player)) return ItemInteractionResult.FAIL;
             player.startUsingItem(hand);
+        } else if (stack.is(PufferfishItems.ANCIENT_PEARL.get()) && PufferfishItems.isPufferfish(table.item())) {
+            if (!level.isClientSide) {
+                if (level instanceof net.minecraft.server.level.ServerLevel server
+                        && org.glavo.mcmod.pufferfish.genetics.PufferfishBreeding.inspectWithAncientPearl(server, pos, table, player)) {
+                    stack.consume(1, player);
+                } else {
+                    return ItemInteractionResult.CONSUME;
+                }
+            }
         } else if (!level.isClientSide && !table.cut(player, hand)) return ItemInteractionResult.FAIL;
         return ItemInteractionResult.sidedSuccess(level.isClientSide);
     }

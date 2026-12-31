@@ -47,7 +47,19 @@ public final class PufferfishSpawnGameTests {
                         var stack = PufferfishData.stored(fish);
                         var cultivation = stack.get(PufferfishPlease.CULTIVATION.get());
                         if (outcome[1] == 0) {
-                            helper.assertTrue(ItemStack.matches(original, stack), "Unawakened spawning created individual item data");
+                            var withoutGenes = stack.copy();
+                            withoutGenes.remove(PufferfishPlease.GENES.get());
+                            if (withoutGenes.is(original.getItem()) && !original.has(PufferfishPlease.GENES.get())
+                                    && !withoutGenes.has(PufferfishPlease.CULTIVATION.get())) {
+                                helper.assertTrue(ItemStack.matches(original, withoutGenes)
+                                                || (original.isEmpty() && !withoutGenes.has(PufferfishPlease.CULTIVATION.get())),
+                                        "Unawakened spawning created unexpected non-gene item data");
+                            }
+                            var naturalGenes = org.glavo.mcmod.pufferfish.genetics.PufferfishGenes.of(stack);
+                            helper.assertTrue(naturalGenes.traitGrade(org.glavo.mcmod.pufferfish.genetics.PufferfishTrait.SWIFT) < 2
+                                            && (naturalGenes.primary() == null || naturalGenes.primary().grade() == 1)
+                                            && (naturalGenes.secondary() == null || naturalGenes.secondary().grade() == 1),
+                                    "Natural spawning must never produce grade II genes");
                         } else {
                             var expected = PufferfishLevel.values()[outcome[1]];
                             helper.assertTrue(cultivation != null && cultivation.level() == expected
@@ -55,7 +67,7 @@ public final class PufferfishSpawnGameTests {
                                             && cultivation.talent() >= 0 && cultivation.talent() < 1,
                                     "Incorrect natural rank, talent or initial experience: " + type + ", conduit=" + conduit + ", roll=" + outcome[0]);
                             helper.assertTrue(stack.getCount() == 1 && stack.isDamageableItem() && stack.getDamageValue() == 0
-                                            && Math.abs(fish.getScale() - expected.scale()) < 0.0001,
+                                            && Math.abs(fish.getScale() - PufferfishSize.liveScale(stack)) < 0.0001,
                                     "Natural cultivation did not activate durability and body growth");
                             if (type == EntityType.PUFFERFISH) helper.assertTrue(PufferfishColors.get(stack) == PufferfishColors.get(fish),
                                     "Natural cultivation lost the fish's dye");

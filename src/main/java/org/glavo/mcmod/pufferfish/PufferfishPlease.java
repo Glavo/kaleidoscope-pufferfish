@@ -63,6 +63,11 @@ public class PufferfishPlease {
             COMPONENTS.register("genes", () -> DataComponentType.<org.glavo.mcmod.pufferfish.genetics.PufferfishGenes>builder()
                     .persistent(org.glavo.mcmod.pufferfish.genetics.PufferfishGenes.CODEC)
                     .networkSynchronized(org.glavo.mcmod.pufferfish.genetics.PufferfishGenes.STREAM_CODEC).build());
+    /// Active breeding courtship, cooldown and juvenile timers on pufferfish entities.
+    public static final DeferredHolder<AttachmentType<?>, AttachmentType<org.glavo.mcmod.pufferfish.genetics.PufferfishBreeding.State>> BREEDING_STATE =
+            ATTACHMENTS.register("breeding_state", () -> AttachmentType.builder(() -> org.glavo.mcmod.pufferfish.genetics.PufferfishBreeding.State.DEFAULT)
+                    .serialize(org.glavo.mcmod.pufferfish.genetics.PufferfishBreeding.State.CODEC)
+                    .sync(org.glavo.mcmod.pufferfish.genetics.PufferfishBreeding.State.STREAM_CODEC).build());
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<PufferfishLevel>> SKIN_LEVEL =
             COMPONENTS.register("skin_level", () -> DataComponentType.<PufferfishLevel>builder()
                     .persistent(PufferfishLevel.CODEC).networkSynchronized(net.minecraft.network.codec.ByteBufCodecs.fromCodec(PufferfishLevel.CODEC)).build());
@@ -231,6 +236,8 @@ public class PufferfishPlease {
         NeoForge.EVENT_BUS.addListener(PufferfishColors::colorDrops);
         NeoForge.EVENT_BUS.addListener(PufferfishMobs::naturalTraits);
         NeoForge.EVENT_BUS.addListener(PufferfishSize::joinLevel);
+        NeoForge.EVENT_BUS.addListener(org.glavo.mcmod.pufferfish.genetics.PufferfishBreeding::joinLevel);
+        NeoForge.EVENT_BUS.addListener(org.glavo.mcmod.pufferfish.genetics.PufferfishBreeding::tickEntity);
         NeoForge.EVENT_BUS.addListener(PufferfishHealth::joinLevel);
         NeoForge.EVENT_BUS.addListener(PufferfishZombieHeadgear::prepare);
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, PufferfishZombieHeadgear::equip);

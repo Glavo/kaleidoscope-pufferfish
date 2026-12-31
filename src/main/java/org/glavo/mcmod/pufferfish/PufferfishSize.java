@@ -129,7 +129,11 @@ public final class PufferfishSize {
         var stack = PufferfishData.stored(fish);
         @Nullable var attribute = fish.getAttribute(Attributes.SCALE);
         if (attribute == null) return;
-        double amount = liveScale(stack) - 1.0;
+        double scale = liveScale(stack);
+        if (org.glavo.mcmod.pufferfish.genetics.PufferfishBreeding.isJuvenile(fish)) {
+            scale *= org.glavo.mcmod.pufferfish.genetics.PufferfishBreeding.JUVENILE_SCALE;
+        }
+        double amount = scale - 1.0;
         @Nullable var previous = attribute.getModifier(MODIFIER);
         if (previous == null ? amount == 0.0 : previous.amount() == amount) return;
         attribute.removeModifier(MODIFIER);

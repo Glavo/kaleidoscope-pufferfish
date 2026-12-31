@@ -42,6 +42,8 @@ public final class PufferfishPumpBlockEntity extends BlockEntity {
     private long animationStart = Long.MIN_VALUE;
     private int pressure;
     private int releaseTicks;
+    /// Marks whether the currently inserted fish survived reaching pressure 4 before venting back to 0.
+    private boolean reachedHighPressure;
 
     public PufferfishPumpBlockEntity(BlockPos pos, BlockState state) { super(PufferfishBlocks.PUMP_ENTITY.get(), pos, state); }
     public ItemStack fish() { return fish.copy(); }
@@ -51,6 +53,7 @@ public final class PufferfishPumpBlockEntity extends BlockEntity {
     public void setFish(ItemStack stack) {
         fish = PufferfishItems.isPufferfish(stack) ? stack.copyWithCount(1) : ItemStack.EMPTY;
         pressure = releaseTicks = 0;
+        reachedHighPressure = false;
         changed();
     }
 
@@ -64,6 +67,7 @@ public final class PufferfishPumpBlockEntity extends BlockEntity {
         if (pressure > 0) vent();
         fish = ItemStack.EMPTY;
         pressure = releaseTicks = 0;
+        reachedHighPressure = false;
         changed();
         return result;
     }
@@ -78,12 +82,14 @@ public final class PufferfishPumpBlockEntity extends BlockEntity {
         if (PufferfishPumpItem.canInflate(fish)) {
             fish.setDamageValue(Math.max(0, fish.getDamageValue() - (fish.getMaxDamage() + 9) / 10));
             pressure = releaseTicks = 0;
+            reachedHighPressure = false;
             if (player instanceof ServerPlayer serverPlayer) PufferfishAdvancements.INFLATE_PUFFERFISH.get().trigger(serverPlayer);
         } else if (PufferfishItems.isPufferfish(fish)) {
             if (++pressure >= BURST_PRESSURE) {
                 burst(server, player);
                 return true;
             }
+            if (pressure >= 4) reachedHighPressure = true;
             releaseTicks = RELEASE_DELAY;
             if (pressure >= 3) vent();
         } else return false;
@@ -98,6 +104,12 @@ public final class PufferfishPumpBlockEntity extends BlockEntity {
             entity.pressure--;
             entity.releaseTicks = entity.pressure > 0 ? RELEASE_INTERVAL : 0;
             entity.vent();
+            if (entity.pressure == 0 && entity.reachedHighPressure) {
+                entity.reachedHighPressure = false;
+                if (level instanceof ServerLevel server) {
+                    org.glavo.mcmod.pufferfish.genetics.PufferfishBreeding.maybePumpMutate(server, pos, entity.fish);
+                }
+            }
             entity.changed();
         } else entity.setChanged();
     }
@@ -114,6 +126,7 @@ public final class PufferfishPumpBlockEntity extends BlockEntity {
         var released = fish;
         fish = ItemStack.EMPTY;
         pressure = releaseTicks = 0;
+        reachedHighPressure = false;
         changed();
         var center = worldPosition.getCenter();
         var source = burstDamageSource(server, player, center);

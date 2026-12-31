@@ -61,6 +61,12 @@ public final class FishProcessingTableBlockEntity extends BlockEntity {
         return true;
     }
 
+    /// Replaces the stored stack in place without resetting unrelated processing state.
+    public void replaceItem(ItemStack stack) {
+        item = stack.copyWithCount(1);
+        changed();
+    }
+
     public ItemStack removeItem() {
         var result = item;
         item = ItemStack.EMPTY;

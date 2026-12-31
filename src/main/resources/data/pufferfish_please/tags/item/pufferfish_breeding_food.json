@@ -1,0 +1,13 @@
+{
+  "values": [
+    "minecraft:seagrass",
+    "minecraft:kelp",
+    "minecraft:tropical_fish",
+    "pufferfish_please:pufferfish_baozi",
+    "pufferfish_please:braised_pufferfish",
+    "pufferfish_please:braised_pufferfish_rice_bowl",
+    "pufferfish_please:pufferfish_zosui",
+    { "id": "pufferfish_please:pufferfish_stargazy_pie", "required": false },
+    { "id": "pufferfish_please:pufferfish_aspic", "required": false }
+  ]
+}
