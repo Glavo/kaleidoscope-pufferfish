@@ -104,6 +104,37 @@ public final class PufferfishBalloonGameTests {
         helper.succeed();
     }
 
+    /// Walkers follow the platform without mounting it, including during pressure changes.
+    @GameTest(template = "chariot_arena")
+    public static void balloonMovingFooting(GameTestHelper helper) {
+        var balloon = spawnBalloon(helper, 8.5, 2, 12.5);
+        balloon.setBalloonFish(new ItemStack(Items.PUFFERFISH));
+        var walker = helper.makeMockPlayer(GameType.SURVIVAL);
+        var inside = helper.makeMockPlayer(GameType.SURVIVAL);
+        helper.getLevel().addFreshEntity(walker);
+        helper.getLevel().addFreshEntity(inside);
+        land(helper, walker, balloon.position().add(0, balloon.getBbHeight(), 0));
+        land(helper, inside, balloon.position().add(0, 0.25, 0));
+        for (var movement : java.util.List.of(new Vec3(0.2, 0.15, 0), new Vec3(0, -0.1, -0.2))) {
+            balloon.move(MoverType.SELF, movement);
+            helper.assertTrue(walker.position().distanceTo(balloon.position().add(0, balloon.getBbHeight(), 0)) < 1.0E-5
+                    && inside.position().distanceTo(balloon.position().add(0, 0.25, 0)) < 1.0E-5,
+                    "Balloon moved through a walker");
+        }
+        balloon.setPressure(1);
+        helper.assertTrue(Math.abs(walker.getY() - balloon.getBoundingBox().maxY) < 1.0E-5
+                && Math.abs(inside.getY() - balloon.getY() - 0.25) < 1.0E-5, "Inflation displaced the wrong walker");
+        var head = BlockPos.containing(walker.getX(), Math.ceil(walker.getBoundingBox().maxY + 0.05), walker.getZ());
+        helper.getLevel().setBlockAndUpdate(head, Blocks.STONE.defaultBlockState());
+        balloon.move(MoverType.SELF, new Vec3(0, head.getY() - walker.getBoundingBox().maxY + 0.2, 0));
+        helper.assertTrue(Math.abs(walker.getBoundingBox().maxY - head.getY()) < 1.0E-5,
+                "Expected ceiling contact at " + head.getY() + ", got " + walker.getBoundingBox().maxY);
+        helper.getLevel().removeBlock(head, false);
+        inside.discard();
+        walker.discard();
+        helper.succeed();
+    }
+
     /// Equips an envelope, saves and reloads NBT, blocks Curse of Binding removal, and drops intact contents on destroy.
     @GameTest(template = "chariot_arena")
     public static void balloonEquipPersistBindingAndDestroy(GameTestHelper helper) {

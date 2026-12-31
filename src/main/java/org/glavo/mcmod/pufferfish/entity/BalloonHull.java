@@ -59,6 +59,18 @@ public record BalloonHull(float centerY, float bodyOffset, float radius, float h
         return radius == 0 ? RIM : centerY + bodyOffset + halfHeight;
     }
 
+    /// Tests support at the feet, excluding entities passing beside or jumping over a surface.
+    boolean supports(AABB feet) {
+        if (radius > 0 && Math.abs(feet.minY - height()) < 1.0E-5) {
+            return feet.minX < radius && feet.maxX > -radius && feet.minZ < radius && feet.maxZ > -radius;
+        }
+        for (var box : BASKET) {
+            if (Math.abs(feet.minY - box.maxY) < 1.0E-5 && feet.minX < box.maxX && feet.maxX > box.minX
+                    && feet.minZ < box.maxZ && feet.maxZ > box.minZ) return true;
+        }
+        return false;
+    }
+
     /// Emits only intersecting boxes so a query entirely in the cabin reports no obstruction.
     public void addCollisions(Vec3 origin, AABB query, Consumer<VoxelShape> output) {
         var local = query.move(-origin.x, -origin.y, -origin.z);

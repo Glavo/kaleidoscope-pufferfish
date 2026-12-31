@@ -27,6 +27,7 @@ import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Leashable;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.animal.Cat;
 import net.minecraft.world.entity.animal.Pufferfish;
@@ -246,8 +247,47 @@ public final class PufferfishBalloon extends VehicleEntity implements Leashable 
     private void refreshHull() {
         var next = BalloonHull.of(specs, pressure());
         if (!next.equals(hull)) {
+            var previous = hull;
             hull = next;
             refreshDimensions();
+            if (previous.radius() > 0 && next.height() > previous.height()) {
+                // Inflation lifts anyone already standing on the back, never the occupants below it.
+                carryWalkers(position(), previous);
+            }
+        }
+    }
+
+    /// Carries walkers through server flight and pilot-controlled movement, excluding teleports.
+    @Override
+    public void move(MoverType type, Vec3 movement) {
+        var before = position();
+        super.move(type, movement);
+        carryWalkers(before, hull);
+    }
+
+    /// Moves only supported feet and clips the displacement against walls and ceilings.
+    private void carryWalkers(Vec3 before, BalloonHull previous) {
+        if (!isAddedToLevel() || isRemoved()) return;
+        var delta = position().subtract(before);
+        boolean inflating = previous != hull;
+        if (!inflating && (delta.lengthSqr() < 1.0E-14 || delta.lengthSqr() > 4)) return;
+        var area = new AABB(before.x - previous.width() / 2, before.y, before.z - previous.width() / 2,
+                before.x + previous.width() / 2, before.y + previous.height() + 1.0E-5, before.z + previous.width() / 2);
+        for (var walker : level().getEntitiesOfClass(LivingEntity.class, area)) {
+            if (walker.isPassenger() || walker.noPhysics || walker.isSpectator() || !walker.onGround()) continue;
+            if (level().isClientSide && (!(walker instanceof Player player) || !player.isLocalPlayer())) continue;
+            var bounds = walker.getBoundingBox();
+            var local = bounds.move(-before.x, -before.y, -before.z);
+            if (!previous.supports(local)) continue;
+            var travel = delta;
+            if (inflating) {
+                if (local.minY <= BalloonHull.RIM + 1.0E-5) continue;
+                travel = travel.add(0, hull.height() - previous.height(), 0);
+            }
+            // Platform travel must not replace the walker's own velocity or count as a fall.
+            var obstacles = level().getEntityCollisions(walker, bounds.expandTowards(travel));
+            var allowed = Entity.collideBoundingBox(walker, travel, bounds, level(), obstacles);
+            walker.setPos(walker.position().add(allowed));
         }
     }
 
@@ -740,6 +780,7 @@ public final class PufferfishBalloon extends VehicleEntity implements Leashable 
             syncPacketPositionCodec(getX(), getY(), getZ());
         } else {
             interpolation.tick(this);
+            carryWalkers(before, hull);
         }
 
         swayRollO = swayRoll;
