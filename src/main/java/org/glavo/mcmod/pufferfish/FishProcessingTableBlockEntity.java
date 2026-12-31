@@ -213,7 +213,10 @@ public final class FishProcessingTableBlockEntity extends BlockEntity {
 
     private void changed() {
         setChanged();
-        if (level != null) level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
+        if (level != null) {
+            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
+            level.updateNeighbourForOutputSignal(worldPosition, getBlockState().getBlock());
+        }
     }
 
     @Override protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {

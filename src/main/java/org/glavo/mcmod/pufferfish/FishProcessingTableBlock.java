@@ -87,4 +87,16 @@ public final class FishProcessingTableBlock extends BaseEntityBlock {
                 && level.getBlockEntity(pos) instanceof FishProcessingTableBlockEntity table) Block.popResource(level, pos, table.removeItem());
         super.onRemove(state, level, pos, replacement, moving);
     }
+
+    @Override
+    protected boolean hasAnalogOutputSignal(BlockState state) {
+        return true;
+    }
+
+    /// Emits deflation-scaled comparator power (15, 11, 7, or 3) when holding a redstone pufferfish.
+    @Override
+    protected int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos) {
+        return level.getBlockEntity(pos) instanceof FishProcessingTableBlockEntity table
+                ? RedstonePufferfishBehavior.comparatorSignal(table.item()) : 0;
+    }
 }

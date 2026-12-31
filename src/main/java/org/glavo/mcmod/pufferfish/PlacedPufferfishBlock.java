@@ -103,6 +103,28 @@ public class PlacedPufferfishBlock extends BaseEntityBlock implements SimpleWate
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) { builder.add(FACING, WATERLOGGED, LIT); }
 
+    /// Redstone pufferfish displays and lamps act as redstone signal sources.
+    @Override
+    protected boolean isSignalSource(BlockState state) {
+        return true;
+    }
+
+    /// Outputs weak power 15 for redstone lamps, or proximity-scaled power for placed redstone fish.
+    @Override
+    protected int getSignal(BlockState state, BlockGetter level, BlockPos pos, Direction direction) {
+        if (PufferfishLamps.isLamp(this) && PufferfishLamps.fish(this).is(PufferfishItems.REDSTONE.get())) {
+            return 15;
+        }
+        return level.getBlockEntity(pos) instanceof PlacedPufferfishBlockEntity entity ? entity.redstonePower() : 0;
+    }
+
+    /// Placed redstone fish strongly power attached blocks; lamps remain weak sources.
+    @Override
+    protected int getDirectSignal(BlockState state, BlockGetter level, BlockPos pos, Direction direction) {
+        if (PufferfishLamps.isLamp(this)) return 0;
+        return level.getBlockEntity(pos) instanceof PlacedPufferfishBlockEntity entity ? entity.redstonePower() : 0;
+    }
+
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         return defaultBlockState().setValue(FACING, context.getHorizontalDirection().getOpposite())

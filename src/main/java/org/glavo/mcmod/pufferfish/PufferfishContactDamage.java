@@ -42,6 +42,9 @@ public final class PufferfishContactDamage {
                         var stack = contactItem(level, pos, state);
                         poison = PufferfishPoison.strongest(poison, PufferfishPoison.of(stack));
                         radiant |= PufferfishItems.isRadiant(stack);
+                        if (state.is(PufferfishBlocks.REDSTONE_SKIN.get())) {
+                            RedstonePufferfishBehavior.pulseSkin(level, pos);
+                        }
                     }
                     break;
                 }

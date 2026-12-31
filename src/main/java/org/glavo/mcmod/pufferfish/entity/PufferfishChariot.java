@@ -815,6 +815,9 @@ public final class PufferfishChariot extends VehicleEntity {
 
         tickRadiantRiderBenefits();
         tickWheelOxidation(server, horizDist);
+        if (horizDist > 0.15 && tickCount % 4 == 0 && !firstMatchingWheel(stack -> stack.is(PufferfishItems.REDSTONE.get())).isEmpty()) {
+            org.glavo.mcmod.pufferfish.RedstonePufferfishBehavior.energizeTrack(server, blockPosition());
+        }
         if (horizDist > 1.0E-4) {
             for (int i = 0; i < WHEEL_COUNT; i++) {
                 if (!wheelRaw(i).isEmpty()) {

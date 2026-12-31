@@ -15,6 +15,8 @@ import net.minecraft.world.level.block.state.BlockState;
 /// Stores one complete fish stack for rendering and lossless recovery.
 public final class PlacedPufferfishBlockEntity extends BlockEntity {
     private ItemStack fish = ItemStack.EMPTY;
+    /// Active proximity-driven redstone output level (0, 7, or 15) for placed redstone fish.
+    private int redstonePower;
 
     public PlacedPufferfishBlockEntity(BlockPos pos, BlockState state) {
         super(PufferfishBlocks.PLACED_FISH_ENTITY.get(), pos, state);
@@ -25,11 +27,29 @@ public final class PlacedPufferfishBlockEntity extends BlockEntity {
     /// Whether the displayed fish shields its block from explosions.
     public boolean hasObsidianShell() { return fish.is(PufferfishItems.STURDY.get()); }
 
+    /// Returns the active redstone signal emitted by a placed redstone fish.
+    public int redstonePower() { return fish.is(PufferfishItems.REDSTONE.get()) ? redstonePower : 0; }
+
     public net.minecraft.world.phys.shapes.VoxelShape shape(net.minecraft.core.Direction facing) {
         return PufferfishSize.placedShape(fish, facing);
     }
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, PlacedPufferfishBlockEntity entity) {
+        if (level instanceof net.minecraft.server.level.ServerLevel server
+                && state.is(PufferfishBlocks.PLACED_FISH.get())
+                && entity.fish.is(PufferfishItems.REDSTONE.get())
+                && level.getGameTime() % 5 == 0) {
+            int next = RedstonePufferfishBehavior.proximityPower(server, pos);
+            if (next != entity.redstonePower) {
+                entity.redstonePower = next;
+                entity.updateLight();
+                level.updateNeighborsAt(pos, state.getBlock());
+            }
+            if (next > 0) {
+                server.sendParticles(RedstonePufferfishBehavior.REDSTONE_DUST,
+                        pos.getX() + 0.5, pos.getY() + 0.35, pos.getZ() + 0.5, 1, 0.2, 0.2, 0.2, 0.01);
+            }
+        }
         if (level.getGameTime() % 40 != 1) return;
         var cultivation = entity.fish.get(PufferfishPlease.CULTIVATION.get());
         if (cultivation != null && cultivation.level() == PufferfishLevel.LEVEL_4 && cultivation.isExperienceComplete()
@@ -53,7 +73,8 @@ public final class PlacedPufferfishBlockEntity extends BlockEntity {
 
     private void updateLight() {
         if (level == null || level.isClientSide || !getBlockState().is(PufferfishBlocks.PLACED_FISH.get())) return;
-        boolean lit = fish.is(PufferfishItems.RADIANT.get());
+        boolean lit = fish.is(PufferfishItems.RADIANT.get())
+                || (fish.is(PufferfishItems.REDSTONE.get()) && redstonePower > 0);
         if (getBlockState().getValue(PlacedPufferfishBlock.LIT) != lit) {
             level.setBlock(worldPosition, getBlockState().setValue(PlacedPufferfishBlock.LIT, lit), 3);
         }

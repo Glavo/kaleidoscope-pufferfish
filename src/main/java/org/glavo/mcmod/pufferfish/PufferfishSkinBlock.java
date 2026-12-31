@@ -96,6 +96,22 @@ public final class PufferfishSkinBlock extends FaceAttachedHorizontalDirectional
         builder.add(FACE, FACING, LEVEL);
     }
 
+    /// Only redstone pufferfish skins emit transient contact pulses.
+    @Override
+    protected boolean isSignalSource(BlockState state) {
+        return this == PufferfishBlocks.REDSTONE_SKIN.get();
+    }
+
+    @Override
+    protected int getSignal(BlockState state, BlockGetter level, BlockPos pos, Direction direction) {
+        return this == PufferfishBlocks.REDSTONE_SKIN.get() ? RedstonePufferfishBehavior.skinPower(level, pos) : 0;
+    }
+
+    @Override
+    protected int getDirectSignal(BlockState state, BlockGetter level, BlockPos pos, Direction direction) {
+        return getSignal(state, level, pos, direction);
+    }
+
     @Override
     protected List<ItemStack> getDrops(BlockState state, LootParams.Builder params) {
         return super.getDrops(state, params).stream().map(stack -> {
