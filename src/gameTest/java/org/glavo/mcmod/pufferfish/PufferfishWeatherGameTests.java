@@ -120,7 +120,7 @@ public final class PufferfishWeatherGameTests {
         }
     }
 
-    /// Verifies both volatile and non-volatile drops safely convert into live fish on water contact.
+    /// Verifies a volatile drop accelerates into shallow water and safely releases its fish.
     @GameTest(template = "chariot_arena", batch = "weather")
     public static void rainPufferfishWaterLandingSavesLiveFish(GameTestHelper helper) {
         var level = helper.getLevel();
@@ -131,9 +131,9 @@ public final class PufferfishWeatherGameTests {
         var fishStack = PufferfishColors.dye(new ItemStack(Items.PUFFERFISH), DyeColor.CYAN);
         fishStack.set(PufferfishPlease.CULTIVATION.get(), new PufferfishCultivation(PufferfishLevel.LEVEL_2, 0.5, 0, 0));
 
-        var drop = PufferfishWeather.RAIN_PUFFERFISH.get().create(level);
-        helper.assertTrue(drop != null, "Failed to create RainPufferfish");
-        drop.setPos(center.getX() + 0.5, center.getY() + 0.5, center.getZ() + 0.5);
+        var drop = new RainPufferfish(PufferfishWeather.RAIN_PUFFERFISH.get(), level);
+        drop.setPos(center.getX() + 0.5, center.getY() + 9.0, center.getZ() + 0.5);
+        drop.setDeltaMovement(0.0, -0.1, 0.0);
         drop.setFish(fishStack);
         drop.setVolatile(true);
         level.addFreshEntity(drop);
@@ -142,7 +142,13 @@ public final class PufferfishWeatherGameTests {
         bystander.setNoAi(true);
         float hp = bystander.getHealth();
 
-        drop.resolveImpact(level, true);
+        // Fall eight blocks into a single layer of water without skipping the surface.
+        int ticks = 0;
+        while (!drop.isRemoved() && ticks < 17) {
+            drop.tick();
+            ticks++;
+        }
+        helper.assertTrue(drop.isRemoved() && ticks >= 14, "Expected water landing in 14–17 ticks, got " + ticks);
         var live = level.getEntitiesOfClass(Pufferfish.class, new AABB(center).inflate(2.0));
         helper.assertTrue(live.size() == 1
                         && PufferfishColors.get(PufferfishData.stored(live.getFirst())) == DyeColor.CYAN

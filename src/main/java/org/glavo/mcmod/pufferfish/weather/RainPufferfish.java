@@ -47,8 +47,10 @@ public final class RainPufferfish extends Entity {
     /// Whether this fish bursts on dry land instead of converting into a live fish.
     private static final EntityDataAccessor<Boolean> VOLATILE =
             SynchedEntityData.defineId(RainPufferfish.class, EntityDataSerializers.BOOLEAN);
-    /// Terminal downward speed in blocks per tick, leaving players time to dodge or block.
-    private static final double TERMINAL_FALL_SPEED = -0.45;
+    /// Downward acceleration in blocks per tick squared.
+    private static final double FALL_ACCELERATION = 0.06;
+    /// Limits a typical 24–34 block fall to about two seconds while preserving shallow water landings.
+    private static final double TERMINAL_FALL_SPEED = -0.85;
     /// Maximum safety lifetime in ticks before discarding an unresolved drop.
     private static final int MAX_LIFETIME_TICKS = 300;
     /// Radius of the nondestructive dry-land burst.
@@ -101,7 +103,7 @@ public final class RainPufferfish extends Entity {
         if (resolved) return;
 
         var vel = getDeltaMovement();
-        double vy = Math.max(vel.y - 0.03, TERMINAL_FALL_SPEED);
+        double vy = Math.max(vel.y - FALL_ACCELERATION, TERMINAL_FALL_SPEED);
         setDeltaMovement(vel.x * 0.99, vy, vel.z * 0.99);
         move(MoverType.SELF, getDeltaMovement());
 
