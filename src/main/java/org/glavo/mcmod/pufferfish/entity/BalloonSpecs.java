@@ -35,8 +35,7 @@ public record BalloonSpecs(
         int windBurstLevel,
         int channelingLevel,
         float visualScale,
-        float entityHeight,
-        boolean iron,
+            boolean iron,
         boolean sturdy,
         boolean netherite,
         boolean radiant,
@@ -49,7 +48,7 @@ public record BalloonSpecs(
     /// Empty basket specifications when no pufferfish envelope is installed.
     public static final BalloonSpecs EMPTY = new BalloonSpecs(
             false, 0.0, 0.0, 0.0, 0.0, 0, 0.0, 0, 0, 0, 0,
-            1.0F, 2.2F, false, false, false, false, false, false, false, false, null
+            1.0F, false, false, false, false, false, false, false, false, null
     );
 
     /// Per-material raw flight performance table before rank, deflation and weather modifiers.
@@ -157,7 +156,6 @@ public record BalloonSpecs(
                 Math.round((profile.ceiling() + rank * 14 + body.balloonCeilingBonus()) * (stage == 1 ? 0.90F : stage >= 2 ? 0.65F : 1.0F)));
         double wear = profile.wear() * org.glavo.mcmod.pufferfish.genetics.PufferfishGeneEffects.wearDistanceMultiplier(stack);
         float sizeScale = PufferfishSize.balloonVisualScale(stack);
-        float height = Mth.clamp(2.2F + 2.4F * sizeScale, 4.2F, 6.6F);
         boolean fireResistant = variant.material().fireResistant();
         boolean windStable = profile == VOID || profile.sturdy() || profile.netherite() || profile.radiant() || profile.heavy()
                 || body == org.glavo.mcmod.pufferfish.genetics.PufferfishBodyGene.COLOSSAL;
@@ -168,7 +166,7 @@ public record BalloonSpecs(
                 profile.heavy() ? 0.26 : speed * 0.45,
                 profile.heavy() ? 0.16 : 0.0,
                 ceiling, wear, stage, rank, windBurst, channeling,
-                sizeScale, height,
+                sizeScale,
                 profile.iron(), profile.sturdy(), profile.netherite(), profile.radiant(), profile.heavy(),
                 fireResistant, windStable, unwaxedCopper, PufferfishPoison.of(stack)
         );

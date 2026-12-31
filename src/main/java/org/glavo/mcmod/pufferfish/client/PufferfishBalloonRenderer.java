@@ -77,31 +77,23 @@ public final class PufferfishBalloonRenderer extends EntityRenderer<PufferfishBa
                 default -> 1.00F + 0.015F * Mth.sin(age * 0.12F);
             };
             double jitterX = 0.0;
-            double jitterY = 0.0;
             double jitterZ = 0.0;
             if (pressure >= 3) {
                 double amp = 0.025 * (pressure - 2);
                 jitterX = Math.sin(age * 2.3) * amp;
-                jitterY = Math.cos(age * 2.9) * amp;
                 jitterZ = Math.sin(age * 2.6) * amp;
             }
-            float sizeScale = balloon.specs().visualScale();
-            float visualScale = PufferfishBalloon.BASE_BALLOON_SCALE * sizeScale * valvePulse;
-            int stage = org.glavo.mcmod.pufferfish.PufferfishDurability.deflationStage(fish);
-            float bodySize = stage == 0 ? DeflatingPufferfishModel.pressureScale(pressure)
-                    : DeflatingPufferfishModel.height(stage);
-            float radius = visualScale * bodySize * 0.25F;
-            // The smallest fish has a two-pixel body below its raised eyes.
-            float halfHeight = stage == 3 ? radius * 2 / 3 : radius;
-            float bodyOffset = stage == 3 ? -visualScale / 32 : 0;
-            // Leave headroom beneath the burner even with a fully pressurized envelope.
-            float centerY = Math.max(PufferfishBalloon.balloonCenterY(sizeScale), 1.86F + halfHeight * 1.4F);
+            var hull = balloon.hull();
+            // Keep the top of the envelope fixed under standing players as the valve pulses.
+            float visualScale = PufferfishBalloon.BASE_BALLOON_SCALE * balloon.specs().visualScale() * valvePulse;
+            float halfHeight = hull.halfHeight() * valvePulse;
+            float bodyY = hull.height() - halfHeight;
             basketModel.renderHarness(pose, basketBuffer, packedLight, OverlayTexture.NO_OVERLAY,
-                    jitterX, centerY + jitterY + bodyOffset, jitterZ, radius, halfHeight);
+                    jitterX, bodyY, jitterZ, hull.radius() * valvePulse, halfHeight);
 
             // Switching to the envelope texture ends the fittings batch.
             pose.pushPose();
-            pose.translate(jitterX, centerY + jitterY, jitterZ);
+            pose.translate(jitterX, bodyY - hull.bodyOffset() * valvePulse, jitterZ);
             pose.scale(visualScale, -visualScale, -visualScale);
             pose.translate(0.0F, -18.0F / 16.0F, 0.0F);
             envelopeModel.prepare(fish, pressure);

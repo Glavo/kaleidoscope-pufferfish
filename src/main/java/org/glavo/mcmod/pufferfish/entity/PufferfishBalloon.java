@@ -69,8 +69,6 @@ public final class PufferfishBalloon extends VehicleEntity implements Leashable 
     public static final int BURST_PRESSURE = PufferfishPumpBlockEntity.BURST_PRESSURE;
     /// Base visual scale multiplier for the overhead giant pufferfish envelope.
     public static final float BASE_BALLOON_SCALE = 2.8F;
-    /// Base collision width of the wooden-and-copper basket.
-    private static final float BASE_WIDTH = 1.9F;
     /// Maximum passenger capacity (pilot and co-pilot).
     private static final int MAX_PASSENGERS = 2;
     /// Ticks before excess envelope pressure begins venting down.
@@ -99,6 +97,8 @@ public final class PufferfishBalloon extends VehicleEntity implements Leashable 
 
     /// Cached specifications derived from the currently equipped envelope.
     private BalloonSpecs specs = BalloonSpecs.EMPTY;
+    /// Stable deck, rail and envelope surfaces shared with the renderer.
+    private BalloonHull hull = BalloonHull.EMPTY;
     /// Active leash binding data for harbor and sky-island mooring.
     private @Nullable LeashData leashData;
     /// Ticks remaining before excess pressure steps down.
@@ -181,7 +181,6 @@ public final class PufferfishBalloon extends VehicleEntity implements Leashable 
             releaseTicks = 0;
             entityData.set(VALVE_STATE, 0);
         }
-        recomputeSpecs();
         if (wasEmpty && specs.equipped() && !specs.heavy() && getDeltaMovement().y < -0.12) {
             // Arrest rapid free-fall quickly when a pilot deploys a fresh envelope mid-drop.
             setDeltaMovement(getDeltaMovement().x, getDeltaMovement().y * 0.35, getDeltaMovement().z);
@@ -235,12 +234,33 @@ public final class PufferfishBalloon extends VehicleEntity implements Leashable 
     /// Recomputes cached specs and refreshes collision bounds.
     private void recomputeSpecs() {
         specs = BalloonSpecs.compute(balloonFishRaw());
-        refreshDimensions();
+        refreshHull();
     }
 
+    /// Returns the contact surfaces for the current envelope and pressure.
+    public BalloonHull hull() {
+        return hull;
+    }
+
+    /// Updates broad-phase bounds only when the solid surfaces actually change.
+    private void refreshHull() {
+        var next = BalloonHull.of(specs, pressure());
+        if (!next.equals(hull)) {
+            hull = next;
+            refreshDimensions();
+        }
+    }
+
+    /// Encloses both solids for picking, culling and movement through blocks.
     @Override
     public EntityDimensions getDimensions(Pose pose) {
-        return EntityDimensions.scalable(BASE_WIDTH, specs.entityHeight()).withEyeHeight(1.3F);
+        return EntityDimensions.scalable(hull.width(), hull.height()).withEyeHeight(Math.min(1.3F, hull.height()));
+    }
+
+    /// Empty baskets dismount onto the deck instead of leaving the rider suspended at rail height.
+    @Override
+    public Vec3 getDismountLocationForPassenger(LivingEntity passenger) {
+        return position().add(0, specs.equipped() ? hull.height() : BalloonHull.FLOOR, 0);
     }
 
     @Override
@@ -248,6 +268,8 @@ public final class PufferfishBalloon extends VehicleEntity implements Leashable 
         super.onSyncedDataUpdated(key);
         if (BALLOON_FISH.equals(key)) {
             recomputeSpecs();
+        } else if (PRESSURE.equals(key)) {
+            refreshHull();
         }
     }
 
@@ -266,9 +288,16 @@ public final class PufferfishBalloon extends VehicleEntity implements Leashable 
         return !isRemoved();
     }
 
+    /// Provides solid footing to entities outside the passenger tree.
+    @Override
+    public boolean canBeCollidedWith() {
+        return isAlive();
+    }
+
+    /// The enclosing box includes open air and must not push occupants out of the basket.
     @Override
     public boolean isPushable() {
-        return true;
+        return false;
     }
 
     @Override
@@ -434,7 +463,7 @@ public final class PufferfishBalloon extends VehicleEntity implements Leashable 
             setBalloonFish(fish);
             setPressure(0);
             server.playSound(null, blockPosition(), SoundEvents.PUFFER_FISH_BLOW_UP, SoundSource.PLAYERS, 0.9F, 0.95F);
-            server.sendParticles(ParticleTypes.CLOUD, getX(), getY() + balloonCenterY(specs.visualScale()), getZ(),
+            server.sendParticles(ParticleTypes.CLOUD, getX(), getY() + hull.centerY(), getZ(),
                     10, 0.5, 0.4, 0.5, 0.05);
             if (player instanceof ServerPlayer serverPlayer) {
                 PufferfishAdvancements.INFLATE_PUFFERFISH.get().trigger(serverPlayer);
@@ -451,7 +480,7 @@ public final class PufferfishBalloon extends VehicleEntity implements Leashable 
         setPressure(Math.min(next, burstLimit - 1));
         server.playSound(null, blockPosition(), SoundEvents.PUFFER_FISH_BLOW_UP, SoundSource.PLAYERS,
                 0.85F, 0.85F + 0.14F * pressure());
-        server.sendParticles(ParticleTypes.CLOUD, getX(), getY() + balloonCenterY(specs.visualScale()), getZ(),
+        server.sendParticles(ParticleTypes.CLOUD, getX(), getY() + hull.centerY(), getZ(),
                 8, 0.6, 0.4, 0.6, 0.06);
     }
 
@@ -469,7 +498,7 @@ public final class PufferfishBalloon extends VehicleEntity implements Leashable 
                 }
             }
         }
-        var center = position().add(0.0, balloonCenterY(specs.visualScale()), 0.0);
+        var center = position().add(0.0, hull.centerY(), 0.0);
         var poison = specs.poison();
         setBalloonFish(ItemStack.EMPTY);
 
@@ -728,7 +757,7 @@ public final class PufferfishBalloon extends VehicleEntity implements Leashable 
 
         // Ambient visual trails for radiant starlight, venting descents, and high overpressure.
         if (specs.equipped()) {
-            double topY = getY() + balloonCenterY(specs.visualScale());
+            double topY = getY() + hull.centerY();
             if (specs.radiant() && (dx * dx + dz * dz > 0.002 || Math.abs(getY() - before.y) > 0.02)) {
                 int count = PufferfishWeather.isActive(level(), PufferfishWeatherType.STARLIGHT_TIDE) ? 2 : 1;
                 for (int i = 0; i < count; i++) {

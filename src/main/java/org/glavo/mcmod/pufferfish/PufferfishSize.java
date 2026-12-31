@@ -54,6 +54,21 @@ public final class PufferfishSize {
         return Mth.clamp(scale(stack) * (0.75F + 0.25F * body.scale()), 0.72F, 1.45F);
     }
 
+    /// Body swelling for pressurized, fully inflated fish.
+    public static float pressureScale(float pressure) {
+        return 1 + Math.clamp(pressure, 0, 4) * 0.15F;
+    }
+
+    /// Fraction of full body height at each deflation stage, including the small fish's raised eyes.
+    public static float modelHeight(int stage) {
+        return switch (stage) {
+            case 1 -> 6.5F / 8;
+            case 2 -> 5.0F / 8;
+            case 3 -> 3.0F / 8;
+            default -> 1;
+        };
+    }
+
     /// Returns clamped scale for pufferfish chariot wheels.
     public static float chariotWheelScale(ItemStack stack) {
         var body = PufferfishGenes.body(stack);

@@ -9,14 +9,17 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Zombie;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import org.glavo.mcmod.pufferfish.entity.BalloonSpecs;
@@ -41,6 +44,64 @@ public final class PufferfishBalloonGameTests {
         balloon.setPos(pos.getX() + x, pos.getY() + y, pos.getZ() + z);
         helper.getLevel().addFreshEntity(balloon);
         return balloon;
+    }
+
+    /// Falls onto a surface using the same collision path as an unmounted player.
+    private static void land(GameTestHelper helper, Player player, Vec3 surface) {
+        player.setPos(surface.add(0, 0.35, 0));
+        player.move(MoverType.SELF, new Vec3(0, -0.7, 0));
+        helper.assertTrue(player.onGround() && player.position().distanceToSqr(surface) < 1.0E-8,
+                "Expected footing at " + surface + ", landed at " + player.position());
+        helper.assertTrue(player.level().noCollision(player, player.getBoundingBox().deflate(1.0E-5)),
+                "Standing player intersects the balloon at " + surface);
+    }
+
+    /// The deck and rails support normal movement while the hollow cabin and absent envelope stay clear.
+    @GameTest(template = "chariot_arena")
+    public static void balloonBasketFooting(GameTestHelper helper) {
+        var balloon = spawnBalloon(helper, 8.5, 2, 12.5);
+        var player = helper.makeMockPlayer(GameType.SURVIVAL);
+        var deck = balloon.position().add(0, 4.0 / 16, 0);
+        var rail = balloon.position().add(11.0 / 16, 11.8 / 16, 0);
+        land(helper, player, deck);
+        land(helper, player, rail);
+        balloon.setBalloonFish(new ItemStack(Items.PUFFERFISH));
+        land(helper, player, deck);
+        land(helper, player, rail);
+        player.startRiding(balloon, true);
+        helper.assertTrue(helper.getLevel().getEntityCollisions(player, balloon.getBoundingBox()).isEmpty(),
+                "A mounted player collided with their own balloon");
+        player.stopRiding();
+        balloon.setBalloonFish(ItemStack.EMPTY);
+        helper.assertTrue(balloon.getBbHeight() < 0.8 && helper.getLevel().noCollision(player,
+                player.getBoundingBox().move(0, -0.3, 0)), "Detached envelope left a floating platform");
+        land(helper, player, deck);
+        helper.succeed();
+    }
+
+    /// Standing height tracks the solid body, including pressure and the smallest deflated form.
+    @GameTest(template = "chariot_arena")
+    public static void balloonEnvelopeFooting(GameTestHelper helper) {
+        var balloon = spawnBalloon(helper, 8.5, 2, 12.5);
+        var player = helper.makeMockPlayer(GameType.SURVIVAL);
+        var fish = new ItemStack(Items.PUFFERFISH);
+        balloon.setBalloonFish(fish);
+        double top = balloon.getBoundingBox().maxY;
+        land(helper, player, balloon.getDismountLocationForPassenger(player));
+        balloon.setPressure(4);
+        helper.assertTrue(balloon.getBoundingBox().maxY > top && balloon.getBbWidth() > 2,
+                "Overpressure failed to expand the surface");
+        land(helper, player, balloon.position().add(1.05, balloon.getBbHeight(), 0));
+        balloon.setPressure(0);
+        PufferfishDurability.activate(fish);
+        fish.setDamageValue(fish.getMaxDamage() * 3 / 4);
+        balloon.setBalloonFish(fish);
+        helper.assertTrue(balloon.getBoundingBox().maxY < top, "Deflation did not lower the standing surface");
+        land(helper, player, balloon.position().add(0, balloon.getBbHeight(), 0));
+        player.setPos(balloon.position().add(0.7, balloon.getBbHeight() + 0.1, 0));
+        player.move(MoverType.SELF, new Vec3(0, -0.5, 0));
+        helper.assertTrue(!player.onGround(), "Deflated fish retained an invisible outer ledge");
+        helper.succeed();
     }
 
     /// Equips an envelope, saves and reloads NBT, blocks Curse of Binding removal, and drops intact contents on destroy.

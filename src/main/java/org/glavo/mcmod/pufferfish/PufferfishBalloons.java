@@ -19,6 +19,7 @@ import net.neoforged.neoforge.event.entity.player.PlayerXpEvent;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
+import org.glavo.mcmod.pufferfish.entity.BalloonHull;
 import org.glavo.mcmod.pufferfish.entity.PufferfishBalloon;
 import org.jetbrains.annotations.NotNullByDefault;
 
@@ -36,8 +37,8 @@ public final class PufferfishBalloons {
     public static final DeferredHolder<EntityType<?>, EntityType<PufferfishBalloon>> ENTITY =
             ENTITIES.register("pufferfish_balloon", () -> EntityType.Builder.<PufferfishBalloon>of(
                     PufferfishBalloon::new, MobCategory.MISC)
-                    .sized(1.9F, 2.2F)
-                    .eyeHeight(1.3F)
+                    .sized(BalloonHull.EMPTY.width(), BalloonHull.RIM)
+                    .eyeHeight(BalloonHull.RIM)
                     .clientTrackingRange(12)
                     .updateInterval(1)
                     .build(PufferfishPlease.id("pufferfish_balloon").toString()));

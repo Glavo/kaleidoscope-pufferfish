@@ -13,6 +13,7 @@ import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
 import org.glavo.mcmod.pufferfish.PufferfishDurability;
+import org.glavo.mcmod.pufferfish.PufferfishSize;
 
 /// Uses vanilla puff states, aligned around the same center for every item rendering context.
 public final class DeflatingPufferfishModel<T extends Entity> extends HierarchicalModel<T> {
@@ -54,11 +55,11 @@ public final class DeflatingPufferfishModel<T extends Entity> extends Hierarchic
     }
 
     /// Enlarges the body while keeping the attached fins and spines their original size.
-    public static float pressureScale(float pressure) { return 1 + Math.clamp(pressure, 0, 4) * 0.15F; }
+    public static float pressureScale(float pressure) { return PufferfishSize.pressureScale(pressure); }
 
     /// Relative height including the small fish's raised eyes, used to keep its underside supported.
     public static float height(int stage) {
-        return switch (stage) { case 1 -> 6.5F / 8; case 2 -> 5.0F / 8; case 3 -> 3.0F / 8; default -> 1; };
+        return PufferfishSize.modelHeight(stage);
     }
 
     /// Lowest vertex relative to the placed model's support plane, including the angled lower fins.
