@@ -8,6 +8,7 @@ import net.minecraft.client.ClientRecipeBook;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.stats.StatsCounter;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
@@ -44,7 +45,8 @@ public final class PufferfishBalloonClientTest {
         }
 
         var emptyCapture = renderAndVerifyPose(balloonRenderer, balloon);
-        if (emptyCapture.count() <= 0) {
+        var fittings = RenderType.entityCutoutNoCull(PufferfishBalloonRenderer.TEXTURE);
+        if (emptyCapture.count(fittings) <= 0) {
             throw new IllegalStateException("Empty balloon emitted no vertices");
         }
 
@@ -60,8 +62,9 @@ public final class PufferfishBalloonClientTest {
             balloon.setBalloonFish(envelope);
             balloon.setPressure(envelope == radiant ? 4 : 0);
             var capture = renderAndVerifyPose(balloonRenderer, balloon);
-            if (capture.count() <= emptyCapture.count()) {
-                throw new IllegalStateException("Balloon envelope added no geometry: " + envelope);
+            if (capture.count(fittings) <= emptyCapture.count(fittings)
+                    || capture.count() <= capture.count(fittings)) {
+                throw new IllegalStateException("Missing harness or envelope geometry: " + envelope);
             }
             // Exercise a real BufferSource to catch BufferBuilder invalidation regressions.
             var bufferSource = minecraft.renderBuffers().bufferSource();

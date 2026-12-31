@@ -14,15 +14,15 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
-import org.glavo.mcmod.pufferfish.PufferfishPlease;
+import net.minecraft.world.inventory.InventoryMenu;
 import org.glavo.mcmod.pufferfish.entity.PufferfishBalloon;
 import org.jetbrains.annotations.NotNullByDefault;
 
-/// Renders the balloon basket, four dynamic iron tether chains and overhead giant pufferfish envelope.
+/// Renders the balloon basket, four suspension lines and overhead giant pufferfish envelope.
 @NotNullByDefault
 public final class PufferfishBalloonRenderer extends EntityRenderer<PufferfishBalloon> {
-    /// Texture location for the basket, copper valve ring and chains.
-    public static final ResourceLocation TEXTURE = PufferfishPlease.id("textures/entity/balloon/pufferfish_balloon.png");
+    /// Shared atlas for the basket and rigging.
+    public static final ResourceLocation TEXTURE = InventoryMenu.BLOCK_ATLAS;
     /// Basket and tether geometry model.
     private final PufferfishBalloonModel basketModel;
     /// Shared pufferfish model supporting deflation stages and overpressure swelling.
@@ -41,11 +41,13 @@ public final class PufferfishBalloonRenderer extends EntityRenderer<PufferfishBa
         this.envelopeModel = new DeflatingPufferfishModel<>(models);
     }
 
+    /// Returns the shared block atlas for the vehicle fittings.
     @Override
     public ResourceLocation getTextureLocation(PufferfishBalloon entity) {
         return TEXTURE;
     }
 
+    /// Batches rigid fittings before switching to variant-specific fish textures.
     @Override
     public void render(PufferfishBalloon balloon, float entityYaw, float partialTick, PoseStack pose,
                        MultiBufferSource buffers, int packedLight) {
@@ -63,19 +65,9 @@ public final class PufferfishBalloonRenderer extends EntityRenderer<PufferfishBa
 
         var fish = balloon.balloonFish();
         boolean hasEnvelope = !fish.isEmpty();
-        float sizeScale = hasEnvelope ? balloon.specs().visualScale() : 1.0F;
-        float centerY = PufferfishBalloon.balloonCenterY(sizeScale);
 
-        // Pass 1: draw basket, valve ring, and all four tether chains in one unbroken texture batch.
         var basketBuffer = buffers.getBuffer(RenderType.entityCutoutNoCull(getTextureLocation(balloon)));
-        basketModel.setupAnim(balloon, 0.0F, 0.0F, balloon.tickCount + partialTick, 0.0F, 0.0F);
-        basketModel.renderToBuffer(pose, basketBuffer, packedLight, OverlayTexture.NO_OVERLAY, 0xFFFFFFFF);
-        if (hasEnvelope) {
-            float spread = 0.55F + 0.35F * sizeScale;
-            basketModel.renderTethers(pose, basketBuffer, packedLight, OverlayTexture.NO_OVERLAY, centerY - 0.15F, spread);
-        }
-
-        // Pass 2: acquire a fresh BufferSource consumer for the overhead pufferfish envelope texture.
+        basketModel.renderBasket(pose, basketBuffer, packedLight, OverlayTexture.NO_OVERLAY, balloon.swayRoll(partialTick));
         if (hasEnvelope) {
             int pressure = balloon.pressure();
             float age = balloon.tickCount + partialTick;
@@ -93,9 +85,23 @@ public final class PufferfishBalloonRenderer extends EntityRenderer<PufferfishBa
                 jitterY = Math.cos(age * 2.9) * amp;
                 jitterZ = Math.sin(age * 2.6) * amp;
             }
+            float sizeScale = balloon.specs().visualScale();
+            float visualScale = PufferfishBalloon.BASE_BALLOON_SCALE * sizeScale * valvePulse;
+            int stage = org.glavo.mcmod.pufferfish.PufferfishDurability.deflationStage(fish);
+            float bodySize = stage == 0 ? DeflatingPufferfishModel.pressureScale(pressure)
+                    : DeflatingPufferfishModel.height(stage);
+            float radius = visualScale * bodySize * 0.25F;
+            // The smallest fish has a two-pixel body below its raised eyes.
+            float halfHeight = stage == 3 ? radius * 2 / 3 : radius;
+            float bodyOffset = stage == 3 ? -visualScale / 32 : 0;
+            // Leave headroom beneath the burner even with a fully pressurized envelope.
+            float centerY = Math.max(PufferfishBalloon.balloonCenterY(sizeScale), 1.86F + halfHeight * 1.4F);
+            basketModel.renderHarness(pose, basketBuffer, packedLight, OverlayTexture.NO_OVERLAY,
+                    jitterX, centerY + jitterY + bodyOffset, jitterZ, radius, halfHeight);
+
+            // Switching to the envelope texture ends the fittings batch.
             pose.pushPose();
             pose.translate(jitterX, centerY + jitterY, jitterZ);
-            float visualScale = PufferfishBalloon.BASE_BALLOON_SCALE * sizeScale * valvePulse;
             pose.scale(visualScale, -visualScale, -visualScale);
             pose.translate(0.0F, -18.0F / 16.0F, 0.0F);
             envelopeModel.prepare(fish, pressure);
