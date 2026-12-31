@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "SES",
+    "EFE",
+    "SES"
+  ],
+  "key": {
+    "S": { "item": "minecraft:sculk" },
+    "E": { "item": "minecraft:echo_shard" },
+    "F": { "tag": "pufferfish_please:pufferfish" }
+  },
+  "result": { "id": "pufferfish_please:sculk_pufferfish", "count": 1 }
+}

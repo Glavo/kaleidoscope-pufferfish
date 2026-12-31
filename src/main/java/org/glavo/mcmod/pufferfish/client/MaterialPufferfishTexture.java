@@ -50,6 +50,65 @@ public final class MaterialPufferfishTexture {
         recolorSturdy(image, false, true);
     }
 
+    /// Recolors the fish inside a vanilla pufferfish bucket sprite for a patterned custom material.
+    public static void recolorBucket(NativeImage image, String material) {
+        if (material.equals("sturdy")) {
+            recolorSturdy(image, false, true);
+            return;
+        }
+        recolorPatterned(image, material, false, true);
+    }
+
+    /// Shades redstone, amethyst, and sculk fish using tileable 8x8 vein/facet/star masks.
+    private static void recolorPatterned(NativeImage image, String material, boolean entity, boolean bucket) {
+        int size = entity ? 32 : 16;
+        for (int y = 0; y < image.getHeight(); y++) {
+            int v = y % image.getWidth() * size / image.getWidth();
+            for (int x = 0; x < image.getWidth(); x++) {
+                int u = x * size / image.getWidth();
+                int pixel = image.getPixelRGBA(x, y);
+                if ((pixel >>> 24) == 0) continue;
+                int red = pixel & 255;
+                int green = pixel >>> 8 & 255;
+                int blue = pixel >>> 16 & 255;
+                int brightness = Math.max(red, Math.max(green, blue));
+                boolean warm = red > blue + 12 && green > blue + 8;
+                boolean bucketFin = bucket && blue > red + 25 && green >= blue - 35 && v <= 9 && (u <= 3 || u >= 11);
+                if (bucket && !warm && !bucketFin) continue;
+                char mark = OBSIDIAN_FACETS[v & 7].charAt(u & 7);
+                boolean face = isFaceRegion(u, v, entity);
+                int rgb = switch (material) {
+                    case "redstone" -> {
+                        if (!bucket && isEye(u, v, entity)) yield brightness < 120 ? 0x1A0404 : 0xFF4230;
+                        if (brightness < 75) yield 0x260808;
+                        if (blue > red + 10) yield brightness >= 185 ? 0xC43B2E : 0x7A1C16;
+                        if (blue >= 115 && red >= 210) yield brightness >= 245 ? 0xB89B96 : 0x8C6B67;
+                        yield mark == 'h' ? 0xFF3824 : mark == 'm' ? 0xC91E16 : mark == 'd' ? 0x4A0C0C
+                                : face ? 0x8F201B : brightness > 200 ? 0xA8241C : 0x6E1410;
+                    }
+                    case "amethyst" -> {
+                        if (!bucket && isEye(u, v, entity)) yield brightness < 120 ? 0x23103B : 0xFFF0FF;
+                        if (brightness < 75) yield 0x2A1447;
+                        if (blue > red + 10) yield brightness >= 185 ? 0xEBD2FF : 0x9B6CE0;
+                        if (blue >= 115 && red >= 210) yield brightness >= 245 ? 0xE5CCF7 : 0xB996D9;
+                        yield mark == 'h' ? 0xF7E8FF : mark == 'm' ? 0xC99BFF : mark == 'd' ? 0x5B368F
+                                : face ? 0xA678E8 : brightness > 200 ? 0xB88BF5 : 0x7E52C4;
+                    }
+                    case "sculk" -> {
+                        if (!bucket && isEye(u, v, entity)) yield brightness < 120 ? 0x041217 : 0x68FFF2;
+                        if (brightness < 75) yield 0x040F14;
+                        if (blue > red + 10) yield brightness >= 185 ? 0x8DABA8 : 0x4D6B6E;
+                        if (blue >= 115 && red >= 210) yield brightness >= 245 ? 0x9CB3B5 : 0x688287;
+                        yield mark == 'h' ? 0x68FFF2 : mark == 'm' ? 0x1CD2C6 : mark == 'd' ? 0x06191F
+                                : face ? 0x0E2F38 : brightness > 200 ? 0x16444F : 0x0A242C;
+                    }
+                    default -> throw new IllegalArgumentException("Unknown patterned material: " + material);
+                };
+                image.setPixelRGBA(x, y, pixel & 0xFF000000 | (rgb & 255) << 16 | rgb & 0xFF00 | rgb >>> 16);
+            }
+        }
+    }
+
     /// Shades a sturdy fish with deep crystalline obsidian, muted basalt-lavender belly, and smoked-amethyst fins.
     private static void recolorSturdy(NativeImage image, boolean entity, boolean bucket) {
         int size = entity ? 32 : 16;
@@ -103,6 +162,10 @@ public final class MaterialPufferfishTexture {
     public static void recolor(NativeImage image, String material, boolean entity) {
         if (material.equals("sturdy")) {
             recolorSturdy(image, entity, false);
+            return;
+        }
+        if (material.equals("redstone") || material.equals("amethyst") || material.equals("sculk")) {
+            recolorPatterned(image, material, entity, false);
             return;
         }
         int[] palette = switch (material) {

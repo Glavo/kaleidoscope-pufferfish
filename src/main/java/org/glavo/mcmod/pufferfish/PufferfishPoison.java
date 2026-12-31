@@ -25,8 +25,10 @@ public record PufferfishPoison(int amplifier, float lethalChance, float meleeCha
                 case 2 -> new PufferfishPoison(1, 0.75F, 0.8F);
                 default -> new PufferfishPoison(1, 1, 1);
             };
-            case IRON, GOLDEN -> new PufferfishPoison(0, 0.25F, 0.6F);
+            case IRON, GOLDEN, REDSTONE -> new PufferfishPoison(0, 0.25F, 0.6F);
+            case AMETHYST -> new PufferfishPoison(0, 0.35F, 0.6F);
             case DIAMOND -> new PufferfishPoison(0, 0.5F, 0.6F);
+            case SCULK -> new PufferfishPoison(1, 0.6F, 0.7F);
             case NETHERITE -> new PufferfishPoison(1, 0.75F, 0.6F);
             case HEAVY -> new PufferfishPoison(1, 1, 1);
             case RADIANT -> null;

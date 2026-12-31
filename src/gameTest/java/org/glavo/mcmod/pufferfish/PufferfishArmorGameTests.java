@@ -141,8 +141,8 @@ public final class PufferfishArmorGameTests {
             player.tick();
             boolean golden = entry.getKey().startsWith("golden_");
             boolean netherite = entry.getKey().startsWith("netherite_") || entry.getKey().startsWith("radiant_") || heavy;
-            boolean diamond = entry.getKey().startsWith("diamond_") || entry.getKey().startsWith("sturdy_");
-            boolean iron = entry.getKey().startsWith("iron_");
+            boolean diamond = entry.getKey().startsWith("diamond_") || entry.getKey().startsWith("sturdy_") || entry.getKey().startsWith("sculk_");
+            boolean iron = entry.getKey().startsWith("iron_") || entry.getKey().startsWith("redstone_") || entry.getKey().startsWith("amethyst_");
             int defense = switch (type) {
                 case HELMET -> netherite || diamond ? 3 : golden || iron ? 2 : 1;
                 case CHESTPLATE -> netherite || diamond ? 8 : iron ? 6 : golden ? 5 : 3;
@@ -157,13 +157,13 @@ public final class PufferfishArmorGameTests {
             grid.set(0, new ItemStack(Items.LEATHER));
             helper.assertTrue(!recipe.matches(CraftingInput.of(3, pattern.size(), grid), helper.getLevel()), "Armor accepted an incorrect ingredient");
         }
-        for (String prefix : List.of("golden_", "netherite_", "radiant_", "heavy_", "copper_", "iron_", "diamond_", "sturdy_")) {
+        for (String prefix : List.of("golden_", "netherite_", "radiant_", "heavy_", "copper_", "iron_", "diamond_", "sturdy_", "redstone_", "amethyst_", "sculk_")) {
             for (var type : PufferfishArmor.TYPES) {
                 player.setItemSlot(type.getSlot(), new ItemStack(PufferfishArmor.VARIANTS.get(prefix + "pufferfish_skin_" + type.getName()).get()));
             }
             player.tick();
-            int protection = switch (prefix) { case "golden_" -> 11; case "copper_" -> 7; case "iron_" -> 15; default -> 20; };
-            int toughness = switch (prefix) { case "netherite_", "radiant_", "heavy_" -> 12; case "diamond_", "sturdy_" -> 8; default -> 0; };
+            int protection = switch (prefix) { case "golden_" -> 11; case "copper_" -> 7; case "iron_", "redstone_", "amethyst_" -> 15; default -> 20; };
+            int toughness = switch (prefix) { case "netherite_", "radiant_", "heavy_" -> 12; case "diamond_", "sturdy_", "sculk_" -> 8; default -> 0; };
             helper.assertTrue(player.getArmorValue() == protection,
                     "Metal skin armor set had incorrect total protection");
             helper.assertTrue(player.getAttributeValue(Attributes.ARMOR_TOUGHNESS) == toughness,
@@ -229,7 +229,7 @@ public final class PufferfishArmorGameTests {
                 String name = item.getId().getPath();
                 int duration = 120;
                 int amplifier = name.startsWith("oxidized_copper_") || name.startsWith("weathered_copper_")
-                        || name.startsWith("netherite_") || name.startsWith("heavy_") ? 1 : 0;
+                        || name.startsWith("sculk_") || name.startsWith("netherite_") || name.startsWith("heavy_") ? 1 : 0;
                 helper.assertTrue(name.startsWith("waxed_") || attacker.getHealth() == 20 ? poison == null
                         : poison != null && poison.getDuration() == duration && poison.getAmplifier() == amplifier,
                         "Skin armor applied the wrong poison effect");

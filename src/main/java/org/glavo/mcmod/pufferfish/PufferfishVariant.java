@@ -24,6 +24,12 @@ public record PufferfishVariant(String fishName, PufferfishMaterial material, @N
     public static final PufferfishVariant DIAMOND = material("diamond_pufferfish", PufferfishMaterial.DIAMOND);
     /// A fish protected by obsidian plates.
     public static final PufferfishVariant STURDY = material("sturdy_pufferfish", PufferfishMaterial.STURDY);
+    /// A conductive fish emitting redstone signals and pulses.
+    public static final PufferfishVariant REDSTONE = material("redstone_pufferfish", PufferfishMaterial.REDSTONE);
+    /// A resonant crystalline fish found in the Mirror Sea.
+    public static final PufferfishVariant AMETHYST = material("amethyst_pufferfish", PufferfishMaterial.AMETHYST);
+    /// A deep-sea sonar fish native to the Silent Trench.
+    public static final PufferfishVariant SCULK = material("sculk_pufferfish", PufferfishMaterial.SCULK);
     public static final PufferfishVariant NETHERITE = material("netherite_pufferfish", PufferfishMaterial.NETHERITE);
     public static final PufferfishVariant HEAVY = material("heavy_pufferfish", PufferfishMaterial.HEAVY);
     public static final PufferfishVariant RADIANT = material("radiant_pufferfish", PufferfishMaterial.RADIANT);
@@ -49,7 +55,7 @@ public record PufferfishVariant(String fishName, PufferfishMaterial material, @N
         all.add(NORMAL);
         all.addAll(DYED.values());
         all.addAll(COPPER);
-        all.addAll(List.of(IRON, GOLDEN, DIAMOND, STURDY, NETHERITE, HEAVY, RADIANT));
+        all.addAll(List.of(IRON, GOLDEN, DIAMOND, STURDY, REDSTONE, AMETHYST, SCULK, NETHERITE, HEAVY, RADIANT));
         ALL = List.copyOf(all);
     }
 
@@ -94,6 +100,9 @@ public record PufferfishVariant(String fishName, PufferfishMaterial material, @N
             case GOLDEN -> PufferfishItems.GOLDEN.get();
             case DIAMOND -> PufferfishItems.DIAMOND.get();
             case STURDY -> PufferfishItems.STURDY.get();
+            case REDSTONE -> PufferfishItems.REDSTONE.get();
+            case AMETHYST -> PufferfishItems.AMETHYST.get();
+            case SCULK -> PufferfishItems.SCULK.get();
             case NETHERITE -> PufferfishItems.NETHERITE.get();
             case HEAVY -> PufferfishItems.HEAVY.get();
             case RADIANT -> PufferfishItems.RADIANT.get();
@@ -113,6 +122,9 @@ public record PufferfishVariant(String fishName, PufferfishMaterial material, @N
             case GOLDEN -> PufferfishBlocks.GOLDEN_SKIN.get();
             case DIAMOND -> PufferfishBlocks.DIAMOND_SKIN.get();
             case STURDY -> PufferfishBlocks.STURDY_SKIN.get();
+            case REDSTONE -> PufferfishBlocks.REDSTONE_SKIN.get();
+            case AMETHYST -> PufferfishBlocks.AMETHYST_SKIN.get();
+            case SCULK -> PufferfishBlocks.SCULK_SKIN.get();
             case NETHERITE -> PufferfishBlocks.NETHERITE_SKIN.get();
             case HEAVY -> PufferfishBlocks.HEAVY_SKIN.get();
             case RADIANT -> PufferfishBlocks.RADIANT_SKIN.get();

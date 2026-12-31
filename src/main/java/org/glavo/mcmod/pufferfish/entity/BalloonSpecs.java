@@ -71,6 +71,12 @@ public record BalloonSpecs(
     private static final Profile DIAMOND = new Profile(0.30, 0.19, 165, 460.0, false, false, false, false, false);
     /// Profile for sturdy obsidian armored envelopes.
     private static final Profile STURDY = new Profile(0.22, 0.13, 125, 480.0, false, true, false, false, false);
+    /// Profile for redstone signal envelopes with steady hovering.
+    private static final Profile REDSTONE = new Profile(0.26, 0.16, 130, 260.0, false, false, false, false, false);
+    /// Profile for amethyst resonant envelopes.
+    private static final Profile AMETHYST = new Profile(0.28, 0.18, 150, 340.0, false, false, false, false, false);
+    /// Profile for sculk deep-sea sonar envelopes.
+    private static final Profile SCULK = new Profile(0.30, 0.19, 175, 460.0, false, false, false, false, false);
     /// Profile for netherite thermal-lift envelopes immune to fire.
     private static final Profile NETHERITE = new Profile(0.31, 0.20, 175, 560.0, false, false, true, false, false);
     /// Profile for radiant starlight envelopes reaching the sky ceiling.
@@ -116,6 +122,9 @@ public record BalloonSpecs(
             case GOLDEN -> GOLDEN;
             case DIAMOND -> DIAMOND;
             case STURDY -> STURDY;
+            case REDSTONE -> REDSTONE;
+            case AMETHYST -> AMETHYST;
+            case SCULK -> SCULK;
             case NETHERITE -> NETHERITE;
             case HEAVY -> HEAVY;
             case RADIANT -> RADIANT;

@@ -138,7 +138,8 @@ public final class PufferfishFlailGameTests {
             var poison = TestEffects.effect(target, PufferfishItems.isRadiant(stack) ? MobEffects.WITHER : MobEffects.POISON);
             int copper = CopperPufferfish.index(PufferfishItems.flailFish(stack));
             int duration = 120;
-            int amplifier = PufferfishItems.isRadiant(stack) ? 0 : copper > 0 && copper < 4 ? Math.min(1, copper - 1) : PufferfishItems.hasNetheriteCombat(stack) ? 1 : 0;
+            int amplifier = PufferfishItems.isRadiant(stack) ? 0 : copper > 0 && copper < 4 ? Math.min(1, copper - 1)
+                    : PufferfishItems.hasNetheriteCombat(stack) || PufferfishItems.flailFish(stack).is(PufferfishItems.SCULK.get()) ? 1 : 0;
             helper.assertTrue(target.getHealth() == 20 - damage, "Short cast damage failed");
             if (PufferfishItems.isRadiant(stack)) {
                 TestEffects.assertWitherHit(helper, target, -1, 4096);

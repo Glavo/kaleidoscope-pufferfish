@@ -45,6 +45,12 @@ public final class PufferfishItems {
     public static final DeferredItem<Item> DIAMOND = registerMaterialFish(PufferfishVariant.DIAMOND);
     /// The obsidian-plated fish wearable in the head slot.
     public static final DeferredItem<Item> STURDY = registerMaterialFish(PufferfishVariant.STURDY);
+    /// The conductive redstone fish wearable in the head slot.
+    public static final DeferredItem<Item> REDSTONE = registerMaterialFish(PufferfishVariant.REDSTONE);
+    /// The resonant amethyst fish wearable in the head slot.
+    public static final DeferredItem<Item> AMETHYST = registerMaterialFish(PufferfishVariant.AMETHYST);
+    /// The deep-sea sculk fish wearable in the head slot.
+    public static final DeferredItem<Item> SCULK = registerMaterialFish(PufferfishVariant.SCULK);
     public static final DeferredItem<Item> NETHERITE = ITEMS.register("netherite_pufferfish", () -> PufferfishVariant.NETHERITE.bind(new Item(
             new Item.Properties().fireResistant().attributes(ItemAttributeModifiers.builder()
                     .add(Attributes.ARMOR, new AttributeModifier(PufferfishPlease.id("netherite_head_armor"),
@@ -164,6 +170,9 @@ public final class PufferfishItems {
         fish.add(GOLDEN);
         fish.add(DIAMOND);
         fish.add(STURDY);
+        fish.add(REDSTONE);
+        fish.add(AMETHYST);
+        fish.add(SCULK);
         for (var head : fish) {
             flails.add(ITEMS.register(head.getId().getPath() + "_flail",
                     () -> new PufferfishFlailItem(new Item.Properties().stacksTo(1), head)));
@@ -193,7 +202,7 @@ public final class PufferfishItems {
         var variant = PufferfishVariant.of(stack);
         return switch (variant.material()) {
             case COPPER -> CopperPufferfish.material(stack);
-            case IRON, GOLDEN, DIAMOND, STURDY, RADIANT -> variant.fishName().replace("_pufferfish", "");
+            case IRON, GOLDEN, DIAMOND, STURDY, REDSTONE, AMETHYST, SCULK, RADIANT -> variant.fishName().replace("_pufferfish", "");
             default -> null;
         };
     }

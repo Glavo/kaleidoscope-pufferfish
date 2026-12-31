@@ -50,9 +50,10 @@ public final class PufferfishCatArmor {
                 int durability = switch (kind) {
                     case NORMAL -> 64;
                     case COPPER -> 80;
-                    case IRON -> 160;
+                    case IRON, REDSTONE -> 160;
+                    case AMETHYST -> 220;
                     case GOLDEN -> 96;
-                    case DIAMOND, STURDY -> 320;
+                    case DIAMOND, STURDY, SCULK -> 320;
                     case NETHERITE -> 480;
                     case HEAVY -> 888;
                     case RADIANT -> 640;

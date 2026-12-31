@@ -40,6 +40,9 @@ public final class PufferfishArmorTextures implements ResourceManagerReloadListe
             case "iron_" -> 0xEDF1EE;
             case "diamond_" -> 0xBAFFF1;
             case "sturdy_" -> 0x8A7BA6;
+            case "redstone_" -> 0xB8251E;
+            case "amethyst_" -> 0xA678E8;
+            case "sculk_" -> 0x163842;
             default -> 0xF4E4B0;
         };
         int tint = -1;

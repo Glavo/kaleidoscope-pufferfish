@@ -176,7 +176,8 @@ public final class PufferfishMobGameTests {
                     if (contact) fish.sting(target);
                     else helper.assertTrue(fish.strike(target, 0, 0), "Material fish attack failed");
                     int copper = CopperPufferfish.index(fish.fish());
-                    int amplifier = copper > 0 && copper < 4 ? Math.min(1, copper - 1) : PufferfishItems.hasNetheriteCombat(fish.fish()) ? 1 : 0;
+                    int amplifier = copper > 0 && copper < 4 ? Math.min(1, copper - 1)
+                            : PufferfishItems.hasNetheriteCombat(fish.fish()) || fish.fish().is(PufferfishItems.SCULK.get()) ? 1 : 0;
                     var poison = TestEffects.poison(target);
                     helper.assertTrue(puff == 0 || copper >= 4 ? poison == null
                                     : poison != null && poison.getDuration() == puff * 60 && poison.getAmplifier() == amplifier,
@@ -212,7 +213,11 @@ public final class PufferfishMobGameTests {
         var biome = level.registryAccess().registryOrThrow(Registries.BIOME).getOrThrow(Biomes.WARM_OCEAN);
         var spawns = biome.getMobSettings().getMobs(MobCategory.WATER_AMBIENT).unwrap();
         for (var entry : PufferfishMobs.VARIANTS.entrySet()) {
-            boolean craftedOnly = entry.getKey().startsWith("waxed_") || entry.getValue().fish() == PufferfishItems.STURDY;
+            boolean craftedOnly = entry.getKey().startsWith("waxed_")
+                    || entry.getValue().fish() == PufferfishItems.STURDY
+                    || entry.getValue().fish() == PufferfishItems.REDSTONE
+                    || entry.getValue().fish() == PufferfishItems.AMETHYST
+                    || entry.getValue().fish() == PufferfishItems.SCULK;
             helper.assertTrue(spawns.stream().anyMatch(spawn -> spawn.type == entry.getValue().entity().get()) != craftedOnly,
                     "Unexpected ocean spawn membership for " + entry.getKey());
         }

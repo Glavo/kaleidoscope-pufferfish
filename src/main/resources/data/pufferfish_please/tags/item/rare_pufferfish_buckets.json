@@ -14,6 +14,9 @@
     "pufferfish_please:diamond_pufferfish_bucket",
     "pufferfish_please:sturdy_pufferfish_bucket",
     "pufferfish_please:netherite_pufferfish_bucket",
-    "#pufferfish_please:elite_pufferfish_buckets"
+    "#pufferfish_please:elite_pufferfish_buckets",
+    "pufferfish_please:redstone_pufferfish_bucket",
+    "pufferfish_please:amethyst_pufferfish_bucket",
+    "pufferfish_please:sculk_pufferfish_bucket"
   ]
 }

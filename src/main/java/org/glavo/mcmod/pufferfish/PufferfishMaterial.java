@@ -8,7 +8,8 @@ import net.minecraft.world.item.ArmorMaterial;
 import net.minecraft.world.item.ArmorMaterials;
 
 public enum PufferfishMaterial {
-    NORMAL(64), COPPER(128), IRON(250), GOLDEN(32), DIAMOND(1561), STURDY(1561), NETHERITE(2031), HEAVY(3047), RADIANT(2031);
+    NORMAL(64), COPPER(128), IRON(250), GOLDEN(32), DIAMOND(1561), STURDY(1561),
+    REDSTONE(250), AMETHYST(600), SCULK(1561), NETHERITE(2031), HEAVY(3047), RADIANT(2031);
 
     private final int fishDurability;
 
@@ -22,9 +23,9 @@ public enum PufferfishMaterial {
     public Holder<ArmorMaterial> armorMaterial() {
         return switch (this) {
             case NORMAL, COPPER -> ArmorMaterials.LEATHER;
-            case IRON -> ArmorMaterials.IRON;
+            case IRON, REDSTONE, AMETHYST -> ArmorMaterials.IRON;
             case GOLDEN -> ArmorMaterials.GOLD;
-            case DIAMOND, STURDY -> ArmorMaterials.DIAMOND;
+            case DIAMOND, STURDY, SCULK -> ArmorMaterials.DIAMOND;
             case NETHERITE, HEAVY, RADIANT -> ArmorMaterials.NETHERITE;
         };
     }
@@ -32,17 +33,18 @@ public enum PufferfishMaterial {
     public int headThorns() {
         return switch (this) {
             case NETHERITE, HEAVY, RADIANT -> 3;
+            case AMETHYST, SCULK -> 2;
             default -> skinThorns();
         };
     }
 
-    public int skinThorns() { return this == DIAMOND ? 2 : 1; }
+    public int skinThorns() { return this == DIAMOND || this == SCULK ? 2 : 1; }
 
     public int mobThorns() {
         return switch (this) {
             case NORMAL -> 0;
-            case COPPER, IRON, GOLDEN, STURDY -> 1;
-            case DIAMOND, NETHERITE -> 2;
+            case COPPER, IRON, GOLDEN, STURDY, REDSTONE, AMETHYST -> 1;
+            case DIAMOND, SCULK, NETHERITE -> 2;
             case HEAVY, RADIANT -> 3;
         };
     }

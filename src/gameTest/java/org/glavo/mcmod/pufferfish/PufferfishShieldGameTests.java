@@ -57,7 +57,7 @@ public final class PufferfishShieldGameTests {
                 String name = item.getId().getPath();
                 int duration = 120;
                 int amplifier = name.startsWith("oxidized_copper_") || name.startsWith("weathered_copper_")
-                        || name.startsWith("netherite_") || name.startsWith("heavy_") ? 1 : 0;
+                        || name.startsWith("sculk_") || name.startsWith("netherite_") || name.startsWith("heavy_") ? 1 : 0;
                 helper.assertTrue(name.startsWith("waxed_") ? poison == null
                         : poison != null && poison.getDuration() == duration && poison.getAmplifier() == amplifier,
                         "Shield applied an incorrect effect after a successful block");

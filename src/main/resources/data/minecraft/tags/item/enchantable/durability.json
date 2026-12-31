@@ -42,6 +42,12 @@
     "pufferfish_please:copper_pufferfish_skin_shield",
     "pufferfish_please:iron_pufferfish_skin_shield",
     "pufferfish_please:diamond_pufferfish_skin_shield",
-    "pufferfish_please:sturdy_pufferfish_skin_shield"
+    "pufferfish_please:sturdy_pufferfish_skin_shield",
+    "pufferfish_please:redstone_pufferfish_flail",
+    "pufferfish_please:amethyst_pufferfish_flail",
+    "pufferfish_please:sculk_pufferfish_flail",
+    "pufferfish_please:redstone_pufferfish_skin_shield",
+    "pufferfish_please:amethyst_pufferfish_skin_shield",
+    "pufferfish_please:sculk_pufferfish_skin_shield"
   ]
 }

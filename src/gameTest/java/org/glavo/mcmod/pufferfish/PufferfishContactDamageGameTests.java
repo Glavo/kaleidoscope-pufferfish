@@ -93,7 +93,8 @@ public final class PufferfishContactDamageGameTests {
             var fish = variant.fish().get();
             int copper = CopperPufferfish.index(fish);
             int duration = 120;
-            int amplifier = copper > 0 && copper < 4 ? Math.min(1, copper - 1) : PufferfishItems.hasNetheriteCombat(fish) ? 1 : 0;
+            int amplifier = copper > 0 && copper < 4 ? Math.min(1, copper - 1)
+                    : PufferfishItems.hasNetheriteCombat(fish) || fish.is(PufferfishItems.SCULK.get()) ? 1 : 0;
             var poison = copper >= 4 ? null : new MobEffectInstance(MobEffects.POISON, duration, amplifier);
             for (var block : new PlacedPufferfishBlock[] {PufferfishItems.isHeavy(fish)
                     ? PufferfishBlocks.PLACED_HEAVY_FISH.get() : PufferfishBlocks.PLACED_FISH.get(), variant.block().get()}) {

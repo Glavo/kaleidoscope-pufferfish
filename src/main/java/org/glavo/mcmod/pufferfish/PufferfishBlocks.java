@@ -79,6 +79,12 @@ public final class PufferfishBlocks {
     public static final DeferredBlock<PufferfishSkinBlock> DIAMOND_SKIN = registerSkin(PufferfishVariant.DIAMOND, MapColor.DIAMOND);
     /// Skin harvested from a sturdy pufferfish.
     public static final DeferredBlock<PufferfishSkinBlock> STURDY_SKIN = registerSkin(PufferfishVariant.STURDY, MapColor.COLOR_BLACK);
+    /// Skin harvested from a redstone pufferfish.
+    public static final DeferredBlock<PufferfishSkinBlock> REDSTONE_SKIN = registerSkin(PufferfishVariant.REDSTONE, MapColor.COLOR_RED);
+    /// Skin harvested from an amethyst pufferfish.
+    public static final DeferredBlock<PufferfishSkinBlock> AMETHYST_SKIN = registerSkin(PufferfishVariant.AMETHYST, MapColor.COLOR_PURPLE);
+    /// Skin harvested from a sculk pufferfish.
+    public static final DeferredBlock<PufferfishSkinBlock> SCULK_SKIN = registerSkin(PufferfishVariant.SCULK, MapColor.COLOR_CYAN);
     public static final DeferredBlock<PufferfishSkinBlock> NETHERITE_SKIN = registerSkin(PufferfishVariant.NETHERITE, MapColor.COLOR_BLACK);
     public static final DeferredBlock<PufferfishSkinBlock> HEAVY_SKIN = registerSkin(PufferfishVariant.HEAVY, MapColor.COLOR_LIGHT_BLUE);
     public static final DeferredBlock<PufferfishSkinBlock> RADIANT_SKIN = registerSkin(PufferfishVariant.RADIANT, MapColor.QUARTZ);

@@ -231,6 +231,9 @@ public final class PufferfishCombat {
             case GOLDEN -> PufferfishCombatConfig.GOLDEN_DAMAGE;
             case DIAMOND -> PufferfishCombatConfig.DIAMOND_DAMAGE;
             case STURDY -> PufferfishCombatConfig.STURDY_DAMAGE;
+            case REDSTONE -> PufferfishCombatConfig.REDSTONE_DAMAGE;
+            case AMETHYST -> PufferfishCombatConfig.AMETHYST_DAMAGE;
+            case SCULK -> PufferfishCombatConfig.SCULK_DAMAGE;
             case NETHERITE -> PufferfishCombatConfig.NETHERITE_DAMAGE;
             case RADIANT -> PufferfishCombatConfig.RADIANT_DAMAGE;
             default -> PufferfishCombatConfig.NORMAL_DAMAGE;

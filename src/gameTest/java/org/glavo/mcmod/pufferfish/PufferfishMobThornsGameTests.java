@@ -31,8 +31,8 @@ public final class PufferfishMobThornsGameTests {
             var storedFish = org.glavo.mcmod.pufferfish.test.TestItems.awakened(fish.fish());
             fish.setFish(storedFish);
             int strength = switch (fish.kind()) {
-                case COPPER, IRON, GOLDEN, STURDY -> 1;
-                case DIAMOND, NETHERITE -> 2;
+                case COPPER, IRON, GOLDEN, STURDY, REDSTONE, AMETHYST -> 1;
+                case DIAMOND, SCULK, NETHERITE -> 2;
                 case RADIANT, HEAVY -> 3;
             };
             int reflected = 0;

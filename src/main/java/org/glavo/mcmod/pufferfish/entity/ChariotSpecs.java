@@ -88,6 +88,12 @@ public record ChariotSpecs(
     private static final WheelProfile DIAMOND = new WheelProfile(0.46, 0.52, 1.15, 360.0, 7.0, true, false, false, false, false, false);
     /// Profile for sturdy obsidian wheels providing explosion resistance to chassis and riders.
     private static final WheelProfile STURDY = new WheelProfile(0.38, 0.44, 0.90, 380.0, 6.5, true, false, false, true, false, false);
+    /// Profile for redstone wheels that energize powered rails and lamps while rolling.
+    private static final WheelProfile REDSTONE = new WheelProfile(0.43, 0.49, 1.15, 240.0, 5.0, false, false, false, false, false, false);
+    /// Profile for amethyst wheels releasing resonant chime shockwaves on boost or ram impact.
+    private static final WheelProfile AMETHYST = new WheelProfile(0.44, 0.50, 1.15, 310.0, 6.5, false, false, false, false, false, false);
+    /// Profile for sculk wheels emitting sonar pulses and devouring nearby soul experience.
+    private static final WheelProfile SCULK = new WheelProfile(0.45, 0.51, 1.10, 400.0, 8.0, true, false, false, false, false, false);
     /// Profile for netherite wheels with fire resistance and high ramming damage.
     private static final WheelProfile NETHERITE = new WheelProfile(0.48, 0.54, 1.15, 460.0, 8.5, true, true, false, false, false, false);
     /// Profile for heavy wheels that sink in water, accelerate downhill, and trigger falling smashes.
@@ -107,6 +113,9 @@ public record ChariotSpecs(
             case GOLDEN -> GOLDEN;
             case DIAMOND -> DIAMOND;
             case STURDY -> STURDY;
+            case REDSTONE -> REDSTONE;
+            case AMETHYST -> AMETHYST;
+            case SCULK -> SCULK;
             case NETHERITE -> NETHERITE;
             case HEAVY -> HEAVY;
             case RADIANT -> RADIANT;

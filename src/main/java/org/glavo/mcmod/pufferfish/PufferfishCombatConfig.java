@@ -19,6 +19,12 @@ public final class PufferfishCombatConfig {
     public static final ModConfigSpec.DoubleValue DIAMOND_DAMAGE;
     /// Base damage for sturdy fish melee hits, throws, and flail projectiles.
     public static final ModConfigSpec.DoubleValue STURDY_DAMAGE;
+    /// Base damage for redstone fish melee hits, throws, and flail projectiles.
+    public static final ModConfigSpec.DoubleValue REDSTONE_DAMAGE;
+    /// Base damage for amethyst fish melee hits, throws, and flail projectiles.
+    public static final ModConfigSpec.DoubleValue AMETHYST_DAMAGE;
+    /// Base damage for sculk fish melee hits, throws, and flail projectiles.
+    public static final ModConfigSpec.DoubleValue SCULK_DAMAGE;
     public static final ModConfigSpec.DoubleValue GOLDEN_DAMAGE;
     public static final ModConfigSpec.DoubleValue NORMAL_ATTACK_SPEED;
     public static final ModConfigSpec.DoubleValue NETHERITE_ATTACK_SPEED;
@@ -70,6 +76,12 @@ public final class PufferfishCombatConfig {
                 .worldRestart().defineInRange("diamondDamage", 5.0, 0.0, 1024.0);
         STURDY_DAMAGE = builder.comment("Sturdy pufferfish melee and throwing damage; defaults to diamond pickaxe damage.")
                 .worldRestart().defineInRange("sturdyDamage", 5.0, 0.0, 1024.0);
+        REDSTONE_DAMAGE = builder.comment("Redstone pufferfish melee and throwing damage.")
+                .worldRestart().defineInRange("redstoneDamage", 4.0, 0.0, 1024.0);
+        AMETHYST_DAMAGE = builder.comment("Amethyst pufferfish melee and throwing damage.")
+                .worldRestart().defineInRange("amethystDamage", 4.5, 0.0, 1024.0);
+        SCULK_DAMAGE = builder.comment("Sculk pufferfish melee and throwing damage.")
+                .worldRestart().defineInRange("sculkDamage", 5.5, 0.0, 1024.0);
         GOLDEN_DAMAGE = builder.comment("Golden pufferfish melee damage; defaults to golden pickaxe damage. Golden fish cannot be thrown.")
                 .worldRestart().defineInRange("goldenDamage", 2.0, 0.0, 1024.0);
         NORMAL_ATTACK_SPEED = builder.comment("Normal and dyed pufferfish attacks per second.")

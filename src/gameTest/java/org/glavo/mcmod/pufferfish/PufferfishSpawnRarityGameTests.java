@@ -55,10 +55,10 @@ public final class PufferfishSpawnRarityGameTests {
     private static void verifyNatural(GameTestHelper helper, BlockPos pos, boolean conduit) {
         for (var entry : PufferfishMobs.VARIANTS.entrySet()) {
             int expected = switch (entry.getKey()) {
-                case "diamond_pufferfish" -> conduit ? 64 : 16;
+                case "diamond_pufferfish", "sculk_pufferfish" -> conduit ? 64 : 16;
                 case "netherite_pufferfish" -> conduit ? 1024 : 64;
                 case "heavy_pufferfish", "radiant_pufferfish" -> conduit ? 4096 : 256;
-                case "golden_pufferfish" -> 8;
+                case "golden_pufferfish", "redstone_pufferfish", "amethyst_pufferfish" -> 8;
                 default -> 4;
             };
             for (int roll = 0; roll <= 1; roll++) {

@@ -77,6 +77,9 @@ public final class PufferfishMobCombatGameTests {
                     case COPPER, IRON -> "tetanus";
                     case DIAMOND -> "diamond_pufferfish";
                     case STURDY -> "sturdy_pufferfish";
+                    case REDSTONE -> "redstone_pufferfish";
+                    case AMETHYST -> "amethyst_pufferfish";
+                    case SCULK -> "sculk_pufferfish";
                     case NETHERITE -> "netherite_pufferfish";
                     case RADIANT -> "radiant_pufferfish";
                     case HEAVY -> "heavy_pufferfish";
@@ -270,11 +273,15 @@ public final class PufferfishMobCombatGameTests {
                 case GOLDEN -> new double[]{30, 3, 2};
                 case DIAMOND -> new double[]{40, 8, 8};
                 case STURDY -> new double[]{20, 8, 8};
+                case REDSTONE -> new double[]{22, 5, 4};
+                case AMETHYST -> new double[]{28, 6, 6};
+                case SCULK -> new double[]{45, 9, 8};
                 case NETHERITE -> new double[]{60, 10, 12};
                 case HEAVY -> new double[]{80, 12, 16};
                 case RADIANT -> new double[]{60, 8, 8};
             };
-            double resistance = fish.kind() == PufferfishMobConfig.Kind.HEAVY ? 0.75 : 0;
+            double resistance = fish.kind() == PufferfishMobConfig.Kind.HEAVY ? 0.75
+                    : fish.kind() == PufferfishMobConfig.Kind.SCULK ? 0.25 : 0;
             helper.assertTrue(fish.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE) == resistance,
                     "Incorrect living fish knockback resistance: " + variant.fish().getId());
             helper.assertTrue(fish.getMaxHealth() == expected[0] && fish.getHealth() == expected[0]
@@ -301,14 +308,16 @@ public final class PufferfishMobCombatGameTests {
         for (var variant : PufferfishMobs.VARIANTS.values()) {
             var fish = variant.entity().get().create(helper.getLevel());
             double inflated = switch (fish.kind()) {
-                case COPPER, IRON, GOLDEN, STURDY -> 0.3;
-                case DIAMOND, RADIANT -> 0.5;
+                case COPPER, IRON, GOLDEN, STURDY, REDSTONE -> 0.3;
+                case AMETHYST -> 0.4;
+                case DIAMOND, SCULK, RADIANT -> 0.5;
                 case NETHERITE -> 0.75;
                 case HEAVY -> 1.0;
             };
             for (int state : new int[]{0, 1, 2, 1, 0}) {
                 fish.setPuffState(state);
-                double expected = state > 0 ? inflated : fish.kind() == PufferfishMobConfig.Kind.HEAVY ? 0.75 : 0;
+                double expected = state > 0 ? inflated : fish.kind() == PufferfishMobConfig.Kind.HEAVY ? 0.75
+                        : fish.kind() == PufferfishMobConfig.Kind.SCULK ? 0.25 : 0;
                 helper.assertTrue(fish.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE) == expected,
                         "Incorrect resistance after puff state transition: " + variant.fish().getId() + " / " + state);
                 fish.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
@@ -341,7 +350,14 @@ public final class PufferfishMobCombatGameTests {
             stack.set(DataComponents.CUSTOM_NAME, Component.literal("Captured elite"));
             fish.setFish(stack);
             level.addFreshEntity(fish);
-            float limit = switch (fish.kind()) { case DIAMOND -> 20; case NETHERITE, RADIANT -> 15; case HEAVY -> 20; default -> fish.getMaxHealth(); };
+            float limit = switch (fish.kind()) {
+                case AMETHYST -> 21;
+                case DIAMOND -> 20;
+                case SCULK -> 22.5F;
+                case NETHERITE, RADIANT -> 15;
+                case HEAVY -> 20;
+                default -> fish.getMaxHealth();
+            };
             player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.WATER_BUCKET));
             if (limit < fish.getMaxHealth()) {
                 fish.setHealth(limit + 0.25F);

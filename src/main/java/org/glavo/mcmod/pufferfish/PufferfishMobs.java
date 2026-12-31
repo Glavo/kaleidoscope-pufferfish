@@ -62,6 +62,9 @@ public final class PufferfishMobs {
         add(variants, PufferfishItems.GOLDEN, 0xFAD64A, 0xB26411, 8);
         add(variants, PufferfishItems.DIAMOND, 0x6EE1D6, 0x258C91, 16, 64);
         add(variants, PufferfishItems.STURDY, 0x1B132C, 0x8760C2, 4);
+        add(variants, PufferfishItems.REDSTONE, 0x8F1616, 0xFF3824, 8);
+        add(variants, PufferfishItems.AMETHYST, 0x9B6CE0, 0xEBD2FF, 8);
+        add(variants, PufferfishItems.SCULK, 0x0B252E, 0x1CE3D4, 16, 64);
         add(variants, PufferfishItems.NETHERITE, 0x594F52, 0xE5DED1, 64, 1024);
         add(variants, PufferfishItems.HEAVY, 0x73787F, 0xE5F0FA, 256, 4096);
         add(variants, PufferfishItems.RADIANT, 0x9A92AE, 0xFFBE20, 256, 4096);

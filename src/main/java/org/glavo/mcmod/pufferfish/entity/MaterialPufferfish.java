@@ -93,7 +93,7 @@ public final class MaterialPufferfish extends Pufferfish {
     /// Guards defend their territory; unprovoked sturdy fish only puff up near players.
     public boolean isHostileToPlayers() {
         return guardPos != null || switch (kind()) {
-            case GOLDEN, COPPER, STURDY -> false;
+            case GOLDEN, COPPER, STURDY, REDSTONE -> false;
             default -> true;
         };
     }
@@ -359,6 +359,9 @@ public final class MaterialPufferfish extends Pufferfish {
             case COPPER, IRON -> "tetanus";
             case DIAMOND -> "diamond_pufferfish";
             case STURDY -> "sturdy_pufferfish";
+            case REDSTONE -> "redstone_pufferfish";
+            case AMETHYST -> "amethyst_pufferfish";
+            case SCULK -> "sculk_pufferfish";
             case NETHERITE -> "netherite_pufferfish";
             case RADIANT -> "radiant_pufferfish";
             case HEAVY -> "heavy_pufferfish";

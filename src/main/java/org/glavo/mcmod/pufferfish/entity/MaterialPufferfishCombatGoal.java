@@ -76,7 +76,7 @@ public final class MaterialPufferfishCombatGoal extends Goal {
                     fish.playSound(SoundEvents.AMETHYST_BLOCK_CHIME, 1, 1.5F);
                 } else if (fish.distanceToSqr(target) <= (usesShortRush() ? 6.25 : 25)) {
                     comboRemaining = fish.kind() == Kind.NETHERITE && fish.getRandom().nextInt(3) == 0 ? 1 : 0;
-                    windup(switch (fish.kind()) { case COPPER, IRON, STURDY -> 8; case HEAVY -> 20; case NETHERITE -> 10; default -> 12; });
+                    windup(switch (fish.kind()) { case COPPER, IRON, STURDY, REDSTONE -> 8; case HEAVY -> 20; case NETHERITE -> 10; default -> 12; });
                 }
             }
             case MaterialPufferfish.WINDUP -> {
@@ -133,13 +133,13 @@ public final class MaterialPufferfishCombatGoal extends Goal {
     /// Low-tier material fish use shorter, slower rushes than diamond and elite variants.
     private boolean usesShortRush() {
         return switch (fish.kind()) {
-            case COPPER, IRON, STURDY -> true;
+            case COPPER, IRON, STURDY, REDSTONE -> true;
             default -> false;
         };
     }
 
     private void rush() {
-        double speed = switch (fish.kind()) { case COPPER, IRON, STURDY -> 0.45; case DIAMOND -> 0.85; case HEAVY -> 0.65; default -> 0.7; };
+        double speed = switch (fish.kind()) { case COPPER, IRON, STURDY, REDSTONE -> 0.45; case DIAMOND -> 0.85; case HEAVY -> 0.65; default -> 0.7; };
         var motion = rushDirection.scale(speed);
         var start = fish.getBoundingBox().getCenter();
         var end = start.add(motion);

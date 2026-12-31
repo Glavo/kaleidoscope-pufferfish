@@ -90,10 +90,21 @@ public final class PufferfishEffectsGameTests {
 
     @GameTest(template = "empty")
     public static void materialToxinChancesAndLevelsMatchTheTable(GameTestHelper helper) {
-        var chances = java.util.Map.of("copper_pufferfish", 25, "iron_pufferfish", 25, "golden_pufferfish", 25,
-                "exposed_copper_pufferfish", 50, "diamond_pufferfish", 50, "weathered_copper_pufferfish", 75,
-                "netherite_pufferfish", 75, "oxidized_copper_pufferfish", 100, "heavy_pufferfish", 100);
-        var strong = java.util.Set.of("weathered_copper_pufferfish", "netherite_pufferfish", "oxidized_copper_pufferfish", "heavy_pufferfish");
+        var chances = java.util.Map.ofEntries(
+                java.util.Map.entry("copper_pufferfish", 25),
+                java.util.Map.entry("iron_pufferfish", 25),
+                java.util.Map.entry("golden_pufferfish", 25),
+                java.util.Map.entry("redstone_pufferfish", 25),
+                java.util.Map.entry("amethyst_pufferfish", 35),
+                java.util.Map.entry("exposed_copper_pufferfish", 50),
+                java.util.Map.entry("diamond_pufferfish", 50),
+                java.util.Map.entry("sculk_pufferfish", 60),
+                java.util.Map.entry("weathered_copper_pufferfish", 75),
+                java.util.Map.entry("netherite_pufferfish", 75),
+                java.util.Map.entry("oxidized_copper_pufferfish", 100),
+                java.util.Map.entry("heavy_pufferfish", 100));
+        var strong = java.util.Set.of("weathered_copper_pufferfish", "sculk_pufferfish",
+                "netherite_pufferfish", "oxidized_copper_pufferfish", "heavy_pufferfish");
         var source = helper.makeMockPlayer(GameType.SURVIVAL);
         var target = EntityType.COW.create(helper.getLevel());
         for (var variant : PufferfishVariant.ALL) {
@@ -132,7 +143,8 @@ public final class PufferfishEffectsGameTests {
         for (var variant : PufferfishVariant.ALL) {
             if (variant.material() == PufferfishMaterial.RADIANT) continue;
             float chance = variant == PufferfishVariant.HEAVY || variant.copperIndex() == 3 ? 1
-                    : variant.copperIndex() == 2 ? 0.8F : 0.6F;
+                    : variant.copperIndex() == 2 ? 0.8F
+                    : variant.material() == PufferfishMaterial.SCULK ? 0.7F : 0.6F;
             int applied = 0;
             for (int hit = 0; hit < 128; hit++) {
                 var stack = variant.fish();

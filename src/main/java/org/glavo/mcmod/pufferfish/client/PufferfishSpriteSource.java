@@ -95,7 +95,7 @@ public final class PufferfishSpriteSource implements SpriteSource {
         addSkin(manager, output, "netherite_pufferfish_skin", null);
         addSkin(manager, output, "radiant_pufferfish_skin", null);
         addSkin(manager, output, "heavy_pufferfish_skin", null);
-        for (var material : new String[] {"iron", "diamond", "sturdy"}) {
+        for (var material : new String[] {"iron", "diamond", "sturdy", "redstone", "amethyst", "sculk"}) {
             addSkin(manager, output, material + "_pufferfish_skin", null);
         }
         for (DyeColor color : DyeColor.values()) {
@@ -109,7 +109,7 @@ public final class PufferfishSpriteSource implements SpriteSource {
         addItem(manager, output, "golden_pufferfish", 0);
         addItem(manager, output, "heavy_pufferfish", 0);
         addItem(manager, output, "radiant_pufferfish", 0);
-        for (var material : new String[] {"iron", "diamond", "sturdy"}) {
+        for (var material : new String[] {"iron", "diamond", "sturdy", "redstone", "amethyst", "sculk"}) {
             addItem(manager, output, material + "_pufferfish", 0);
         }
     }
@@ -152,7 +152,7 @@ public final class PufferfishSpriteSource implements SpriteSource {
                     .ifPresent(resource -> output.add(id, loader -> loader.loadSprite(id, resource, (name, size, image, metadata) -> {
                         if (itemName.equals("heavy_pufferfish")) HeavyPufferfishVisuals.recolor(image, false);
                         else if (itemName.equals("golden_pufferfish")) GoldenPufferfishTexture.recolor(image);
-                        else if (itemName.endsWith("copper_pufferfish") || itemName.equals("iron_pufferfish") || itemName.equals("diamond_pufferfish") || itemName.equals("sturdy_pufferfish") || itemName.equals("radiant_pufferfish")) {
+                        else if (itemName.endsWith("copper_pufferfish") || itemName.equals("iron_pufferfish") || itemName.equals("diamond_pufferfish") || itemName.equals("sturdy_pufferfish") || itemName.equals("redstone_pufferfish") || itemName.equals("amethyst_pufferfish") || itemName.equals("sculk_pufferfish") || itemName.equals("radiant_pufferfish")) {
                             MaterialPufferfishTexture.recolor(image, itemName.substring(0, itemName.length() - "_pufferfish".length()), false);
                         }
                         else PufferfishTextures.recolor(image, color);
@@ -189,8 +189,8 @@ public final class PufferfishSpriteSource implements SpriteSource {
     /// Recolors the fish portion of a vanilla bucket sprite while leaving bucket iron and water intact.
     private static void recolorBucket(com.mojang.blaze3d.platform.NativeImage image, String name) {
         String material = name.replace("waxed_", "").replace("_pufferfish", "");
-        if (material.equals("sturdy")) {
-            MaterialPufferfishTexture.recolorSturdyBucket(image);
+        if (material.equals("sturdy") || material.equals("redstone") || material.equals("amethyst") || material.equals("sculk")) {
+            MaterialPufferfishTexture.recolorBucket(image, material);
             return;
         }
         try (var original = new com.mojang.blaze3d.platform.NativeImage(image.getWidth(), image.getHeight(), false)) {
