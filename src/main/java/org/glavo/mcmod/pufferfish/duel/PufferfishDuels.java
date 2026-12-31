@@ -182,4 +182,16 @@ public final class PufferfishDuels {
             PufferfishDuelManager.finish(server, match, attacker, victim, false);
         }
     }
+
+    /// Only completed opponent hits can trigger a void fighter's evasive step.
+    public static void onDamagePost(LivingDamageEvent.Post event) {
+        if (event.getNewDamage() <= 0 || !(event.getEntity() instanceof Pufferfish fish)
+                || !(fish.level() instanceof ServerLevel server)
+                || !(event.getSource().getEntity() instanceof Pufferfish attacker) || !areOpponents(fish, attacker)) return;
+        @Nullable var match = PufferfishDuelManager.match(server, state(fish).matchId());
+        if (match != null && !match.finished) {
+            org.glavo.mcmod.pufferfish.VoidPufferfishBehavior.sidestep(server, fish, attacker, match.center,
+                    match.mode == PufferfishDuelMode.SUMO ? match.sumoRadius : 20);
+        }
+    }
 }

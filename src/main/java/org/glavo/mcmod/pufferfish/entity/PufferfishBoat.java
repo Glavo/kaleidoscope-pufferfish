@@ -70,6 +70,12 @@ public final class PufferfishBoat extends Boat {
         if (!level().isClientSide
                 && isInWater()
                 && level() instanceof net.minecraft.server.level.ServerLevel server) {
+            if (skinBoatName.equals("void_pufferfish_skin_boat") && tickCount % 3 == 0
+                    && (getDeltaMovement().horizontalDistanceSqr() > 0.0025 || getPaddleState(0) || getPaddleState(1))) {
+                var wake = position().subtract(net.minecraft.world.phys.Vec3.directionFromRotation(0, getYRot()).scale(0.9));
+                server.sendParticles(net.minecraft.core.particles.ParticleTypes.DRAGON_BREATH,
+                        wake.x, wake.y + 0.1, wake.z, 4, 0.22, 0.04, 0.22, 0.015);
+            }
             if (skinBoatName.equals("amethyst_pufferfish_skin_boat")
                     && (horizontalCollision || (getControllingPassenger() != null && getDeltaMovement().horizontalDistanceSqr() > 0.04))
                     && tickCount % 20 == 0) {

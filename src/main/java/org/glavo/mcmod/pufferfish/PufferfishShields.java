@@ -64,6 +64,10 @@ public final class PufferfishShields {
             SculkPufferfishBehavior.sonarPulse(level, defender.blockPosition(), defender, SculkPufferfishBehavior.DEFAULT_SONAR_RADIUS);
         }
         if (!(source.getEntity() instanceof LivingEntity attacker) || attacker == defender) return;
+        if (variant == PufferfishVariant.VOID && source.getDirectEntity() == attacker) {
+            if (attacker instanceof net.minecraft.world.entity.animal.Cat) return;
+            VoidPufferfishBehavior.repel(level, defender, attacker);
+        }
         PufferfishCombat.applyPassiveEffect(shield, attacker, defender);
         PufferfishRetaliation.thorns(level, PufferfishRetaliation.thornsLevel(shield),
                 new EnchantedItemInUse(shield, LivingEntity.getSlotForHand(defender.getUsedItemHand()), defender), defender, source);

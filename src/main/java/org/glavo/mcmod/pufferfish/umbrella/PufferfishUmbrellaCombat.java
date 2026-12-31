@@ -107,7 +107,10 @@ public final class PufferfishUmbrellaCombat {
             level.sendParticles(ParticleTypes.ELECTRIC_SPARK, target.getX(), target.getY(0.5), target.getZ(), 24, 0.4, 0.6, 0.4, 0.12);
         }
         boolean lunge = lunging(player);
-        if (lunge) {
+        if (lunge && item.variant.material() == PufferfishMaterial.VOID) {
+            LUNGES.put(player, level.getGameTime() + 40);
+            org.glavo.mcmod.pufferfish.VoidPufferfishBehavior.thrust(level, player, target);
+        } else if (lunge) {
             LUNGES.put(player, level.getGameTime() + value(LUNGE_COOLDOWN));
             if (player.onGround() || player.isInWater() || player.fallDistance < 1 && !player.isFallFlying() && !player.getAbilities().flying) {
                 var step = player.getLookAngle().multiply(1, 0, 1).normalize().scale(0.28);

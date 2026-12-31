@@ -38,14 +38,18 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.common.Tags;
 import net.neoforged.neoforge.event.entity.EntityInvulnerabilityCheckEvent;
 import net.neoforged.neoforge.event.entity.EntityTeleportEvent;
+import net.neoforged.neoforge.event.entity.ProjectileImpactEvent;
 import net.neoforged.neoforge.event.tick.EntityTickEvent;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
+import org.glavo.mcmod.pufferfish.duel.PufferfishDuels;
+import org.glavo.mcmod.pufferfish.entity.MaterialPufferfish;
 import org.glavo.mcmod.pufferfish.entity.PufferfishBalloon;
 import org.glavo.mcmod.pufferfish.entity.PufferfishBoat;
 import org.glavo.mcmod.pufferfish.entity.PufferfishChariot;
@@ -68,6 +72,8 @@ public final class VoidPufferfishBehavior {
     private static final Map<Entity, Anchor> ANCHORS = new WeakHashMap<>();
     /// Active clouds grouped by server level.
     private static final Map<ServerLevel, List<Rift>> RIFTS = new WeakHashMap<>();
+    /// Shared evasive cooldown for projectile dodges and duel sidesteps.
+    private static final Map<LivingEntity, Long> NEXT_DODGE = new WeakHashMap<>();
     /// Absolute game time so reconnecting cannot bypass the cooldown.
     private static final String RESCUE_TIME = "pufferfish_please:next_void_rescue";
 
@@ -78,6 +84,7 @@ public final class VoidPufferfishBehavior {
     public static void register() {
         NeoForge.EVENT_BUS.addListener(VoidPufferfishBehavior::protect);
         NeoForge.EVENT_BUS.addListener(VoidPufferfishBehavior::pearl);
+        NeoForge.EVENT_BUS.addListener(VoidPufferfishBehavior::dodge);
         NeoForge.EVENT_BUS.addListener(VoidPufferfishBehavior::tick);
         NeoForge.EVENT_BUS.addListener(VoidPufferfishBehavior::clouds);
     }
@@ -209,12 +216,18 @@ public final class VoidPufferfishBehavior {
 
     /// Includes mounted passengers when checking headroom.
     private static boolean clear(ServerLevel level, Entity entity, Vec3 point) {
+        return clear(level, entity, point, false);
+    }
+
+    /// A charge may pass through enemies but must end at an unoccupied position.
+    private static boolean clear(ServerLevel level, Entity entity, Vec3 point, boolean sweeping) {
         var box = entity.getBoundingBox().move(point.subtract(entity.position()));
         for (var passenger : entity.getIndirectPassengers()) {
             box = box.minmax(passenger.getBoundingBox().move(point.subtract(entity.position())));
         }
         return level.getWorldBorder().isWithinBounds(box) && level.hasChunkAt(BlockPos.containing(point))
-                && level.noCollision(entity, box) && !level.containsAnyLiquid(box)
+                && (sweeping ? !level.getBlockCollisions(entity, box).iterator().hasNext() : level.noCollision(entity, box))
+                && !level.containsAnyLiquid(box)
                 && level.getBlockStates(box.deflate(0.001)).noneMatch(s -> s.is(BlockTags.FIRE) || s.is(Blocks.POWDER_SNOW)
                 || s.is(Blocks.SWEET_BERRY_BUSH) || s.is(Blocks.WITHER_ROSE));
     }
@@ -334,5 +347,142 @@ public final class VoidPufferfishBehavior {
             var point = from.lerp(to, i / 12.0);
             level.sendParticles(ParticleTypes.REVERSE_PORTAL, point.x, point.y, point.z, 3, 0.1, 0.1, 0.1, 0.03);
         }
+    }
+
+    /// Avoids a projectile only after a valid, unobstructed destination has been found.
+    private static void dodge(ProjectileImpactEvent event) {
+        if (!(event.getRayTraceResult() instanceof EntityHitResult hit) || !(hit.getEntity() instanceof LivingEntity target)
+                || !(target.level() instanceof ServerLevel level) || target.isPassenger() || target.isSpectator()) return;
+        boolean fish = target instanceof MaterialPufferfish live && activeFish(live.fish()) && !PufferfishDuels.isDueling(live);
+        if (!fish && !(target instanceof Player player && armored(player))) return;
+        if (level.getGameTime() < NEXT_DODGE.getOrDefault(target, 0L)
+                || target.getRandom().nextFloat() >= (fish ? 0.55F : 0.25F)) return;
+        for (int i = 0; i < 16; i++) {
+            double angle = target.getRandom().nextDouble() * Math.PI * 2;
+            var point = target.position().add(Math.sin(angle) * 3, 0, Math.cos(angle) * 3);
+            if (fish) {
+                if (!swimmable(level, target, point)) continue;
+            } else {
+                @Nullable var landing = landing(level, target, point);
+                if (landing == null) continue;
+                point = landing;
+            }
+            teleport(level, target, point);
+            NEXT_DODGE.put(target, level.getGameTime() + (fish ? 40 : 120));
+            event.setCanceled(true);
+            return;
+        }
+    }
+
+    /// Keeps a swimming fish in open water without moving it into unloaded terrain.
+    private static boolean swimmable(ServerLevel level, Entity fish, Vec3 point) {
+        var pos = BlockPos.containing(point);
+        var box = fish.getBoundingBox().move(point.subtract(fish.position()));
+        return level.hasChunkAt(pos) && level.getWorldBorder().isWithinBounds(box)
+                && level.isWaterAt(pos) && level.noCollision(fish, box);
+    }
+
+    /// Finds a nearby solid landing one block up or down.
+    private static @Nullable Vec3 landing(ServerLevel level, Entity entity, Vec3 point) {
+        var feet = BlockPos.containing(point);
+        for (int dy = 1; dy >= -1; dy--) {
+            var candidate = new Vec3(point.x, feet.getY() + dy, point.z);
+            if (safe(level, entity, candidate)) return candidate;
+        }
+        return null;
+    }
+
+    /// Occasionally sidesteps an opponent without crossing a sumo boundary.
+    public static void sidestep(ServerLevel level, Pufferfish fish, Entity opponent, Vec3 center, double radius) {
+        if (!activeFish(PufferfishData.stored(fish)) || !fish.isAlive()
+                || level.getGameTime() < NEXT_DODGE.getOrDefault(fish, 0L) || fish.getRandom().nextInt(4) != 0) return;
+        var delta = fish.position().subtract(opponent.position());
+        var side = new Vec3(delta.z, 0, -delta.x).normalize().scale(fish.getRandom().nextBoolean() ? 1.25 : -1.25);
+        var point = fish.position().add(side);
+        if (point.subtract(center).horizontalDistance() < radius && swimmable(level, fish, point)) {
+            teleport(level, fish, point);
+            NEXT_DODGE.put(fish, level.getGameTime() + 30);
+        }
+    }
+
+    /// Rejoins a handler before vanilla can break an overstretched lead.
+    public static void follow(ServerLevel level, Pufferfish fish, Player player) {
+        if (fish.distanceToSqr(player) <= 7.5 * 7.5 || !activeFish(PufferfishData.stored(fish))) return;
+        var behind = Vec3.directionFromRotation(0, player.getYRot()).scale(-1.5);
+        for (int i = 0; i < 8; i++) {
+            var point = player.position().add(0, 1.1, 0).add(behind.yRot((float) (i * Math.PI / 4)));
+            if (clear(level, fish, point) || swimmable(level, fish, point)) {
+                teleport(level, fish, point);
+                return;
+            }
+        }
+    }
+
+    /// Sends a close attacker away from the shield and leaves a retaliatory rift.
+    static void repel(ServerLevel level, LivingEntity defender, LivingEntity attacker) {
+        if (attacker instanceof Cat || attacker.isPassenger() || attacker.distanceToSqr(defender) > 16
+                || attacker.isAlliedTo(defender)) return;
+        var direction = attacker.position().subtract(defender.position()).multiply(1, 0, 1).normalize();
+        var point = attacker.position().add(direction.scale(2.5));
+        @Nullable var destination = landing(level, attacker, point);
+        if (destination != null) teleport(level, attacker, destination);
+        rift(level, attacker.position(), defender);
+    }
+
+    /// Blinks along the attack line. The original strike already damaged its target.
+    public static void thrust(ServerLevel level, Player player, LivingEntity struck) {
+        if (player.isPassenger()) return;
+        var start = player.position();
+        var end = advance(level, player, 6, false);
+        if (start.equals(end)) return;
+        @Nullable LivingEntity first = null;
+        double closest = Double.POSITIVE_INFINITY;
+        var from = start.add(0, player.getBbHeight() * 0.5, 0);
+        var to = end.add(0, player.getBbHeight() * 0.5, 0);
+        for (var mob : level.getEntitiesOfClass(LivingEntity.class, new AABB(from, to).inflate(1), e -> hostile(e, player))) {
+            var box = mob.getBoundingBox().inflate(0.35);
+            if (!box.contains(from) && box.clip(from, to).isEmpty()) continue;
+            double distance = mob.distanceToSqr(start);
+            if (distance < closest) {
+                closest = distance;
+                first = mob;
+            }
+        }
+        if (first != null && first != struck) first.hurt(level.damageSources().indirectMagic(player, player), 6);
+        trail(level, from, to);
+        teleport(level, player, end);
+    }
+
+    /// Moves a boosted chariot past low obstacles and rams hostile mobs along the swept path.
+    public static void charge(ServerLevel level, PufferfishChariot chariot) {
+        var start = chariot.position();
+        var end = advance(level, chariot, 5, true);
+        if (start.equals(end)) return;
+        @Nullable var driver = chariot.getControllingPassenger();
+        var source = chariot.ramDamageSource(level, driver);
+        var path = chariot.getBoundingBox().expandTowards(end.subtract(start));
+        for (var mob : level.getEntitiesOfClass(LivingEntity.class, path, e -> hostile(e, driver))) {
+            if (mob.getBoundingBox().inflate(chariot.getBbWidth() * 0.5).clip(start, end).isPresent()) {
+                mob.hurt(source, (float) chariot.specs().avgRamDamage());
+            }
+        }
+        trail(level, start, end);
+        teleport(level, chariot, end);
+    }
+
+    /// Samples sub-block steps so a blink cannot tunnel through a wall or enter an unloaded chunk.
+    private static Vec3 advance(ServerLevel level, Entity entity, int distance, boolean climb) {
+        var start = entity.position();
+        var direction = Vec3.directionFromRotation(0, entity.getYRot());
+        var end = start;
+        for (int i = 1; i <= distance * 4; i++) {
+            var point = start.add(direction.scale(i * 0.25));
+            if (!clear(level, entity, point, true)) {
+                if (!climb || !clear(level, entity, point.add(0, 1, 0), true)) break;
+                point = point.add(0, 1, 0);
+            }
+            if (clear(level, entity, point)) end = point;
+        }
+        return end;
     }
 }

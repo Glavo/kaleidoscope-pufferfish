@@ -65,6 +65,15 @@ public class PlacedPufferfishBlock extends BaseEntityBlock implements SimpleWate
         return entity;
     }
 
+    /// Void lamps shed sparse reverse portal motes above the lit shell.
+    @Override
+    public void animateTick(BlockState state, Level level, BlockPos pos, net.minecraft.util.RandomSource random) {
+        if (this == PufferfishLamps.VARIANTS.get("void_pufferfish_lamp").block().get()) {
+            level.addParticle(net.minecraft.core.particles.ParticleTypes.REVERSE_PORTAL, pos.getX() + random.nextDouble(),
+                    pos.getY() + 0.8, pos.getZ() + random.nextDouble(), 0, 0.025, 0);
+        }
+    }
+
     /// Empty-hand interaction blinks a void display. Sneaking recovers its exact stack.
     @Override
     protected net.minecraft.world.InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos,

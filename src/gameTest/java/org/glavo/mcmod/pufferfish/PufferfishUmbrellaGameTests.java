@@ -99,12 +99,12 @@ public final class PufferfishUmbrellaGameTests {
         var player = helper.makeMockPlayer(GameType.SURVIVAL);
         player.setPos(helper.absolutePos(new BlockPos(5, 5, 5)).getCenter());
         player.setOnGround(false);
-        for (var variant : List.of(PufferfishVariant.NORMAL, PufferfishVariant.RADIANT, PufferfishVariant.HEAVY)) {
+        for (var variant : List.of(PufferfishVariant.NORMAL, PufferfishVariant.RADIANT, PufferfishVariant.VOID, PufferfishVariant.HEAVY)) {
             equip(player, variant);
             player.fallDistance = 9;
             player.setDeltaMovement(0, -1, 0);
             PufferfishUmbrellaBehavior.move(player);
-            double expected = variant == PufferfishVariant.HEAVY ? -1.06 : variant == PufferfishVariant.RADIANT ? -0.12 : -0.16;
+            double expected = variant == PufferfishVariant.HEAVY ? -1.06 : variant == PufferfishVariant.RADIANT || variant == PufferfishVariant.VOID ? -0.12 : -0.16;
             helper.assertTrue(Math.abs(player.getDeltaMovement().y - expected) < 0.001
                     && player.fallDistance == (variant == PufferfishVariant.HEAVY ? 9 : 0), "Wrong glide for " + variant);
         }

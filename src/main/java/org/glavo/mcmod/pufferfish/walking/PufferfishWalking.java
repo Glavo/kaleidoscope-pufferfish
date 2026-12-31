@@ -224,6 +224,15 @@ public final class PufferfishWalking {
         }
     }
 
+    /// Returns a distant void fish to its handler before the vanilla leash distance check.
+    public static void beforeLeash(EntityTickEvent.Pre event) {
+        if (event.getEntity() instanceof Pufferfish fish && fish.isLeashed() && fish.isAlive()
+                && fish.level() instanceof ServerLevel level && fish.getLeashHolder() instanceof Player player
+                && PufferfishWalkingConfig.value(PufferfishWalkingConfig.ENABLED)) {
+            org.glavo.mcmod.pufferfish.VoidPufferfishBehavior.follow(level, fish, player);
+        }
+    }
+
     /// Ticks air-balloon hovering, heavy ground dragging, handler auras, guards and walk rewards.
     public static void tickEntity(EntityTickEvent.Post event) {
         if (!(event.getEntity() instanceof Pufferfish fish) || !(fish.level() instanceof ServerLevel server) || !fish.isAlive()) {

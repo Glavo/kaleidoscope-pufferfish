@@ -282,6 +282,7 @@ public class PufferfishPlease {
         NeoForge.EVENT_BUS.addListener(org.glavo.mcmod.pufferfish.genetics.PufferfishBreeding::tickEntity);
         NeoForge.EVENT_BUS.addListener(org.glavo.mcmod.pufferfish.walking.PufferfishWalking::interact);
         NeoForge.EVENT_BUS.addListener(org.glavo.mcmod.pufferfish.walking.PufferfishWalking::onJoinLevel);
+        NeoForge.EVENT_BUS.addListener(org.glavo.mcmod.pufferfish.walking.PufferfishWalking::beforeLeash);
         NeoForge.EVENT_BUS.addListener(org.glavo.mcmod.pufferfish.walking.PufferfishWalking::tickEntity);
         NeoForge.EVENT_BUS.addListener(org.glavo.mcmod.pufferfish.walking.PufferfishWalking::onIncomingDamage);
         NeoForge.EVENT_BUS.addListener(org.glavo.mcmod.pufferfish.duel.PufferfishDuels::onJoinLevel);
@@ -289,6 +290,7 @@ public class PufferfishPlease {
         NeoForge.EVENT_BUS.addListener(org.glavo.mcmod.pufferfish.duel.PufferfishDuels::onEntityTick);
         NeoForge.EVENT_BUS.addListener(org.glavo.mcmod.pufferfish.duel.PufferfishDuels::onIncomingDamage);
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, org.glavo.mcmod.pufferfish.duel.PufferfishDuels::onDamagePre);
+        NeoForge.EVENT_BUS.addListener(org.glavo.mcmod.pufferfish.duel.PufferfishDuels::onDamagePost);
         NeoForge.EVENT_BUS.addListener(org.glavo.mcmod.pufferfish.genetics.PufferfishGeneEffects::attributes);
         NeoForge.EVENT_BUS.addListener(org.glavo.mcmod.pufferfish.genetics.PufferfishGeneEffects::tickPlayer);
         NeoForge.EVENT_BUS.addListener(org.glavo.mcmod.pufferfish.genetics.PufferfishGeneEffects::tickMob);

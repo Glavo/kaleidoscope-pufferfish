@@ -246,4 +246,74 @@ public final class VoidPufferfishGameTests {
             helper.succeed();
         });
     }
+
+    /// The locked canopy glides, but a closed canopy blink requires a charged sprint hit.
+    @GameTest(template = "chariot_arena")
+    public static void blinkThrust(GameTestHelper helper) {
+        var player = helper.makeMockPlayer(GameType.SURVIVAL);
+        var start = helper.absolutePos(new BlockPos(4, 3, 5)).getCenter();
+        player.setPos(start);
+        player.setNoGravity(true);
+        player.setYRot(0);
+        player.setItemInHand(InteractionHand.MAIN_HAND, PufferfishUmbrellas.VARIANTS.get(PufferfishVariant.VOID).toStack());
+        for (int i = 0; i < 24; i++) player.tick();
+        var target = helper.spawn(EntityType.CREEPER, new BlockPos(4, 3, 7));
+        player.setOnGround(true);
+        player.setSprinting(true);
+        player.attack(target);
+        helper.assertTrue(target.getHealth() < target.getMaxHealth() && player.position().distanceTo(start.add(0, 0, 6)) < 0.01,
+                "A sprint thrust did not blink six blocks");
+        player.setPos(start);
+        for (int i = 0; i < 24; i++) player.tick();
+        player.setOnGround(true);
+        player.setSprinting(true);
+        target.invulnerableTime = 0;
+        player.attack(target);
+        helper.assertTrue(player.position().distanceTo(start) < 0.01, "A second thrust ignored its cooldown");
+        helper.succeed();
+    }
+
+    /// Verifies successful close blocks and leash recovery before vanilla distance checks.
+    @GameTest(template = "chariot_arena")
+    public static void repelAndFollow(GameTestHelper helper) {
+        var player = helper.makeMockPlayer(GameType.SURVIVAL);
+        var level = helper.getLevel();
+        var pos = helper.absolutePos(new BlockPos(5, 3, 6));
+        player.setPos(Vec3.atBottomCenterOf(pos));
+        player.setNoGravity(true);
+        player.setYRot(0);
+        var shield = PufferfishShields.VARIANTS.get("void_pufferfish_skin_shield").toStack();
+        player.setItemInHand(InteractionHand.MAIN_HAND, shield);
+        shield.use(level, player, InteractionHand.MAIN_HAND);
+        for (int i = 0; i < 6; i++) player.tick();
+        var attacker = helper.spawn(EntityType.VILLAGER, new BlockPos(5, 3, 8));
+        var from = attacker.position();
+        level.setBlockAndUpdate(BlockPos.containing(from.add(0, -1, 2.5)), Blocks.STONE.defaultBlockState());
+        player.hurt(level.damageSources().mobAttack(attacker), 4);
+        helper.assertTrue(Math.abs(attacker.getZ() - from.z - 2.5) < 0.01 && player.getHealth() == 20,
+                "The shield did not displace its attacker");
+        var fish = java.util.Objects.requireNonNull(PufferfishMobs.VARIANTS.get("void_pufferfish").entity().get().create(level));
+        fish.setPos(player.position().add(0, 0, 12));
+        fish.setLeashedTo(player, false);
+        NeoForge.EVENT_BUS.post(new EntityTickEvent.Pre(fish));
+        helper.assertTrue(fish.isLeashed() && fish.distanceTo(player) < 3 && fish.getZ() < player.getZ(),
+                "Leashed void fish failed to blink behind the handler");
+        helper.succeed();
+    }
+
+    /// A charged wheel crosses a low obstacle and catches hostile mobs in the path.
+    @GameTest(template = "chariot_arena")
+    public static void spatialBoost(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var cart = java.util.Objects.requireNonNull(PufferfishChariots.ENTITY.get().create(level));
+        var pos = helper.absolutePos(new BlockPos(6, 3, 6));
+        cart.setPos(Vec3.atBottomCenterOf(pos));
+        cart.setYRot(0);
+        for (int i = 0; i < 4; i++) cart.setWheel(i, PufferfishItems.VOID.toStack());
+        level.setBlockAndUpdate(pos.offset(0, 0, 2), Blocks.STONE.defaultBlockState());
+        var enemy = helper.spawn(EntityType.CREEPER, new BlockPos(6, 3, 9));
+        helper.assertTrue(cart.triggerBoost() && Math.abs(cart.getZ() - pos.getZ() - 5.5) < 0.01
+                && enemy.getHealth() < enemy.getMaxHealth() && !cart.triggerBoost(), "Invalid chariot blink or ram");
+        helper.succeed();
+    }
 }

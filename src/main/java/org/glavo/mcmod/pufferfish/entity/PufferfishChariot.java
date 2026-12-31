@@ -246,7 +246,7 @@ public final class PufferfishChariot extends VehicleEntity {
 
     /// A single charged void wheel enables rescue and spatial boost.
     public boolean hasVoidWheel() {
-        for (int i = 0; i < 4; i++) {
+        for (int i = 0; i < WHEEL_COUNT; i++) {
             var wheel = wheelRaw(i);
             if (wheel.is(PufferfishItems.VOID.get()) && !org.glavo.mcmod.pufferfish.VoidPufferfishBehavior.exhausted(wheel)) return true;
         }
@@ -719,7 +719,9 @@ public final class PufferfishChariot extends VehicleEntity {
         int cooldown = PufferfishChariotConfig.value(PufferfishChariotConfig.BOOST_COOLDOWN_TICKS);
         entityData.set(BOOST_COOLDOWN, cooldown);
         entityData.set(BOOST_TICKS, BOOST_DURATION_TICKS);
-        if (applyImpulse) applyBoostImpulse();
+        if (hasVoidWheel()) {
+            if (level() instanceof ServerLevel server) org.glavo.mcmod.pufferfish.VoidPufferfishBehavior.charge(server, this);
+        } else if (applyImpulse) applyBoostImpulse();
         if (level() instanceof ServerLevel server) {
             server.playSound(null, blockPosition(), SoundEvents.PUFFER_FISH_BLOW_OUT, SoundSource.PLAYERS, 0.9F, 0.85F);
             var rear = position().add(toWorldOffset(new Vec3(0.0, 0.68, -1.55)));
