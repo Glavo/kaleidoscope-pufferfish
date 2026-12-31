@@ -73,9 +73,15 @@ public final class PufferfishUmbrellaClientTest {
             PufferfishUmbrellaModel.render(new PoseStack(), folded, LightTexture.FULL_BRIGHT,
                     OverlayTexture.NO_OVERLAY, variant, false, 0);
             var bounds = folded.bounds();
-            if (bounds.getXsize() > 0.12 || bounds.getZsize() > 0.12
-                    || bounds.minY > -0.3 || bounds.maxY < 1.15) {
-                throw new IllegalStateException("Unexpected folded bamboo profile: " + variant + ", " + bounds);
+            var style = PufferfishUmbrellaStyle.of(variant.material());
+            double section = Math.max(bounds.getXsize(), bounds.getZsize());
+            boolean profile = switch (style) {
+                case RANGER -> section >= 0.10 && section <= 0.12;
+                case TITAN -> section >= 0.26 && section <= 0.32;
+                case PHANTOM -> section >= 0.14 && section <= 0.21;
+            };
+            if (!profile || bounds.minY > -0.3 || Math.abs(bounds.maxY - PufferfishUmbrellaModel.tip(style)) > 0.001) {
+                throw new IllegalStateException("Unexpected folded umbrella profile: " + variant + ", " + bounds);
             }
             double width = 0;
             for (int sample = 0; sample <= 2; sample++) {

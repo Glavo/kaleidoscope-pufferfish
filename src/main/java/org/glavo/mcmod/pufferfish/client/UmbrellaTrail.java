@@ -15,7 +15,7 @@ import org.joml.Vector3f;
 
 import static org.glavo.mcmod.pufferfish.umbrella.PufferfishUmbrellaMove.*;
 
-/// A short, tapered brush stroke traced by the bamboo tip, independent of frame rate.
+/// A short, tapered brush stroke traced by the weapon tip, independent of frame rate.
 @NotNullByDefault
 final class UmbrellaTrail {
     /// The arc follows the previous two to three ticks of motion.
@@ -59,6 +59,7 @@ final class UmbrellaTrail {
         float fade = UmbrellaMotionSample.ease(t, draw, draw + 0.10F) * (1 - UmbrellaMotionSample.ease(t, 0.41F, 0.60F));
         float length = Math.min(t - draw, frame.move() == COMBO_1 ? 0.14F : 0.21F);
         float width = firstPerson ? 0.075F : 0.11F;
+        float extent = PufferfishUmbrellaModel.tip(frame.style());
         var previous = new Vector3f();
         var inside = new Vector3f();
         int opacity = 0;
@@ -68,8 +69,8 @@ final class UmbrellaTrail {
                     t - length * (1 - u), 0, 0);
             var transform = grip(sample, side, firstPerson);
             float pressure = Mth.sin(Mth.PI * u);
-            var tip = transform.transformPosition(new Vector3f(0, 1.21F, 0));
-            var inner = transform.transformPosition(new Vector3f(0, 1.21F - pressure * width, 0));
+            var tip = transform.transformPosition(new Vector3f(0, extent, 0));
+            var inner = transform.transformPosition(new Vector3f(0, extent - pressure * width, 0));
             int alpha = (int) (fade * pressure * (frame.move() == RIPOSTE ? 196 : 148));
             if (i > 0) {
                 vertex(vertices, basis, previous, color, opacity);
