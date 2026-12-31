@@ -5,6 +5,7 @@ package org.glavo.mcmod.pufferfish.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
@@ -43,6 +44,18 @@ public final class PufferfishUmbrellaModel {
             case IRON, DIAMOND, AMETHYST -> "iron_block";
             default -> "copper_block";
         };
+    }
+
+    /// Rotates the entire mechanism around its own shaft without changing the wielder's grip.
+    public static void render(PoseStack pose, MultiBufferSource buffers, int light, int overlay,
+                              PufferfishVariant variant, boolean foil, float open, float spinDegrees) {
+        pose.pushPose();
+        try {
+            pose.mulPose(Axis.YP.rotationDegrees(spinDegrees));
+            render(pose, buffers, light, overlay, variant, foil, open);
+        } finally {
+            pose.popPose();
+        }
     }
 
     /// Emits all hardware before requesting the separate canopy consumer.

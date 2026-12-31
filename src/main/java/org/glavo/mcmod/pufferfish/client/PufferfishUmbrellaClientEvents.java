@@ -7,11 +7,13 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.phys.HitResult;
 import net.neoforged.bus.api.EventPriority;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.InputEvent;
 import net.neoforged.neoforge.client.event.MovementInputUpdateEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.network.PacketDistributor;
+import org.glavo.mcmod.pufferfish.umbrella.UmbrellaActionPayload;
 import org.glavo.mcmod.pufferfish.umbrella.PufferfishUmbrellaConfig;
 import org.glavo.mcmod.pufferfish.umbrella.PufferfishUmbrellaItem;
 import org.glavo.mcmod.pufferfish.umbrella.PufferfishUmbrellaStyle;
@@ -29,6 +31,9 @@ public final class PufferfishUmbrellaClientEvents {
 
     /// Installs the client-side prediction hooks.
     public static void register() {
+        UmbrellaActionPayload.setReceiver(PufferfishUmbrellaPose::receive);
+        NeoForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut event) -> PufferfishUmbrellaPose.reset());
+        NeoForge.EVENT_BUS.addListener(PufferfishUmbrellaEffects::tick);
         NeoForge.EVENT_BUS.addListener(PufferfishUmbrellaClientEvents::movement);
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, PufferfishUmbrellaClientEvents::attack);
         NeoForge.EVENT_BUS.addListener(PufferfishUmbrellaClientEvents::releaseHeavy);

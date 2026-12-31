@@ -1,97 +1,155 @@
-// Copyright (c) 2026 Glavo
+// Copyright (c) 2027 Glavo
 // SPDX-License-Identifier: MPL-2.0
 
 package org.glavo.mcmod.pufferfish.client;
 
+import java.util.EnumMap;
 import java.util.Map;
 import java.util.WeakHashMap;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import org.glavo.mcmod.pufferfish.umbrella.PufferfishUmbrellaConfig;
 import org.glavo.mcmod.pufferfish.umbrella.PufferfishUmbrellaItem;
+import org.glavo.mcmod.pufferfish.umbrella.PufferfishUmbrellaMove;
 import org.glavo.mcmod.pufferfish.umbrella.PufferfishUmbrellaState;
+import org.glavo.mcmod.pufferfish.umbrella.PufferfishUmbrellaStyle;
+import org.glavo.mcmod.pufferfish.umbrella.UmbrellaActionPayload;
 import org.jetbrains.annotations.NotNullByDefault;
 import org.jetbrains.annotations.Nullable;
 
-/// Per-hand pose shared between player models and both item rendering contexts.
+/// Per-player strike playback and per-hand canopy transitions shared by both camera views.
 @NotNullByDefault
 public final class PufferfishUmbrellaPose {
-    /// Tracks both arms without retaining disconnected players.
+    /// Last authoritative attack, independent of vanilla's fixed swing duration.
+    private static final Map<Player, Action> ACTIONS = new WeakHashMap<>();
+    /// Hand transitions survive stack replacement during component synchronization.
     private static final Map<Player, Map<HumanoidArm, Motion>> HANDS = new WeakHashMap<>();
-    /// Resolves the holder's pose from the actual stack passed to the renderer.
-    private static final Map<ItemStack, Float> OPEN = new WeakHashMap<>();
+    /// The item layer receives a stack without its wielder.
+    private static final Map<ItemStack, UmbrellaMotionSample> FRAMES = new WeakHashMap<>();
 
-    /// Third-person extension for the hand that is actually swinging.
-    private static final Map<ItemStack, Float> STRIKES = new WeakHashMap<>();
-
-    /// Consecutive animation samples use game ticks so pausing also freezes the canopy.
+    /// Attack time is measured in the animated player's own ticks.
     @NotNullByDefault
-    private record Motion(float time, float progress) {}
+    record Action(Item item, UmbrellaActionPayload cue, int startTick, int durationTicks) {}
 
-    /// Animation helpers only.
+    /// Linear transition weights and residual shaft rotation at the last rendered time.
+    @NotNullByDefault
+    private record Motion(float time, float open, float guard, float spin) {}
+
+    /// Client-side animation hooks only.
     private PufferfishUmbrellaPose() {}
 
-    /// Clears transient poses on resource reload.
+    /// Discards old animations on reload or disconnect.
     static void reset() {
+        ACTIONS.clear();
         HANDS.clear();
-        OPEN.clear();
-        STRIKES.clear();
+        FRAMES.clear();
     }
 
-    /// Blends the canopy over four ticks, even when synchronization replaces the stack.
-    static float sample(Player player, HumanoidArm arm, ItemStack stack, float partial) {
+    /// Resolves the entity in the current world without retaining stale network ids.
+    static void receive(UmbrellaActionPayload cue) {
+        @Nullable var level = Minecraft.getInstance().level;
+        if (level != null && level.getEntity(cue.entityId()) instanceof Player player) play(player, cue);
+    }
+
+    /// Wind cues leave the current strike intact.
+    public static void play(Player player, UmbrellaActionPayload cue) {
+        if (cue.move() == PufferfishUmbrellaMove.WIND_READY) {
+            PufferfishUmbrellaEffects.wind(player);
+            return;
+        }
+        var item = player.getMainHandItem().getItem();
+        if (!(item instanceof PufferfishUmbrellaItem umbrella) || umbrella.style() != cue.style()) return;
+        ACTIONS.put(player, new Action(item, cue, player.tickCount, cue.move().duration(cue.style())));
+    }
+
+    /// Stops an attack on a weapon change or use, even if a stack copy is still rendering.
+    static @Nullable Action action(Player player) {
+        @Nullable var action = ACTIONS.get(player);
+        if (action != null && (player.tickCount - action.startTick >= action.durationTicks
+                || !player.getMainHandItem().is(action.item)
+                || player.isUsingItem() && player.getUsedItemHand() == InteractionHand.MAIN_HAND)) {
+            ACTIONS.remove(player);
+            return null;
+        }
+        return action;
+    }
+
+    /// Blends over four ticks and derives sustained spin from vanilla use time on both clients.
+    static UmbrellaMotionSample sample(Player player, HumanoidArm arm, ItemStack stack, float partial, float swing) {
+        var item = (PufferfishUmbrellaItem) stack.getItem();
+        boolean main = arm == player.getMainArm();
+        var hand = main ? InteractionHand.MAIN_HAND : InteractionHand.OFF_HAND;
         float now = player.tickCount + partial;
-        var hands = HANDS.computeIfAbsent(player, ignored -> new java.util.EnumMap<>(HumanoidArm.class));
+        var hands = HANDS.computeIfAbsent(player, ignored -> new EnumMap<>(HumanoidArm.class));
         @Nullable var prior = hands.get(arm);
-        float target = PufferfishUmbrellaItem.isEffectivelyOpen(player, stack) ? 1 : 0;
-        float progress = prior == null || now < prior.time ? target
-                : Mth.approach(prior.progress, target, (now - prior.time) * 0.25F);
-        hands.put(arm, new Motion(now, progress));
-        float smooth = progress * progress * (3 - 2 * progress);
-        OPEN.put(stack, smooth);
-        return smooth;
+        boolean open = PufferfishUmbrellaItem.isEffectivelyOpen(player, stack);
+        boolean spinning = player.getUsedItemHand() == hand && PufferfishUmbrellaItem.isSpinning(player, player.getItemInHand(hand));
+        float dt = prior == null || now < prior.time ? 4 : now - prior.time;
+        float fold = Mth.approach(prior == null ? 0 : prior.open, open ? 1 : 0, dt * 0.25F);
+        float guard = Mth.approach(prior == null ? 0 : prior.guard, spinning ? 1 : 0, dt * 0.33F);
+        float rate = item.style() == PufferfishUmbrellaStyle.TITAN ? 20 : 36;
+        float spin = spinning ? rate * (player.getTicksUsingItem() + partial
+                - PufferfishUmbrellaConfig.value(PufferfishUmbrellaConfig.SPIN_HOLD_TICKS)) % 360
+                : prior == null || guard == 0 ? 0 : prior.spin + dt * rate * guard;
+        hands.put(arm, new Motion(now, fold, guard, spin));
+
+        @Nullable var action = main ? action(player) : null;
+        var move = open ? PufferfishUmbrellaMove.OPEN_SWEEP : PufferfishUmbrellaMove.COMBO_1;
+        float progress = main && !player.isUsingItem() ? swing : 0;
+        if (action != null) {
+            move = action.cue.move();
+            progress = Mth.clamp((now - action.startTick) / action.durationTicks, 0, 1);
+        }
+        var frame = UmbrellaMotionSample.frame(UmbrellaMotionSample.ease(fold, 0, 1), item.style(), move, progress,
+                UmbrellaMotionSample.ease(guard, 0, 1), spin);
+        FRAMES.put(stack, frame);
+        return frame;
     }
 
-    /// A short windup, quick extension and longer recovery in vanilla swing time.
-    static float thrust(float swing) {
-        if (swing <= 0 || swing >= 1) return 0;
-        if (swing < 0.16F) return -0.14F * swing / 0.16F;
-        float t = swing < 0.43F ? (swing - 0.16F) / 0.27F : (1 - swing) / 0.57F;
-        float smooth = t * t * (3 - 2 * t);
-        return swing < 0.43F ? Mth.lerp(smooth, -0.14F, 1) : smooth;
+    /// Ground and inventory displays always use the persistent state without transient flashes.
+    static UmbrellaMotionSample frame(ItemStack stack, boolean held) {
+        @Nullable var cached = held ? FRAMES.get(stack) : null;
+        if (cached != null) return cached;
+        var style = ((PufferfishUmbrellaItem) stack.getItem()).style();
+        return UmbrellaMotionSample.frame(PufferfishUmbrellaState.of(stack).open() ? 1 : 0,
+                style, PufferfishUmbrellaMove.LIGHT_POKE, 0, 0, 0);
     }
 
-    /// Inventory and ground displays use only the saved canopy position.
-    static float progress(ItemStack stack, boolean held) {
-        float saved = PufferfishUmbrellaState.of(stack).open() ? 1 : 0;
-        return held ? OPEN.getOrDefault(stack, saved) : saved;
-    }
-
-    /// Unheld models and idle hands have no forward motion.
-    static float strike(ItemStack stack) {
-        return STRIKES.getOrDefault(stack, 0F);
-    }
-
-    /// Raises the corresponding arm without changing the other hand's animation.
+    /// Animates the wielding arm, and uses a free off hand only for balance.
     public static void poseArm(HumanoidModel<?> model, Player player, float partial) {
         for (var hand : InteractionHand.values()) {
             var stack = player.getItemInHand(hand);
             if (!(stack.getItem() instanceof PufferfishUmbrellaItem)) continue;
             var side = hand == InteractionHand.MAIN_HAND ? player.getMainArm() : player.getMainArm().getOpposite();
-            var arm = side == HumanoidArm.RIGHT ? model.rightArm : model.leftArm;
-            float open = sample(player, side, stack, partial);
+            boolean right = side == HumanoidArm.RIGHT;
+            var arm = right ? model.rightArm : model.leftArm;
             float swing = player.swingingArm == hand ? player.getAttackAnim(partial) : 0;
-            float reach = thrust(swing) * (1 - open);
-            STRIKES.put(stack, reach);
+            var frame = sample(player, side, stack, partial, swing);
+            float sign = right ? -1 : 1;
+            float reach = frame.reach();
+            float guard = frame.guard();
             float aim = Mth.clamp(model.head.xRot, -1.25F, 1.25F);
             float rest = -0.94F + 0.1F * Mth.cos(player.walkAnimation.position(partial)) * player.walkAnimation.speed(partial);
-            arm.xRot = Mth.lerp(open, Mth.lerp(reach, rest, aim - Mth.HALF_PI), -1.45F - 0.42F * thrust(swing));
-            arm.yRot = (side == HumanoidArm.RIGHT ? -1 : 1) * (0.10F + 0.12F * open + reach * 0.16F);
-            arm.zRot = 0;
-            arm.z -= 2.5F * reach;
+            float base = Mth.lerp(frame.open(), rest, -1.45F);
+            arm.xRot = Mth.lerp(guard, Mth.lerp(reach, base, aim - Mth.HALF_PI) - 0.92F * frame.lift(),
+                    aim * 0.72F - 1.52F);
+            arm.yRot = sign * (0.10F + 0.12F * frame.open() + 0.16F * reach - 1.18F * frame.sweep());
+            arm.zRot = sign * (0.35F * frame.sweep() + 0.12F * guard);
+            arm.z -= 2.5F * reach + 1.4F * guard;
+            if (hand == InteractionHand.MAIN_HAND && player.getOffhandItem().isEmpty()) {
+                var free = right ? model.leftArm : model.rightArm;
+                float balance = Math.max(guard, Math.max(frame.strike(), frame.windup()));
+                boolean heavy = frame.style() == PufferfishUmbrellaStyle.TITAN;
+                free.xRot = Mth.lerp(balance, free.xRot, heavy ? -1.34F : -0.65F - 0.35F * frame.sweep());
+                free.yRot = Mth.lerp(balance, free.yRot, sign * (heavy ? -0.52F : 0.68F));
+                free.zRot = Mth.lerp(balance, free.zRot, sign * (heavy ? 0.18F : 0.83F));
+            }
         }
     }
 }

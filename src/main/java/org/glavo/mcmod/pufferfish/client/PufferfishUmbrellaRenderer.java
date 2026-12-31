@@ -17,6 +17,8 @@ import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
 import org.glavo.mcmod.pufferfish.PufferfishMaterial;
 import org.glavo.mcmod.pufferfish.umbrella.PufferfishUmbrellaItem;
+import org.glavo.mcmod.pufferfish.umbrella.PufferfishUmbrellaMove;
+import org.glavo.mcmod.pufferfish.umbrella.PufferfishUmbrellaStyle;
 import org.jetbrains.annotations.NotNullByDefault;
 
 /// Renders a folding umbrella in either hand, inventory slots and world displays.
@@ -33,21 +35,29 @@ public final class PufferfishUmbrellaRenderer extends BlockEntityWithoutLevelRen
         return this;
     }
 
-    /// Drives a straight thrust with the folded spear and a broad swat with the open canopy.
+    /// Positions the wrist before the item layer applies local shaft rotation.
     @Override
     public boolean applyForgeHandTransform(PoseStack pose, LocalPlayer player, HumanoidArm arm, ItemStack stack,
                                             float partial, float equip, float swing) {
-        float open = PufferfishUmbrellaPose.sample(player, arm, stack, partial);
+        var frame = PufferfishUmbrellaPose.sample(player, arm, stack, partial, swing);
         float side = arm == HumanoidArm.RIGHT ? 1 : -1;
-        float strike = PufferfishUmbrellaPose.thrust(swing);
-        float reach = strike * (1 - open);
-        float swat = strike * open;
-        float lower = player.isUsingItem() || swing > 0 ? 0 : equip * 0.28F;
-        pose.translate(side * (0.48F - 0.23F * reach - 0.39F * swat),
-                -0.4F + 0.20F * reach + 0.19F * open - lower, -0.58F - 0.48F * reach - 0.17F * swat);
-        pose.mulPose(Axis.YP.rotationDegrees(side * (12 * (1 - open) + swat * 28)));
-        pose.mulPose(Axis.XP.rotationDegrees(-33 * reach - 36 * swat));
-        pose.mulPose(Axis.ZP.rotationDegrees(side * 20 * swat));
+        float reach = frame.reach();
+        float arc = frame.sweep();
+        float guard = frame.guard();
+        float open = frame.open();
+        boolean heavy = frame.style() == PufferfishUmbrellaStyle.TITAN;
+        float lower = player.isUsingItem() || frame.swingProgress() > 0 ? 0 : equip * 0.28F;
+        float breath = 0.012F * Mth.sin((player.tickCount + partial) * 0.23F);
+        float x = 0.48F - 0.23F * reach + 0.42F * arc;
+        float y = -0.4F + 0.20F * reach + 0.19F * open + 0.26F * frame.lift() - lower;
+        // Offset the shield to keep the reticle clear during a sustained guard.
+        pose.translate(side * Mth.lerp(guard, x, heavy ? 0.46F : 0.52F),
+                Mth.lerp(guard, y, (heavy ? -0.36F : -0.26F) + breath), -0.58F - 0.48F * reach - 0.18F * guard);
+        pose.mulPose(Axis.YP.rotationDegrees(side * (12 * (1 - open) - 45 * arc - 17 * guard)));
+        pose.mulPose(Axis.XP.rotationDegrees(-33 * reach - 45 * open * frame.strike()
+                + 38 * frame.lift() - (heavy ? 77 : 67) * guard));
+        float flourish = frame.style() == PufferfishUmbrellaStyle.PHANTOM ? 28 : 12;
+        pose.mulPose(Axis.ZP.rotationDegrees(side * (flourish * arc + 8 * frame.lift() - 7 * guard)));
         return true;
     }
 
@@ -63,13 +73,24 @@ public final class PufferfishUmbrellaRenderer extends BlockEntityWithoutLevelRen
                              int light, int overlay) {
         boolean held = context.firstPerson() || context == ItemDisplayContext.THIRD_PERSON_LEFT_HAND
                 || context == ItemDisplayContext.THIRD_PERSON_RIGHT_HAND;
-        render(stack, context, pose, buffers, light, overlay, PufferfishUmbrellaPose.progress(stack, held));
+        if (stack.getItem() instanceof PufferfishUmbrellaItem) {
+            render(stack, context, pose, buffers, light, overlay, PufferfishUmbrellaPose.frame(stack, held));
+        }
     }
 
     /// Renders a normalized animation sample without leaking transforms into subsequent draws.
     public void render(ItemStack stack, ItemDisplayContext context, PoseStack pose, MultiBufferSource buffers,
                        int light, int overlay, float open) {
         if (!(stack.getItem() instanceof PufferfishUmbrellaItem item)) return;
+        render(stack, context, pose, buffers, light, overlay,
+                UmbrellaMotionSample.frame(open, item.style(), PufferfishUmbrellaMove.LIGHT_POKE, 0, 0, 0));
+    }
+
+    /// Applies one sampled frame without sharing consumers across render types.
+    public void render(ItemStack stack, ItemDisplayContext context, PoseStack pose, MultiBufferSource buffers,
+                       int light, int overlay, UmbrellaMotionSample frame) {
+        if (!(stack.getItem() instanceof PufferfishUmbrellaItem item)) return;
+        float open = frame.open();
         pose.pushPose();
         try {
             pose.translate(0.5, 0.5, 0.5);
@@ -77,9 +98,11 @@ public final class PufferfishUmbrellaRenderer extends BlockEntityWithoutLevelRen
                 pose.mulPose(Axis.XP.rotationDegrees(Mth.lerp(open, -48, -5)));
             } else if (context == ItemDisplayContext.THIRD_PERSON_LEFT_HAND || context == ItemDisplayContext.THIRD_PERSON_RIGHT_HAND) {
                 // The item layer already flips the hand around Y and rotates it by -90 degrees.
-            float reach = PufferfishUmbrellaPose.strike(stack);
-            pose.translate(0, 0, -0.35F * reach);
-            pose.mulPose(Axis.XP.rotationDegrees(Mth.lerp(open, -28, 7) - 62 * reach));
+                float reach = frame.reach();
+                pose.translate(0, 0, -0.35F * reach);
+                pose.mulPose(Axis.XP.rotationDegrees(Mth.lerp(open, -28, 7) - 62 * reach
+                        - 92 * frame.guard() - 55 * open * frame.strike()));
+                pose.mulPose(Axis.ZP.rotationDegrees(24 * frame.sweep()));
             } else {
                 boolean gui = context == ItemDisplayContext.GUI;
                 float scale = (gui ? 1.0F : 0.76F) * Mth.lerp(open, 0.76F, 0.57F);
@@ -89,10 +112,10 @@ public final class PufferfishUmbrellaRenderer extends BlockEntityWithoutLevelRen
                 pose.mulPose(Axis.YP.rotationDegrees(18));
                 pose.translate(-0.08 * open, -0.53, 0);
             }
-            PufferfishUmbrellaModel.render(pose, buffers, light, overlay, item.variant, stack.hasFoil(), open);
+            PufferfishUmbrellaModel.render(pose, buffers, light, overlay, item.variant, stack.hasFoil(), frame.canopy(), frame.spinAngleDeg());
             if (item.variant.material() == PufferfishMaterial.RADIANT || item.variant.material() == PufferfishMaterial.VOID) {
-                pose.translate(0, 1.29 - 0.1 * open, 0);
-                float scale = 0.16F + 0.28F * open;
+                pose.translate(0, 1.29 - 0.1 * frame.canopy(), 0);
+                float scale = 0.16F + 0.28F * frame.canopy();
                 pose.scale(scale, scale, scale);
                 PufferfishVisualOverlays.renderCentered(stack, pose, buffers, overlay);
             }

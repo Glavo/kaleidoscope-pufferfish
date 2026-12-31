@@ -4,6 +4,9 @@
 package org.glavo.mcmod.pufferfish;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import io.netty.buffer.Unpooled;
+import net.minecraft.client.model.HumanoidModel;
+import net.minecraft.client.model.geom.ModelLayers;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.Input;
 import net.minecraft.client.player.LocalPlayer;
@@ -11,11 +14,21 @@ import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.texture.MissingTextureAtlasSprite;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.client.event.MovementInputUpdateEvent;
+import net.neoforged.neoforge.common.NeoForge;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
 import org.glavo.mcmod.pufferfish.client.PufferfishUmbrellaModel;
+import org.glavo.mcmod.pufferfish.client.PufferfishUmbrellaPose;
+import org.glavo.mcmod.pufferfish.client.UmbrellaMotionSample;
 import org.glavo.mcmod.pufferfish.client.PufferfishUmbrellaRenderer;
 import org.glavo.mcmod.pufferfish.test.RenderCapture;
+import org.glavo.mcmod.pufferfish.umbrella.PufferfishUmbrellaMove;
+import org.glavo.mcmod.pufferfish.umbrella.PufferfishUmbrellaStyle;
+import org.glavo.mcmod.pufferfish.umbrella.UmbrellaActionPayload;
+import org.glavo.mcmod.pufferfish.umbrella.UmbrellaSwingPayload;
 import org.glavo.mcmod.pufferfish.umbrella.PufferfishUmbrellaState;
 import org.glavo.mcmod.pufferfish.umbrella.PufferfishUmbrellas;
 import org.jetbrains.annotations.NotNullByDefault;
@@ -73,13 +86,13 @@ public final class PufferfishUmbrellaClientTest {
 
     /// Checks use events and the extension and recovery of both arms.
     private static void verifyControls(Minecraft minecraft) {
-        var level = org.glavo.mcmod.pufferfish.test.ClientTestLevel.level(minecraft);
-        var player = new LocalPlayer(minecraft, level,
-                org.glavo.mcmod.pufferfish.test.ClientTestLevel.connection(minecraft), new net.minecraft.stats.StatsCounter(),
-                new net.minecraft.client.ClientRecipeBook(), false, false);
+        var player = new TestPlayer(minecraft);
+        verifyMoves(minecraft, player);
         verifyPresses(player);
         for (var arm : net.minecraft.world.entity.HumanoidArm.values()) {
+            player.setMainArm(arm);
             var stack = PufferfishUmbrellas.VARIANTS.get(PufferfishVariant.NORMAL).toStack();
+            player.setItemInHand(InteractionHand.MAIN_HAND, stack);
             var renderer = (PufferfishUmbrellaRenderer) IClientItemExtensions.of(stack).getCustomRenderer();
             var idle = new PoseStack();
             var stab = new PoseStack();
@@ -93,6 +106,126 @@ public final class PufferfishUmbrellaClientTest {
                 throw new IllegalStateException("Missing straight umbrella thrust for " + arm);
             }
         }
+    }
+
+    /// Advances vanilla use time without ticking a network connection in the isolated test world.
+    @NotNullByDefault
+    private static final class TestPlayer extends LocalPlayer {
+        /// Creates the local player in the shared fixture level.
+        TestPlayer(Minecraft client) {
+            super(client, org.glavo.mcmod.pufferfish.test.ClientTestLevel.level(client),
+                    org.glavo.mcmod.pufferfish.test.ClientTestLevel.connection(client), new net.minecraft.stats.StatsCounter(),
+                    new net.minecraft.client.ClientRecipeBook(), false, false);
+            input = new Input();
+        }
+
+        /// The test level has no network player list.
+        @Override
+        public boolean isSpectator() {
+            return false;
+        }
+
+        /// Elapses the requested number of continuous use ticks.
+        void hold(int ticks) {
+            useItemRemaining -= ticks;
+            tickCount += ticks;
+        }
+    }
+
+    /// Checks both packet directions, all motion curves and live buffer switches across camera views.
+    private static void verifyMoves(Minecraft minecraft, TestPlayer player) {
+        var wire = Unpooled.buffer();
+        try {
+            var input = new UmbrellaSwingPayload((byte) (UmbrellaSwingPayload.AIR | UmbrellaSwingPayload.LEFT));
+            UmbrellaSwingPayload.CODEC.encode(wire, input);
+            if (wire.readableBytes() != 1 || !UmbrellaSwingPayload.CODEC.decode(wire).equals(input)) {
+                throw new IllegalStateException("Umbrella swing is not one byte");
+            }
+            for (var style : PufferfishUmbrellaStyle.values()) {
+                for (var move : PufferfishUmbrellaMove.values()) {
+                    var cue = new UmbrellaActionPayload(player.getId(), style, move, (byte) 4, move.finisher());
+                    UmbrellaActionPayload.CODEC.encode(wire, cue);
+                    if (!cue.equals(UmbrellaActionPayload.CODEC.decode(wire))) {
+                        throw new IllegalStateException("Action codec mismatch for " + cue);
+                    }
+                    verifyMotion(minecraft, player, cue);
+                }
+            }
+        } finally {
+            wire.release();
+        }
+    }
+
+    /// Checks transient bloom, free-arm balance, occupied offhand safety and spin compensation.
+    private static void verifyMotion(Minecraft minecraft, TestPlayer player, UmbrellaActionPayload cue) {
+        var variant = switch (cue.style()) {
+            case RANGER -> PufferfishVariant.NORMAL;
+            case TITAN -> PufferfishVariant.HEAVY;
+            case PHANTOM -> PufferfishVariant.VOID;
+        };
+        var stack = PufferfishUmbrellas.VARIANTS.get(variant).toStack();
+        var renderer = (PufferfishUmbrellaRenderer) IClientItemExtensions.of(stack).getCustomRenderer();
+        var move = cue.move();
+        float open = move == PufferfishUmbrellaMove.OPEN_SWEEP ? 1 : 0;
+        if (open == 1) new PufferfishUmbrellaState(true, 0).store(stack);
+        player.setItemInHand(InteractionHand.MAIN_HAND, stack);
+        player.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
+        var model = new HumanoidModel<LocalPlayer>(minecraft.getEntityModels().bakeLayer(ModelLayers.PLAYER));
+        var free = player.getMainArm() == HumanoidArm.RIGHT ? model.leftArm : model.rightArm;
+        int duration = move.duration(cue.style());
+        var live = minecraft.renderBuffers().bufferSource();
+        var pose = new PoseStack();
+        var before = new Matrix4f(pose.last().pose());
+        var normals = new Matrix3f(pose.last().normal());
+        float bloom = 0;
+        PufferfishUmbrellaPose.play(player, cue);
+        for (int tick = 0; tick <= duration; tick++, player.tickCount++) {
+            var frame = UmbrellaMotionSample.frame(open, cue.style(), move, (float) tick / duration, 0, 0);
+            bloom = Math.max(bloom, frame.flashOpen());
+            if (tick == duration && frame.flashOpen() != 0) throw new IllegalStateException("Bloom did not close");
+            model.leftArm.resetPose();
+            model.rightArm.resetPose();
+            PufferfishUmbrellaPose.poseArm(model, player, 0);
+            if (tick == duration / 2 && move != PufferfishUmbrellaMove.WIND_READY) {
+                if (Math.abs(free.xRot) < 0.01) throw new IllegalStateException("Missing balance pose for " + cue);
+                player.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(net.minecraft.world.item.Items.SHIELD));
+                free.resetPose();
+                PufferfishUmbrellaPose.poseArm(model, player, 0);
+                if (free.xRot != 0) throw new IllegalStateException("Occupied off hand changed for " + cue);
+                player.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
+            }
+            renderer.renderByItem(stack, ItemDisplayContext.THIRD_PERSON_RIGHT_HAND, pose, live,
+                    LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
+            for (var arm : HumanoidArm.values()) {
+                pose.pushPose();
+                renderer.applyForgeHandTransform(pose, player, arm, stack, 0, 0, 0);
+                if (!pose.last().pose().isFinite()) throw new IllegalStateException("Invalid wrist transform for " + cue);
+                renderer.render(stack, arm == HumanoidArm.RIGHT ? ItemDisplayContext.FIRST_PERSON_RIGHT_HAND
+                                : ItemDisplayContext.FIRST_PERSON_LEFT_HAND,
+                        pose, live, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, frame);
+                pose.popPose();
+            }
+            live.endBatch();
+            if (!before.equals(pose.last().pose(), 1.0E-6F) || !normals.equals(pose.last().normal(), 1.0E-6F)) {
+                throw new IllegalStateException("Unbalanced render for " + cue);
+            }
+        }
+        if (move.finisher() && bloom < (cue.style() == PufferfishUmbrellaStyle.TITAN ? 0.51F : 0.60F)) {
+            throw new IllegalStateException("Missing partial bloom for " + cue);
+        }
+        if (move != PufferfishUmbrellaMove.OPEN_SWEEP) return;
+        stack.use(player.level(), player, InteractionHand.MAIN_HAND);
+        player.hold(12);
+        player.input.forwardImpulse = 1;
+        NeoForge.EVENT_BUS.post(new MovementInputUpdateEvent(player, player.input));
+        float speed = cue.style() == PufferfishUmbrellaStyle.TITAN ? 0.35F : 0.65F;
+        if (Math.abs(player.input.forwardImpulse * 0.2F - speed) > 0.001F) throw new IllegalStateException("Spin speed");
+        PufferfishUmbrellaPose.poseArm(model, player, 0);
+        renderer.renderByItem(stack, ItemDisplayContext.THIRD_PERSON_RIGHT_HAND, pose, live,
+                LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
+        live.endBatch();
+        player.releaseUsingItem();
+        if (!PufferfishUmbrellaState.of(stack).open()) throw new IllegalStateException("Client hold folded the canopy");
     }
 
     /// Local prediction must leave the same persistent state for either hand, even while sneaking.
