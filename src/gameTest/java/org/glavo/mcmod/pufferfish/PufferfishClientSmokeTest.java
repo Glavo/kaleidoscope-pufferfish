@@ -83,6 +83,7 @@ public final class PufferfishClientSmokeTest {
         PufferfishCatArmorClientTest.verify(minecraft);
         PufferfishBoatClientTest.verify(minecraft);
         PufferfishChariotClientTest.verify(minecraft);
+        PufferfishUmbrellaClientTest.verify(minecraft);
         PufferfishBalloonClientTest.verify(minecraft);
         PufferfishGeneClientTest.verify(minecraft);
         PufferfishWalkingClientTest.verify(minecraft);

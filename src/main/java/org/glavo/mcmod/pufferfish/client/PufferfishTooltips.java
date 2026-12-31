@@ -18,6 +18,8 @@ import org.glavo.mcmod.pufferfish.PufferfishCatArmorItem;
 import org.glavo.mcmod.pufferfish.PufferfishCultivation;
 import org.glavo.mcmod.pufferfish.PufferfishPlease;
 import org.glavo.mcmod.pufferfish.PufferfishVariant;
+import org.glavo.mcmod.pufferfish.umbrella.PufferfishUmbrellaItem;
+import org.glavo.mcmod.pufferfish.umbrella.PufferfishUmbrellaState;
 import org.jetbrains.annotations.Nullable;
 
 /// Shows cultivation ranks and blast protection while hiding redundant tooltip lines.
@@ -32,11 +34,30 @@ public final class PufferfishTooltips {
             var lines = event.getToolTip();
             while (lines.size() > 1 && lines.get(1).getString().isBlank()) lines.remove(1);
         }
+        if (stack.getItem() instanceof PufferfishUmbrellaItem item) {
+            var state = PufferfishUmbrellaState.of(stack);
+            var lines = event.getToolTip();
+            String prefix = "tooltip.pufferfish_please.umbrella.";
+            lines.add(Component.translatable(prefix + (state.lockedOpen() ? "open" : "closed"),
+                    PufferfishUmbrellaItem.tier(stack)).withStyle(ChatFormatting.AQUA));
+            if (state.lightningChargeTicks() > 0) {
+                lines.add(Component.translatable(prefix + "charged", (state.lightningChargeTicks() + 19) / 20)
+                        .withStyle(ChatFormatting.YELLOW));
+            }
+            if (event.getFlags().hasShiftDown()) {
+                lines.add(Component.translatable(prefix + "controls").withStyle(ChatFormatting.GRAY));
+                lines.add(Component.translatable(prefix + "combat").withStyle(ChatFormatting.GRAY));
+                lines.add(Component.translatable(prefix + (item.variant == PufferfishVariant.HEAVY ? "heavy" : "glide"))
+                        .withStyle(ChatFormatting.GRAY));
+                if (item.variant.copperIndex() >= 0) lines.add(Component.translatable(prefix + "copper").withStyle(ChatFormatting.GRAY));
+            } else lines.add(Component.translatable(prefix + "hint").withStyle(ChatFormatting.DARK_GRAY));
+        }
         if (PufferfishVariant.of(stack) == PufferfishVariant.STURDY) {
             @Nullable String key = switch (stack.getItem()) {
                 case PufferfishCatArmorItem ignored -> "tooltip.pufferfish_please.sturdy_cat_armor";
                 case ArmorItem ignored -> "tooltip.pufferfish_please.sturdy_armor";
                 case ShieldItem ignored -> "tooltip.pufferfish_please.sturdy_shield";
+                case PufferfishUmbrellaItem ignored -> "tooltip.pufferfish_please.umbrella.sturdy";
                 case PufferfishBoatItem ignored -> "tooltip.pufferfish_please.sturdy_boat";
                 default -> null;
             };

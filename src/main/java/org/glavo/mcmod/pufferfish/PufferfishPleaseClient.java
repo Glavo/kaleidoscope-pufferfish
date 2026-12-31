@@ -28,6 +28,8 @@ import org.glavo.mcmod.pufferfish.client.PufferfishTextures;
 import org.glavo.mcmod.pufferfish.client.PufferfishConduitRenderer;
 import org.glavo.mcmod.pufferfish.client.PufferfishFlailHeadRenderer;
 import org.glavo.mcmod.pufferfish.client.PufferfishFlailItemRenderer;
+import org.glavo.mcmod.pufferfish.client.PufferfishUmbrellaRenderer;
+import org.glavo.mcmod.pufferfish.umbrella.PufferfishUmbrellas;
 import org.glavo.mcmod.pufferfish.client.PufferfishTooltips;
 import org.glavo.mcmod.pufferfish.client.PelagicLeviathanRenderer;
 import org.glavo.mcmod.pufferfish.client.PelagicShoalEffects;
@@ -111,6 +113,15 @@ public class PufferfishPleaseClient {
                         (stack, level, entity, seed) -> entity != null && entity.isUsingItem() && entity.getUseItem() == stack ? 1 : 0)));
     }
 
+    /// Shared by all canopy materials and recreated only on first use.
+    private @org.jetbrains.annotations.Nullable PufferfishUmbrellaRenderer umbrellaRenderer;
+
+    /// Defers construction until the client dispatchers exist.
+    private PufferfishUmbrellaRenderer umbrellaRenderer() {
+        if (umbrellaRenderer == null) umbrellaRenderer = new PufferfishUmbrellaRenderer();
+        return umbrellaRenderer;
+    }
+
     /// Creates the flail renderer on demand after the client dispatchers are initialized.
     private PufferfishFlailItemRenderer flailRenderer() {
         if (flailRenderer == null) flailRenderer = new PufferfishFlailItemRenderer();
@@ -154,6 +165,8 @@ public class PufferfishPleaseClient {
         registerItemRenderer(event, PufferfishConduitRenderer.itemExtensions(), PufferfishBlocks.CONDUIT.get().asItem(),
                 PufferfishBlocks.ANCIENT_CONDUIT.get().asItem());
         registerItemRenderer(event, shieldRenderer(), PufferfishShields.VARIANTS.values().stream().map(holder -> holder.get()).toArray(net.minecraft.world.item.Item[]::new));
+        registerItemRenderer(event, umbrellaRenderer(), PufferfishUmbrellas.VARIANTS.values().stream()
+                .map(item -> item.get()).toArray(net.minecraft.world.item.Item[]::new));
         registerItemRenderer(event, flailRenderer(), PufferfishItems.FLAIL_VARIANTS.stream().map(item -> item.get()).toArray(net.minecraft.world.item.Item[]::new));
     }
 
@@ -191,6 +204,7 @@ public class PufferfishPleaseClient {
         event.registerReloadListener(new org.glavo.mcmod.pufferfish.client.PufferfishBoatTextures());
         event.registerReloadListener(new org.glavo.mcmod.pufferfish.client.PufferfishArmorTextures());
         event.registerReloadListener(flailRenderer());
+        event.registerReloadListener(umbrellaRenderer());
         event.registerReloadListener(lampRenderer());
         event.registerReloadListener(shieldRenderer());
         event.registerReloadListener((net.minecraft.server.packs.resources.ResourceManagerReloadListener) manager -> PufferfishGloveRenderer.reset());

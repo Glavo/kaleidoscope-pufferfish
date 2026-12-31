@@ -836,5 +836,15 @@
   "item.pufferfish_please.amethyst_pufferfish_skin_umbrella": "Amethyst Pufferfish Skin Umbrella",
   "item.pufferfish_please.sculk_pufferfish_skin_umbrella": "Sculk Pufferfish Skin Umbrella",
   "message.pufferfish_please.umbrella.charge": "Umbrella charged! Your next thrust carries lightning.",
-  "message.pufferfish_please.umbrella.slam": "Iron Umbrella Slam!"
+  "message.pufferfish_please.umbrella.slam": "Iron Umbrella Slam!",
+  "tooltip.pufferfish_please.umbrella.closed": "Folded spear · Skin tier %s",
+  "tooltip.pufferfish_please.umbrella.open": "Locked open · Skin tier %s",
+  "tooltip.pufferfish_please.umbrella.charged": "Charged for %s s · Next thrust deals +4 damage",
+  "tooltip.pufferfish_please.umbrella.controls": "Hold Use to open and parry. Sneak + Use to lock or fold.",
+  "tooltip.pufferfish_please.umbrella.combat": "Sprint and strike at full strength to lunge. Slap with the open canopy.",
+  "tooltip.pufferfish_please.umbrella.glide": "Glide while open. Deflect rain fish and incoming shots.",
+  "tooltip.pufferfish_please.umbrella.heavy": "Opening in midair accelerates your descent and slams the ground.",
+  "tooltip.pufferfish_please.umbrella.copper": "Craft with honeycomb to wax. Right-click with an axe in inventory to scrape.",
+  "tooltip.pufferfish_please.umbrella.sturdy": "Resists overhead blasts. Blocking costs no durability.",
+  "tooltip.pufferfish_please.umbrella.hint": "Hold Shift for controls"
 }
