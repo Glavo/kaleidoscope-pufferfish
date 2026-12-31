@@ -759,5 +759,12 @@
   "message.pufferfish_please.breed_ready": "Ready to breed",
   "message.pufferfish_please.breed_juvenile": "Still growing",
   "message.pufferfish_please.breed_cooldown": "Resting after breeding",
-  "message.pufferfish_please.pump_mutated": "High-pressure tempering mutated %1$s!"
+  "message.pufferfish_please.pump_mutated": "High-pressure tempering mutated %1$s!",
+  "message.pufferfish_please.leash_hostile": "This hostile pufferfish refuses to be leashed",
+  "message.pufferfish_please.walk_reward": "%1$s enjoyed the walk and feels refreshed!",
+  "message.pufferfish_please.walk_forage": "%1$s dug up %2$s on the walk!",
+  "jade.pufferfish_please.walking_float": "Floating on lead",
+  "jade.pufferfish_please.walking_drag": "Dragging on ground",
+  "jade.pufferfish_please.walking_swim": "Swimming on lead",
+  "jade.pufferfish_please.walking_guard": "On fence watch"
 }

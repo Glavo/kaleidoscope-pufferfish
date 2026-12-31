@@ -56,7 +56,7 @@ public final class PufferfishAdvancements {
     private PufferfishAdvancements() {}
 
     /// Awards only ranks crossed in this player's breakthrough, including consecutive promotions.
-    static void promoted(ServerPlayer player, PufferfishLevel previous, PufferfishLevel current) {
+    public static void promoted(ServerPlayer player, PufferfishLevel previous, PufferfishLevel current) {
         if (previous.compareTo(PufferfishLevel.LEVEL_1) < 0 && current.compareTo(PufferfishLevel.LEVEL_1) >= 0) REACH_LEVEL_1.get().trigger(player);
         if (previous.compareTo(PufferfishLevel.LEVEL_5) < 0 && current.compareTo(PufferfishLevel.LEVEL_5) >= 0) REACH_LEVEL_5.get().trigger(player);
         if (previous.compareTo(PufferfishLevel.LEVEL_10) < 0 && current.compareTo(PufferfishLevel.LEVEL_10) >= 0) REACH_LEVEL_10.get().trigger(player);

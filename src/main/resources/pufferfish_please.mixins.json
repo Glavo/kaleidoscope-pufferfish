@@ -8,6 +8,8 @@
     "LethalToxinMixin",
     "PufferfishBoatBuoyancyMixin",
     "AbstractFishMixin",
+    "PufferfishLeashMixin",
+    "PufferfishLeashableMixin",
     "MaterialPufferfishMixin",
     "PufferfishPuffGoalMixin",
     "EntityTypeMixin",

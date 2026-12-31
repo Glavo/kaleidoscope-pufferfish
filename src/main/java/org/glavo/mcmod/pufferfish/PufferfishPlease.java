@@ -68,6 +68,11 @@ public class PufferfishPlease {
             ATTACHMENTS.register("breeding_state", () -> AttachmentType.builder(() -> org.glavo.mcmod.pufferfish.genetics.PufferfishBreeding.State.DEFAULT)
                     .serialize(org.glavo.mcmod.pufferfish.genetics.PufferfishBreeding.State.CODEC)
                     .sync(org.glavo.mcmod.pufferfish.genetics.PufferfishBreeding.State.STREAM_CODEC).build());
+    /// Leash walking distance, guard cooldown, foraging cooldown and release grace state on pufferfish entities.
+    public static final DeferredHolder<AttachmentType<?>, AttachmentType<org.glavo.mcmod.pufferfish.walking.PufferfishWalking.State>> WALKING_STATE =
+            ATTACHMENTS.register("walking_state", () -> AttachmentType.builder(() -> org.glavo.mcmod.pufferfish.walking.PufferfishWalking.State.DEFAULT)
+                    .serialize(org.glavo.mcmod.pufferfish.walking.PufferfishWalking.State.CODEC)
+                    .sync(org.glavo.mcmod.pufferfish.walking.PufferfishWalking.State.STREAM_CODEC).build());
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<PufferfishLevel>> SKIN_LEVEL =
             COMPONENTS.register("skin_level", () -> DataComponentType.<PufferfishLevel>builder()
                     .persistent(PufferfishLevel.CODEC).networkSynchronized(net.minecraft.network.codec.ByteBufCodecs.fromCodec(PufferfishLevel.CODEC)).build());
@@ -194,6 +199,9 @@ public class PufferfishPlease {
         container.registerConfig(net.neoforged.fml.config.ModConfig.Type.SERVER,
                 org.glavo.mcmod.pufferfish.genetics.PufferfishGeneticsConfig.SPEC,
                 MODID + "-genetics.toml");
+        container.registerConfig(net.neoforged.fml.config.ModConfig.Type.SERVER,
+                org.glavo.mcmod.pufferfish.walking.PufferfishWalkingConfig.SPEC,
+                MODID + "-walking.toml");
         if (ModList.get().isLoaded("create")) {
             CreateIntegration.register(bus, container);
         }
@@ -238,6 +246,10 @@ public class PufferfishPlease {
         NeoForge.EVENT_BUS.addListener(PufferfishSize::joinLevel);
         NeoForge.EVENT_BUS.addListener(org.glavo.mcmod.pufferfish.genetics.PufferfishBreeding::joinLevel);
         NeoForge.EVENT_BUS.addListener(org.glavo.mcmod.pufferfish.genetics.PufferfishBreeding::tickEntity);
+        NeoForge.EVENT_BUS.addListener(org.glavo.mcmod.pufferfish.walking.PufferfishWalking::interact);
+        NeoForge.EVENT_BUS.addListener(org.glavo.mcmod.pufferfish.walking.PufferfishWalking::onJoinLevel);
+        NeoForge.EVENT_BUS.addListener(org.glavo.mcmod.pufferfish.walking.PufferfishWalking::tickEntity);
+        NeoForge.EVENT_BUS.addListener(org.glavo.mcmod.pufferfish.walking.PufferfishWalking::onIncomingDamage);
         NeoForge.EVENT_BUS.addListener(org.glavo.mcmod.pufferfish.genetics.PufferfishGeneEffects::attributes);
         NeoForge.EVENT_BUS.addListener(org.glavo.mcmod.pufferfish.genetics.PufferfishGeneEffects::tickPlayer);
         NeoForge.EVENT_BUS.addListener(org.glavo.mcmod.pufferfish.genetics.PufferfishGeneEffects::tickMob);

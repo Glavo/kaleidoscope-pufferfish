@@ -133,8 +133,12 @@ public final class MaterialPufferfish extends Pufferfish {
 
     public boolean isDisguisedFrom(LivingEntity entity) { return PufferfishHeadgear.isWearing(entity) && !isAngryAt(entity); }
 
+    /// Returns whether this fish is anchored as a ruin or temple guard.
+    public boolean isGuard() { return guardPos != null; }
+
     public boolean canFight(LivingEntity entity) {
         return entity != null && entity != this && entity.isAlive() && !entity.isSpectator() && !isAlliedTo(entity)
+                && !org.glavo.mcmod.pufferfish.walking.PufferfishWalking.protects(this, entity)
                 && !(entity instanceof Pufferfish) && !(entity instanceof Cat)
                 && !(entity instanceof Player player && (player.isCreative() || level().getDifficulty() == Difficulty.PEACEFUL));
     }

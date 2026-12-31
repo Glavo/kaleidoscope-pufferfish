@@ -759,5 +759,12 @@
   "message.pufferfish_please.breed_ready": "已进入求偶状态",
   "message.pufferfish_please.breed_juvenile": "幼鱼尚在成长中",
   "message.pufferfish_please.breed_cooldown": "繁育冷却中",
-  "message.pufferfish_please.pump_mutated": "高压淬炼使 %1$s 发生了突变！"
+  "message.pufferfish_please.pump_mutated": "高压淬炼使 %1$s 发生了突变！",
+  "message.pufferfish_please.leash_hostile": "这只敌对河豚拒绝被拴住",
+  "message.pufferfish_please.walk_reward": "%1$s 散步得很开心，状态焕然一新！",
+  "message.pufferfish_please.walk_forage": "%1$s 在散步途中刨出了 %2$s！",
+  "jade.pufferfish_please.walking_float": "正在浮空随行",
+  "jade.pufferfish_please.walking_drag": "正在拖地前行",
+  "jade.pufferfish_please.walking_swim": "正在水中随行",
+  "jade.pufferfish_please.walking_guard": "看门警戒中"
 }

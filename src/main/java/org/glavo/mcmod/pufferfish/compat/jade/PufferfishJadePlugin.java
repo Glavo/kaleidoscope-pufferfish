@@ -33,6 +33,7 @@ public final class PufferfishJadePlugin implements IWailaPlugin {
     private static final ResourceLocation ID = PufferfishPlease.id("level");
     private static final MapCodec<Component> DISPLAY = ComponentSerialization.CODEC.fieldOf(ID.toString());
     private static final MapCodec<Component> GENE_DISPLAY = ComponentSerialization.CODEC.fieldOf(PufferfishPlease.id("genes").toString());
+    private static final MapCodec<Component> WALK_DISPLAY = ComponentSerialization.CODEC.fieldOf(PufferfishPlease.id("walking").toString());
     private static final LevelProvider<EntityAccessor> ENTITY = new LevelProvider<>(
             accessor -> PufferfishData.stored((Pufferfish) accessor.getEntity()));
     private static final LevelProvider<BlockAccessor> BLOCK = new LevelProvider<>(
@@ -84,12 +85,17 @@ public final class PufferfishJadePlugin implements IWailaPlugin {
                     accessor.writeData(GENE_DISPLAY, net.minecraft.network.chat.ComponentUtils.formatList(parts, Component.literal(" · ")));
                 }
             }
+            if (accessor instanceof EntityAccessor entityAccessor && entityAccessor.getEntity() instanceof Pufferfish liveFish) {
+                var walkKey = org.glavo.mcmod.pufferfish.walking.PufferfishWalking.jadeStatusKey(liveFish);
+                if (walkKey != null) accessor.writeData(WALK_DISPLAY, Component.translatable(walkKey));
+            }
         }
 
         @Override
         public void appendTooltip(ITooltip tooltip, T accessor, IPluginConfig config) {
             accessor.readData(DISPLAY).ifPresent(name -> tooltip.add(Component.translatable("tooltip.pufferfish_please.level", name)));
             accessor.readData(GENE_DISPLAY).ifPresent(summary -> tooltip.add(Component.translatable("tooltip.pufferfish_please.genes_inline", summary)));
+            accessor.readData(WALK_DISPLAY).ifPresent(tooltip::add);
         }
     }
 }
