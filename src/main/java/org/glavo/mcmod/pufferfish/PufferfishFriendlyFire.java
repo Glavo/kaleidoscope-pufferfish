@@ -24,7 +24,8 @@ public final class PufferfishFriendlyFire {
     private PufferfishFriendlyFire() {}
 
     private static boolean isOtherFish(Entity source, Pufferfish target) {
-        return source instanceof Pufferfish && source != target;
+        return source instanceof Pufferfish && source != target
+                && !org.glavo.mcmod.pufferfish.duel.PufferfishDuels.areOpponents(source, target);
     }
 
     public static void damage(LivingIncomingDamageEvent event) {

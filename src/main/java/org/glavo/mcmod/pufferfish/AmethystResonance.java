@@ -256,7 +256,10 @@ public final class AmethystResonance {
     /// Excludes cats, pufferfish, spectators, marker stands, initiating owners, allies and owned pets.
     private static boolean isValidTarget(LivingEntity entity, @Nullable Entity owner) {
         if (!entity.isAlive() || entity.isSpectator()) return false;
-        if (entity instanceof Cat || entity instanceof Pufferfish) return false;
+        if (entity instanceof Cat) return false;
+        if (entity instanceof Pufferfish) {
+            return owner != null && org.glavo.mcmod.pufferfish.duel.PufferfishDuels.areOpponents(owner, entity);
+        }
         if (entity instanceof ArmorStand stand && stand.isMarker()) return false;
         if (owner != null) {
             if (entity == owner || owner.isAlliedTo(entity)) return false;

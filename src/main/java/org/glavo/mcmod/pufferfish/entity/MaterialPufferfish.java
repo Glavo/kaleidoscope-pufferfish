@@ -89,7 +89,10 @@ public final class MaterialPufferfish extends Pufferfish {
 
     public PufferfishMobConfig.Kind kind() { return PufferfishMobConfig.kind(fish()); }
     public PufferfishMobConfig.Settings settings() { return PufferfishMobConfig.settings(fish()); }
-    public boolean hasActiveAttacks() { return kind() != PufferfishMobConfig.Kind.GOLDEN || reinforcement; }
+    public boolean hasActiveAttacks() {
+        return kind() != PufferfishMobConfig.Kind.GOLDEN || reinforcement
+                || org.glavo.mcmod.pufferfish.duel.PufferfishDuels.isFighting(this);
+    }
     /// Guards defend their territory; unprovoked sturdy fish only puff up near players.
     public boolean isHostileToPlayers() {
         return guardPos != null || switch (kind()) {
@@ -137,6 +140,10 @@ public final class MaterialPufferfish extends Pufferfish {
     public boolean isGuard() { return guardPos != null; }
 
     public boolean canFight(LivingEntity entity) {
+        if (org.glavo.mcmod.pufferfish.duel.PufferfishDuels.isDueling(this)) {
+            return org.glavo.mcmod.pufferfish.duel.PufferfishDuels.areOpponents(this, entity)
+                    && entity != null && entity.isAlive();
+        }
         return entity != null && entity != this && entity.isAlive() && !entity.isSpectator() && !isAlliedTo(entity)
                 && !org.glavo.mcmod.pufferfish.walking.PufferfishWalking.protects(this, entity)
                 && !(entity instanceof Pufferfish) && !(entity instanceof Cat)
@@ -149,6 +156,11 @@ public final class MaterialPufferfish extends Pufferfish {
     }
 
     public LivingEntity findCombatTarget() {
+        if (org.glavo.mcmod.pufferfish.duel.PufferfishDuels.isDueling(this)) {
+            return org.glavo.mcmod.pufferfish.duel.PufferfishDuels.isFighting(this)
+                    ? org.glavo.mcmod.pufferfish.duel.PufferfishDuels.opponent(this)
+                    : null;
+        }
         if (!hasActiveAttacks()) return null;
         if (angerTicks > 0 && level() instanceof ServerLevel server) {
             if (provoker == null && server.getEntity(provokerId) instanceof LivingEntity living) provoker = living;
@@ -160,6 +172,11 @@ public final class MaterialPufferfish extends Pufferfish {
     }
 
     public boolean validTarget(LivingEntity target) {
+        if (org.glavo.mcmod.pufferfish.duel.PufferfishDuels.isDueling(this)) {
+            return org.glavo.mcmod.pufferfish.duel.PufferfishDuels.isFighting(this)
+                    && org.glavo.mcmod.pufferfish.duel.PufferfishDuels.areOpponents(this, target)
+                    && target != null && target.isAlive() && target.level() == level();
+        }
         double range = getAttributeValue(Attributes.FOLLOW_RANGE);
         return hasActiveAttacks() && canFight(target) && !isDisguisedFrom(target)
                 && (guardPos != null || kind() != PufferfishMobConfig.Kind.COPPER || isHuntedHostile(target) || reinforcement && isAngryAt(target))
@@ -182,6 +199,7 @@ public final class MaterialPufferfish extends Pufferfish {
             provoker = attacker;
             angerTicks = 400;
             if (isAlive() && !isNoAi() && isAddedToLevel() && level() instanceof ServerLevel
+                    && !org.glavo.mcmod.pufferfish.duel.PufferfishDuels.isDueling(this)
                     && (kind() == PufferfishMobConfig.Kind.HEAVY || kind() == PufferfishMobConfig.Kind.RADIANT)
                     && isInWater() && canFight(attacker) && level().getDifficulty() != Difficulty.PEACEFUL
                     && level().getGameRules().getBoolean(net.minecraft.world.level.GameRules.RULE_DOMOBSPAWNING)
@@ -393,7 +411,10 @@ public final class MaterialPufferfish extends Pufferfish {
                         server, blockPosition(), this, org.glavo.mcmod.pufferfish.SculkPufferfishBehavior.DEFAULT_SONAR_RADIUS);
                 org.glavo.mcmod.pufferfish.SculkPufferfishBehavior.maybeInflictDarkness(target, this);
             }
-            if (knockback > 0) target.knockback(knockback, getX() - target.getX(), getZ() - target.getZ());
+            double appliedKb = org.glavo.mcmod.pufferfish.duel.PufferfishDuels.isSumo(this)
+                    ? Math.max(0.9, knockback * 1.6)
+                    : knockback;
+            if (appliedKb > 0) target.knockback(appliedKb, getX() - target.getX(), getZ() - target.getZ());
             playSound(SoundEvents.PUFFER_FISH_STING, 1, 1);
             return true;
         }
@@ -409,7 +430,8 @@ public final class MaterialPufferfish extends Pufferfish {
         playSound(SoundEvents.AMETHYST_BLOCK_RESONATE, 1.2F, 0.7F);
         heal(20);
         for (var fish : level().getEntitiesOfClass(Pufferfish.class, getBoundingBox().inflate(3),
-                fish -> fish != this && fish.isAlive() && distanceToSqr(fish) <= 9)) {
+                fish -> fish != this && fish.isAlive() && distanceToSqr(fish) <= 9
+                        && !org.glavo.mcmod.pufferfish.duel.PufferfishDuels.areOpponents(this, fish))) {
             fish.heal(20);
         }
         for (var target : level().getEntitiesOfClass(LivingEntity.class, getBoundingBox().inflate(3), this::canFight)) {

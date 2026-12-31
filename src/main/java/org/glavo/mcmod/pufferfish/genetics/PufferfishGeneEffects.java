@@ -531,7 +531,9 @@ public final class PufferfishGeneEffects {
         double radiusSq = radius * radius;
         for (var target : server.getEntitiesOfClass(LivingEntity.class, box,
                 entity -> entity.isAlive() && !entity.isSpectator()
-                        && !(entity instanceof Cat) && !(entity instanceof Pufferfish)
+                        && !(entity instanceof Cat)
+                        && (!(entity instanceof Pufferfish)
+                                || (source != null && org.glavo.mcmod.pufferfish.duel.PufferfishDuels.areOpponents(source, entity)))
                         && entity != source
                         && !(source != null && source.isAlliedTo(entity))
                         && !(entity instanceof TamableAnimal pet && pet.isTame() && source != null && source.getUUID().equals(pet.getOwnerUUID())))) {

@@ -111,7 +111,9 @@ public final class PufferfishWalking {
 
     /// Returns whether the entity-level leash capability is enabled for this pufferfish.
     public static boolean canBeLeashed(Pufferfish fish) {
-        return PufferfishWalkingConfig.value(PufferfishWalkingConfig.ENABLED) && fish.isAlive();
+        return PufferfishWalkingConfig.value(PufferfishWalkingConfig.ENABLED)
+                && fish.isAlive()
+                && !org.glavo.mcmod.pufferfish.duel.PufferfishDuels.isDueling(fish);
     }
 
     /// Returns whether the given player is allowed to attach a vanilla lead to the target pufferfish.

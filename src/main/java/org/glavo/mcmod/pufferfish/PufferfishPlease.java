@@ -58,6 +58,11 @@ public class PufferfishPlease {
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<PufferfishCultivation>> CULTIVATION =
             COMPONENTS.register("cultivation", () -> DataComponentType.<PufferfishCultivation>builder()
                     .persistent(PufferfishCultivation.CODEC).networkSynchronized(PufferfishCultivation.STREAM_CODEC).build());
+    /// Sparse duel win/loss/streak record attached after a pufferfish completes its first match.
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<org.glavo.mcmod.pufferfish.duel.PufferfishDuelRecord>> DUEL_RECORD =
+            COMPONENTS.register("duel_record", () -> DataComponentType.<org.glavo.mcmod.pufferfish.duel.PufferfishDuelRecord>builder()
+                    .persistent(org.glavo.mcmod.pufferfish.duel.PufferfishDuelRecord.CODEC)
+                    .networkSynchronized(org.glavo.mcmod.pufferfish.duel.PufferfishDuelRecord.STREAM_CODEC).build());
     /// Sparse genome storing body size, dominant/recessive traits and lineage lock state.
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<org.glavo.mcmod.pufferfish.genetics.PufferfishGenes>> GENES =
             COMPONENTS.register("genes", () -> DataComponentType.<org.glavo.mcmod.pufferfish.genetics.PufferfishGenes>builder()
@@ -73,6 +78,11 @@ public class PufferfishPlease {
             ATTACHMENTS.register("walking_state", () -> AttachmentType.builder(() -> org.glavo.mcmod.pufferfish.walking.PufferfishWalking.State.DEFAULT)
                     .serialize(org.glavo.mcmod.pufferfish.walking.PufferfishWalking.State.CODEC)
                     .sync(org.glavo.mcmod.pufferfish.walking.PufferfishWalking.State.STREAM_CODEC).build());
+    /// Transient duel membership, corner badge and stun state on pufferfish entities.
+    public static final DeferredHolder<AttachmentType<?>, AttachmentType<org.glavo.mcmod.pufferfish.duel.PufferfishDuelState>> DUEL_STATE =
+            ATTACHMENTS.register("duel_state", () -> AttachmentType.builder(() -> org.glavo.mcmod.pufferfish.duel.PufferfishDuelState.DEFAULT)
+                    .serialize(org.glavo.mcmod.pufferfish.duel.PufferfishDuelState.CODEC)
+                    .sync(org.glavo.mcmod.pufferfish.duel.PufferfishDuelState.STREAM_CODEC).build());
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<PufferfishLevel>> SKIN_LEVEL =
             COMPONENTS.register("skin_level", () -> DataComponentType.<PufferfishLevel>builder()
                     .persistent(PufferfishLevel.CODEC).networkSynchronized(net.minecraft.network.codec.ByteBufCodecs.fromCodec(PufferfishLevel.CODEC)).build());
@@ -202,6 +212,9 @@ public class PufferfishPlease {
         container.registerConfig(net.neoforged.fml.config.ModConfig.Type.SERVER,
                 org.glavo.mcmod.pufferfish.walking.PufferfishWalkingConfig.SPEC,
                 MODID + "-walking.toml");
+        container.registerConfig(net.neoforged.fml.config.ModConfig.Type.SERVER,
+                org.glavo.mcmod.pufferfish.duel.PufferfishDuelConfig.SPEC,
+                MODID + "-duel.toml");
         if (ModList.get().isLoaded("create")) {
             CreateIntegration.register(bus, container);
         }
@@ -250,6 +263,11 @@ public class PufferfishPlease {
         NeoForge.EVENT_BUS.addListener(org.glavo.mcmod.pufferfish.walking.PufferfishWalking::onJoinLevel);
         NeoForge.EVENT_BUS.addListener(org.glavo.mcmod.pufferfish.walking.PufferfishWalking::tickEntity);
         NeoForge.EVENT_BUS.addListener(org.glavo.mcmod.pufferfish.walking.PufferfishWalking::onIncomingDamage);
+        NeoForge.EVENT_BUS.addListener(org.glavo.mcmod.pufferfish.duel.PufferfishDuels::onJoinLevel);
+        NeoForge.EVENT_BUS.addListener(org.glavo.mcmod.pufferfish.duel.PufferfishDuels::onLevelTick);
+        NeoForge.EVENT_BUS.addListener(org.glavo.mcmod.pufferfish.duel.PufferfishDuels::onEntityTick);
+        NeoForge.EVENT_BUS.addListener(org.glavo.mcmod.pufferfish.duel.PufferfishDuels::onIncomingDamage);
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, org.glavo.mcmod.pufferfish.duel.PufferfishDuels::onDamagePre);
         NeoForge.EVENT_BUS.addListener(org.glavo.mcmod.pufferfish.genetics.PufferfishGeneEffects::attributes);
         NeoForge.EVENT_BUS.addListener(org.glavo.mcmod.pufferfish.genetics.PufferfishGeneEffects::tickPlayer);
         NeoForge.EVENT_BUS.addListener(org.glavo.mcmod.pufferfish.genetics.PufferfishGeneEffects::tickMob);
