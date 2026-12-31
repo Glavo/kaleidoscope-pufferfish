@@ -33,6 +33,7 @@ public final class PufferfishUmbrellaClientEvents {
     public static void register() {
         UmbrellaActionPayload.setReceiver(PufferfishUmbrellaPose::receive);
         NeoForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut event) -> PufferfishUmbrellaPose.reset());
+        NeoForge.EVENT_BUS.addListener(PufferfishUmbrellaGlide::tick);
         NeoForge.EVENT_BUS.addListener(PufferfishUmbrellaEffects::tick);
         NeoForge.EVENT_BUS.addListener(PufferfishUmbrellaClientEvents::movement);
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, PufferfishUmbrellaClientEvents::attack);

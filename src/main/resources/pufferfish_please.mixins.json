@@ -28,6 +28,7 @@
     "PufferfishGolemCullingMixin",
     "PufferfishHandLayerMixin",
     "RadiantPufferfishItemMixin",
+    "PufferfishUmbrellaGlideMixin",
     "PufferfishFlailArmMixin"
   ],
   "injectors": {

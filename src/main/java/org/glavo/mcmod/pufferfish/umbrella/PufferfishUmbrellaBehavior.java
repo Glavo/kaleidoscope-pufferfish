@@ -102,6 +102,11 @@ public final class PufferfishUmbrellaBehavior {
         return Math.min(descent(player, player.getMainHandItem()), descent(player, player.getOffhandItem()));
     }
 
+    /// True when at least one hand has an open canopy that slows a fall instead of accelerating it.
+    public static boolean canGlide(Player player) {
+        return descent(player) < 1.6;
+    }
+
     /// Applies matching client prediction and server fall protection.
     public static void move(Player player) {
         if (player.isPassenger() || player.isInLava() || player.isFallFlying()

@@ -49,6 +49,7 @@ public final class PufferfishUmbrellaPose {
         ACTIONS.clear();
         HANDS.clear();
         FRAMES.clear();
+        PufferfishUmbrellaGlide.reset();
     }
 
     /// Resolves the entity in the current world without retaining stale network ids.
@@ -123,6 +124,7 @@ public final class PufferfishUmbrellaPose {
 
     /// Animates the wielding arm, and uses a free off hand only for balance.
     public static void poseArm(HumanoidModel<?> model, Player player, float partial) {
+        float glide = PufferfishUmbrellaGlide.suspend(model, player, partial);
         for (var hand : InteractionHand.values()) {
             var stack = player.getItemInHand(hand);
             if (!(stack.getItem() instanceof PufferfishUmbrellaItem)) continue;
@@ -136,7 +138,7 @@ public final class PufferfishUmbrellaPose {
             float guard = frame.guard();
             float aim = Mth.clamp(model.head.xRot, -1.25F, 1.25F);
             float rest = -0.94F + 0.1F * Mth.cos(player.walkAnimation.position(partial)) * player.walkAnimation.speed(partial);
-            float base = Mth.lerp(frame.open(), rest, -1.84F);
+            float base = Mth.lerp(frame.open(), rest, -1.84F - 0.25F * glide);
             arm.xRot = Mth.lerp(guard, Mth.lerp(reach, base, aim - Mth.HALF_PI) - 0.92F * frame.lift(),
                     aim * 0.72F - 1.52F);
             arm.yRot = sign * (0.10F + 0.12F * frame.open() + 0.16F * reach - 1.18F * frame.sweep());

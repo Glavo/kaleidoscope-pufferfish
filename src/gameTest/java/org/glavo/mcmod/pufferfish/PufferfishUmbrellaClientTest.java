@@ -23,6 +23,7 @@ import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.client.event.MovementInputUpdateEvent;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
 import org.glavo.mcmod.pufferfish.client.PufferfishUmbrellaModel;
@@ -97,6 +98,7 @@ public final class PufferfishUmbrellaClientTest {
                 minecraft.getResourceManager(), minecraft.getEntityModels(), minecraft.font);
         var player = new TestPlayer(minecraft);
         player.setOnGround(true);
+        verifyGlide(context);
         for (boolean slim : new boolean[] {false, true}) {
             var renderer = new PlayerRenderer(context, slim);
             var model = renderer.getModel();
@@ -123,6 +125,52 @@ public final class PufferfishUmbrellaClientTest {
                 }
             }
         }
+    }
+
+    /// Landing, horizontal travel and first-person look direction must not restart the walking loop in flight.
+    private static void verifyGlide(EntityRendererProvider.Context context) {
+        var renderer = new PlayerRenderer(context, false) {
+            /// Projects the suspended feet relative to the shoulders through the live player rotation hook.
+            org.joml.Vector3f hang(TestPlayer player, float yaw) {
+                var pose = new PoseStack();
+                setupRotations(player, pose, 0, yaw, 1, 1);
+                return pose.last().pose().transformDirection(new org.joml.Vector3f(0, -1, 0));
+            }
+        };
+        var model = renderer.getModel();
+        var player = new TestPlayer(Minecraft.getInstance());
+        var stack = PufferfishUmbrellas.VARIANTS.get(PufferfishVariant.NORMAL).toStack();
+        new PufferfishUmbrellaState(true, 0).store(stack);
+        player.setItemInHand(InteractionHand.OFF_HAND, stack);
+        player.setOnGround(false);
+        player.setDeltaMovement(0.24, -0.14, 0.24);
+        for (int i = 0; i < 9; i++) NeoForge.EVENT_BUS.post(new PlayerTickEvent.Post(player));
+        for (int yaw = 0; yaw < 360; yaw += 90) {
+            var feet = renderer.hang(player, yaw);
+            if (feet.x >= -0.16F || feet.z >= -0.16F || feet.y > -0.9F) {
+                throw new IllegalStateException("Glider did not trail travel at yaw " + yaw + ": " + feet);
+            }
+        }
+        model.setupAnim(player, 0, 1, 0, 0, 0);
+        float left = model.leftLeg.xRot;
+        float right = model.rightLeg.xRot;
+        model.setupAnim(player, 4, 1, 0, 0, 0);
+        if (Math.abs(left) > 0.15F || Math.abs(right) > 0.3F
+                || model.leftLeg.xRot != left || model.rightLeg.xRot != right) {
+            throw new IllegalStateException("Walking under a gliding umbrella");
+        }
+        player.setOnGround(true);
+        for (int i = 0; i < 5; i++) NeoForge.EVENT_BUS.post(new PlayerTickEvent.Post(player));
+        model.setupAnim(player, 0, 1, 0, 0, 0);
+        if (renderer.hang(player, 0).y > -0.999F || Math.abs(model.leftLeg.xRot) < 1) {
+            throw new IllegalStateException("Suspension persisted after landing: " + renderer.hang(player, 0) + ", " + model.leftLeg.xRot);
+        }
+        player.setOnGround(false);
+        var heavy = PufferfishUmbrellas.VARIANTS.get(PufferfishVariant.HEAVY).toStack();
+        new PufferfishUmbrellaState(true, 0).store(heavy);
+        player.setItemInHand(InteractionHand.OFF_HAND, heavy);
+        for (int i = 0; i < 6; i++) NeoForge.EVENT_BUS.post(new PlayerTickEvent.Post(player));
+        if (renderer.hang(player, 0).y > -0.999F) throw new IllegalStateException("Heavy slam used the gliding pose");
     }
 
     /// Checks use events and the extension and recovery of both arms.
