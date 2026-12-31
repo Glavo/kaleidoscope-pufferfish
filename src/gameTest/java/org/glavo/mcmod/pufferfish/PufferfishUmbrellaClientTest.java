@@ -28,6 +28,7 @@ import net.minecraft.world.item.ItemDisplayContext;
 import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
 import org.glavo.mcmod.pufferfish.client.PufferfishUmbrellaModel;
 import org.glavo.mcmod.pufferfish.client.PufferfishUmbrellaPose;
+import org.glavo.mcmod.pufferfish.client.UmbrellaAttackBuffer;
 import org.glavo.mcmod.pufferfish.client.UmbrellaMotionSample;
 import org.glavo.mcmod.pufferfish.client.PufferfishUmbrellaRenderer;
 import org.glavo.mcmod.pufferfish.test.RenderCapture;
@@ -53,6 +54,7 @@ public final class PufferfishUmbrellaClientTest {
         verifyTrail(minecraft);
         verifyHandoff(minecraft);
         verifyComboExpiry(minecraft);
+        verifyBufferedAttacks(minecraft);
         verifyPrediction(minecraft);
         verifyControls(minecraft);
         verifyShelter(minecraft);
@@ -238,6 +240,12 @@ public final class PufferfishUmbrellaClientTest {
             attackStrengthTicker = 32;
         }
 
+        /// Advance the two clocks used by local attack input.
+        void advanceAttack() {
+            tickCount++;
+            attackStrengthTicker++;
+        }
+
         /// Elapses the requested number of continuous use ticks.
         void hold(int ticks) {
             useItemRemaining -= ticks;
@@ -346,6 +354,56 @@ public final class PufferfishUmbrellaClientTest {
         PufferfishUmbrellaPose.predict(player, 0);
         player.tickCount += 3;
         if (!thrust.equals(wrist(player, 0, 0), 1.0E-5F)) throw new IllegalStateException("Late cue revived a sweep");
+    }
+
+    /// Simulate rapid input through recovery, including missed attacks and a change of target.
+    private static void verifyBufferedAttacks(Minecraft minecraft) {
+        var player = new TestPlayer(minecraft);
+        var target = new net.minecraft.world.phys.EntityHitResult(new TestPlayer(minecraft));
+        var miss = net.minecraft.world.phys.BlockHitResult.miss(net.minecraft.world.phys.Vec3.ZERO,
+                net.minecraft.core.Direction.UP, net.minecraft.core.BlockPos.ZERO);
+        var block = new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.ZERO,
+                net.minecraft.core.Direction.UP, net.minecraft.core.BlockPos.ZERO, false);
+        var speed = java.util.Objects.requireNonNull(player.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_SPEED));
+        var buffer = new UmbrellaAttackBuffer();
+        for (var variant : java.util.List.of(PufferfishVariant.NORMAL, PufferfishVariant.HEAVY,
+                PufferfishVariant.GOLDEN, PufferfishVariant.VOID)) {
+            var stack = PufferfishUmbrellas.VARIANTS.get(variant).toStack();
+            var item = (org.glavo.mcmod.pufferfish.umbrella.PufferfishUmbrellaItem) stack.getItem();
+            player.setItemInHand(InteractionHand.MAIN_HAND, stack);
+            speed.setBaseValue(switch (variant.material()) {
+                case HEAVY -> 1.05;
+                case GOLDEN -> 2;
+                case VOID -> 1.65;
+                default -> 1.75;
+            });
+            int interval = variant == PufferfishVariant.HEAVY ? 16 : 10;
+            for (int scenario = 0; scenario < 6; scenario++) {
+                buffer.reset();
+                player.chargeAttack();
+                if (!buffer.press(player, item, target)) throw new IllegalStateException("Lost initial click");
+                player.resetAttackStrengthTicker();
+                for (int age = 1; age <= interval; age++) {
+                    player.advanceAttack();
+                    var hit = switch (scenario) {
+                        case 1 -> age >= interval - 1 ? miss : target;
+                        case 2 -> age == interval - 1 ? block : target;
+                        default -> target;
+                    };
+                    if (scenario == 3 && age == interval) player.getInventory().selected++;
+                    if (scenario == 4 && age == interval) new PufferfishUmbrellaState(true, 0).store(stack);
+                    boolean fire = buffer.poll(player, hit, true);
+                    if (fire != (age == interval && scenario == 0) || buffer.poll(player, hit, true)) {
+                        throw new IllegalStateException("Unexpected follow-up: " + variant + ", " + scenario + ", " + age);
+                    }
+                    if ((age == 1 || scenario != 5 && age <= interval - 2) && buffer.press(player, item, target)) {
+                        throw new IllegalStateException("Click reset a recovering attack: " + variant + ", " + age);
+                    }
+                }
+                if (scenario == 3) player.getInventory().selected--;
+                PufferfishUmbrellaState.CLOSED.store(stack);
+            }
+        }
     }
 
     /// A delayed acknowledgement must neither repeat an attack nor replace a later click.

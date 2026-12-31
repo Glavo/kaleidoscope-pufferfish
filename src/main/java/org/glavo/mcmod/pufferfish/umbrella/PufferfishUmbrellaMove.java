@@ -46,11 +46,16 @@ public enum PufferfishUmbrellaMove {
         this.heavyDamage = heavyDamage;
     }
 
+    /// Whether vanilla will supply enough attack strength to commit the next full stroke.
+    public static boolean charged(Player player) {
+        return player.getAttackStrengthScale(0.5F) >= COMBO_CHARGE;
+    }
+
     /// Selects an animation from the same stance and attack charge on either side.
     public static PufferfishUmbrellaMove select(Player player, PufferfishUmbrellaItem item, boolean miss,
                                                 boolean wind, int vaults, PufferfishUmbrellaMove next) {
         var stack = player.getMainHandItem();
-        if (player.getAttackStrengthScale(0.5F) < COMBO_CHARGE) return LIGHT_POKE;
+        if (!charged(player)) return LIGHT_POKE;
         if (PufferfishUmbrellaState.of(stack).open()) return OPEN_SWEEP;
         if (!miss) {
             if (item.smashing(stack, player)) return AIR_VAULT;

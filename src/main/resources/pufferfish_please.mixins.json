@@ -29,6 +29,7 @@
     "PufferfishHandLayerMixin",
     "RadiantPufferfishItemMixin",
     "PufferfishKeyMappingAccessor",
+    "PufferfishUmbrellaInputMixin",
     "PufferfishUmbrellaGlideMixin",
     "PufferfishFlailArmMixin"
   ],
