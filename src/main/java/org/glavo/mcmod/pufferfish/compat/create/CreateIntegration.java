@@ -46,7 +46,7 @@ public final class CreateIntegration {
         SPEED = builder.comment("Generated speed in RPM.").defineInRange("speed", 16, 1, 256);
         NORMAL_CAPACITY = builder.comment("Total stress capacity in SU with a normal or dyed pufferfish.")
                 .defineInRange("normalCapacity", 256, 1, 1048576);
-        NETHERITE_CAPACITY = builder.comment("Total stress capacity in SU with a netherite pufferfish.")
+        NETHERITE_CAPACITY = builder.comment("Total stress capacity in SU with a netherite, radiant or void pufferfish.")
                 .defineInRange("netheriteCapacity", 1024, 1, 1048576);
         HEAVY_CAPACITY = builder.comment("Total stress capacity in SU with a heavy pufferfish.")
                 .defineInRange("heavyCapacity", 4096, 1, 1048576);

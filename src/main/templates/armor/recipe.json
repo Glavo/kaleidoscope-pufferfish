@@ -1,5 +1,5 @@
 {
-  "type": "minecraft:crafting_shaped",
+  "type": "${modId}:pufferfish_skin_armor",
   "category": "equipment",
   "group": "${modId}:pufferfish_skin_${armorType}",
   "pattern": ${pattern},

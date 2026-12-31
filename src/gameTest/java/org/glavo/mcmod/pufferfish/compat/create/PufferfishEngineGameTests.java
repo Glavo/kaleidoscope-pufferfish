@@ -84,7 +84,16 @@ public final class PufferfishEngineGameTests {
         result.add(new ItemStack(PufferfishItems.NETHERITE.get()));
         result.add(new ItemStack(PufferfishItems.HEAVY.get()));
         result.add(new ItemStack(PufferfishItems.GOLDEN.get()));
-        result.addAll(List.of(new ItemStack(PufferfishItems.COPPER.get()), new ItemStack(PufferfishItems.IRON.get()), new ItemStack(PufferfishItems.DIAMOND.get())));
+        result.addAll(List.of(
+                new ItemStack(PufferfishItems.COPPER.get()),
+                new ItemStack(PufferfishItems.IRON.get()),
+                new ItemStack(PufferfishItems.DIAMOND.get()),
+                new ItemStack(PufferfishItems.STURDY.get()),
+                new ItemStack(PufferfishItems.REDSTONE.get()),
+                new ItemStack(PufferfishItems.AMETHYST.get()),
+                new ItemStack(PufferfishItems.SCULK.get()),
+                new ItemStack(PufferfishItems.RADIANT.get()),
+                new ItemStack(PufferfishItems.VOID.get())));
         return result;
     }
 
@@ -106,14 +115,9 @@ public final class PufferfishEngineGameTests {
                 use(engine, player, new ItemStack(Items.WATER_BUCKET));
                 helper.assertTrue(player.getMainHandItem().is(Items.BUCKET), "Water bucket was not returned");
             }
-            int capacity = PufferfishItems.isHeavy(variant) ? 4096 : PufferfishItems.isNetherite(variant) ? 1024 : 256;
-            if (!variant.is(Items.PUFFERFISH)) {
-                use(engine, player, new ItemStack(Items.BUCKET));
-                helper.assertTrue(engine.hasWater() && ItemStack.isSameItemSameComponents(variant, engine.getFish())
-                        && player.getMainHandItem().is(Items.BUCKET), "Bucket extraction converted a material fish into an ordinary fish");
-            }
+            int capacity = PufferfishItems.isHeavy(variant) ? 4096 : PufferfishItems.hasNetheriteCombat(variant) ? 1024 : 256;
             helper.assertTrue(engine.getGeneratedSpeed() == 16 && engine.calculateAddedStressCapacity() * 16 == capacity,
-                    "Wrong engine speed or total capacity");
+                    "Wrong engine speed or total capacity for " + variant.getItem());
             var extra = new ItemStack(Items.PUFFERFISH, 2);
             use(engine, player, extra);
             helper.assertTrue(extra.getCount() == 2 && ItemStack.isSameItemSameComponents(variant, engine.getFish()), "Occupied engine replaced its fish");
@@ -121,6 +125,18 @@ public final class PufferfishEngineGameTests {
             helper.assertTrue(engine.getFish().isEmpty() && engine.hasWater() && engine.getGeneratedSpeed() == 0, "Extraction did not stop engine or consumed water");
             helper.assertTrue(player.getInventory().items.stream().anyMatch(s -> s.getCount() == 1
                     && ItemStack.isSameItemSameComponents(s, variant)), "Extraction lost fish components");
+            if (!variant.is(Items.PUFFERFISH)) {
+                // Reinsert and scoop out with an empty bucket to confirm material bucket round-trip.
+                use(engine, player, variant.copyWithCount(1));
+                use(engine, player, new ItemStack(Items.BUCKET));
+                helper.assertTrue(!engine.hasWater() && engine.getFish().isEmpty()
+                        && player.getMainHandItem().getItem() instanceof net.minecraft.world.item.MobBucketItem,
+                        "Empty bucket failed to scoop material fish: " + variant.getItem());
+                use(engine, player, player.getMainHandItem());
+                helper.assertTrue(engine.hasWater() && ItemStack.isSameItemSameComponents(variant, engine.getFish()),
+                        "Material bucket reinsertion lost fish data: " + variant.getItem());
+                take(engine, player);
+            }
         }
         helper.succeed();
     }

@@ -8,6 +8,7 @@ import java.util.List;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
@@ -19,13 +20,20 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ItemUtils;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.MobBucketItem;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import org.glavo.mcmod.pufferfish.PufferfishColors;
 import org.glavo.mcmod.pufferfish.PufferfishItems;
+import org.glavo.mcmod.pufferfish.PufferfishMobs;
+import org.glavo.mcmod.pufferfish.PufferfishPlease;
+import org.glavo.mcmod.pufferfish.PufferfishVariant;
+import org.jetbrains.annotations.Nullable;
 
 public final class PufferfishEngineBlockEntity extends GeneratingKineticBlockEntity {
     private ItemStack fish = ItemStack.EMPTY;
+    private CompoundTag bucketEntityData = new CompoundTag();
     private boolean water;
     private boolean powered;
     private int configuredSpeed;
@@ -120,15 +128,23 @@ public final class PufferfishEngineBlockEntity extends GeneratingKineticBlockEnt
             return ItemInteractionResult.FAIL;
         }
         ItemStack held = player.getItemInHand(hand);
-        boolean bucketFish = held.is(Items.PUFFERFISH_BUCKET);
+        boolean bucketFish = isFishBucket(held);
         if (fish.isEmpty() && (bucketFish || PufferfishItems.isPufferfish(held))) {
             if (!level.isClientSide()) {
-                fish = bucketFish ? convertFish(held, false) : held.copyWithCount(1);
                 if (bucketFish) {
+                    var entityTag = held.getOrDefault(DataComponents.BUCKET_ENTITY_DATA, CustomData.EMPTY).copyTag();
+                    fish = fromBucket(held, entityTag, level.registryAccess());
+                    entityTag.remove("Fish");
+                    bucketEntityData = entityTag;
                     water = true;
                     player.setItemInHand(hand, ItemUtils.createFilledResult(held, player, new ItemStack(Items.BUCKET)));
-                } else if (!player.getAbilities().instabuild) {
-                    held.shrink(1);
+                } else {
+                    fish = held.copyWithCount(1);
+                    fish.remove(DataComponents.BUCKET_ENTITY_DATA);
+                    bucketEntityData = new CompoundTag();
+                    if (!player.getAbilities().instabuild) {
+                        held.shrink(1);
+                    }
                 }
                 refreshPower(true);
                 level.playSound(null, worldPosition, SoundEvents.BUCKET_EMPTY_FISH, SoundSource.BLOCKS, 0.7F, 1.0F);
@@ -144,10 +160,11 @@ public final class PufferfishEngineBlockEntity extends GeneratingKineticBlockEnt
             }
             return ItemInteractionResult.sidedSuccess(level.isClientSide());
         }
-        if (water && held.is(Items.BUCKET) && (fish.isEmpty() || fish.is(Items.PUFFERFISH))) {
+        if (water && held.is(Items.BUCKET) && (fish.isEmpty() || PufferfishItems.isPufferfish(fish))) {
             if (!level.isClientSide()) {
-                ItemStack result = fish.isEmpty() ? new ItemStack(Items.WATER_BUCKET) : convertFish(fish, true);
+                ItemStack result = fish.isEmpty() ? new ItemStack(Items.WATER_BUCKET) : toBucket(fish, bucketEntityData, level.registryAccess());
                 fish = ItemStack.EMPTY;
+                bucketEntityData = new CompoundTag();
                 water = false;
                 player.setItemInHand(hand, ItemUtils.createFilledResult(held, player, result));
                 refreshPower(true);
@@ -162,15 +179,68 @@ public final class PufferfishEngineBlockEntity extends GeneratingKineticBlockEnt
         return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
     }
 
-    /// Converts between fish and bucket forms, preserving dye and component changes.
-    private static ItemStack convertFish(ItemStack source, boolean bucket) {
-        ItemStack result = source.transmuteCopy(bucket ? Items.PUFFERFISH_BUCKET : Items.PUFFERFISH, 1);
-        PufferfishColors.clearGeneratedName(result);
-        var color = PufferfishColors.get(source);
-        if (color != null) {
+    /// Recognizes vanilla and every registered material pufferfish bucket.
+    private static boolean isFishBucket(ItemStack stack) {
+        return stack.is(Items.PUFFERFISH_BUCKET)
+                || stack.getItem() instanceof MobBucketItem && PufferfishVariant.of(stack) != null;
+    }
+
+    /// Reconstructs the complete fish item from a bucket, preserving genes, cultivation, records and dye without leaking bucket data.
+    private static ItemStack fromBucket(ItemStack bucket, CompoundTag entityTag, HolderLookup.Provider registries) {
+        if (entityTag.contains("Fish")) {
+            var parsed = ItemStack.parseOptional(registries, entityTag.getCompound("Fish"));
+            if (PufferfishItems.isPufferfish(parsed)) {
+                var clean = parsed.copyWithCount(1);
+                clean.remove(DataComponents.BUCKET_ENTITY_DATA);
+                return clean;
+            }
+        }
+        @Nullable var variant = PufferfishVariant.of(bucket);
+        var result = variant == null || variant == PufferfishVariant.NORMAL
+                ? new ItemStack(Items.PUFFERFISH)
+                : variant.fish();
+        @Nullable var customName = bucket.get(DataComponents.CUSTOM_NAME);
+        if (customName != null) {
+            result.set(DataComponents.CUSTOM_NAME, customName);
+        }
+        @Nullable var color = PufferfishColors.get(bucket);
+        if (color != null && result.is(Items.PUFFERFISH)) {
             PufferfishColors.dye(result, color);
         }
+        result.remove(DataComponents.BUCKET_ENTITY_DATA);
         return result;
+    }
+
+    /// Packages the stored fish back into its matching material bucket while restoring any extra entity tags.
+    private static ItemStack toBucket(ItemStack stored, CompoundTag extraEntityTag, HolderLookup.Provider registries) {
+        @Nullable var variant = PufferfishMobs.variant(stored);
+        var bucket = new ItemStack(variant == null ? Items.PUFFERFISH_BUCKET : variant.bucket().get());
+        var clean = stored.copyWithCount(1);
+        clean.remove(DataComponents.BUCKET_ENTITY_DATA);
+        var tag = extraEntityTag.copy();
+        if (variant != null || !clean.getComponentsPatch().isEmpty()) {
+            boolean hasNonColorData = clean.has(PufferfishPlease.CULTIVATION.get())
+                    || clean.has(PufferfishPlease.GENES.get())
+                    || clean.has(PufferfishPlease.DUEL_RECORD.get())
+                    || clean.has(PufferfishPlease.MANAGED_DURABILITY.get())
+                    || clean.has(DataComponents.MAX_DAMAGE)
+                    || !clean.getEnchantments().isEmpty();
+            if (hasNonColorData || variant != null) {
+                tag.put("Fish", clean.save(registries));
+            }
+        }
+        if (!tag.isEmpty()) {
+            bucket.set(DataComponents.BUCKET_ENTITY_DATA, CustomData.of(tag));
+        }
+        @Nullable var color = PufferfishColors.get(clean);
+        if (variant == null && color != null) {
+            PufferfishColors.dye(bucket, color);
+        }
+        @Nullable var name = clean.get(DataComponents.CUSTOM_NAME);
+        if (name != null) {
+            bucket.set(DataComponents.CUSTOM_NAME, name);
+        }
+        return bucket;
     }
 
     /// Returns the stored fish to the player and stops generation without draining the tank.
@@ -181,6 +251,7 @@ public final class PufferfishEngineBlockEntity extends GeneratingKineticBlockEnt
         if (!level.isClientSide()) {
             ItemStack result = fish;
             fish = ItemStack.EMPTY;
+            bucketEntityData = new CompoundTag();
             if (!player.addItem(result)) {
                 player.drop(result, false);
             }
@@ -192,6 +263,7 @@ public final class PufferfishEngineBlockEntity extends GeneratingKineticBlockEnt
     public void dropFish() {
         ItemStack result = fish;
         fish = ItemStack.EMPTY;
+        bucketEntityData = new CompoundTag();
         Block.popResource(level, worldPosition, result);
     }
 
@@ -204,7 +276,9 @@ public final class PufferfishEngineBlockEntity extends GeneratingKineticBlockEnt
         }
         if (!fish.isEmpty()) {
             fish.setCount(1);
+            fish.remove(DataComponents.BUCKET_ENTITY_DATA);
         }
+        bucketEntityData = tag.contains("BucketEntityData") ? tag.getCompound("BucketEntityData").copy() : new CompoundTag();
         water = tag.getBoolean("Water");
         powered = tag.getBoolean("Powered");
         configuredSpeed = tag.getInt("ConfiguredSpeed");
@@ -216,6 +290,9 @@ public final class PufferfishEngineBlockEntity extends GeneratingKineticBlockEnt
         super.write(tag, registries, clientPacket);
         if (!fish.isEmpty()) {
             tag.put("Fish", fish.save(registries));
+        }
+        if (!bucketEntityData.isEmpty()) {
+            tag.put("BucketEntityData", bucketEntityData.copy());
         }
         tag.putBoolean("Water", water);
         tag.putBoolean("Powered", powered);

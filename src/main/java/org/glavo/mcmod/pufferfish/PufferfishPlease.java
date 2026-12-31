@@ -94,6 +94,9 @@ public class PufferfishPlease {
     /// Shaped recipes with inherited skin properties.
     public static final DeferredHolder<RecipeSerializer<?>, PufferfishUmbrellaRecipe.Serializer> UMBRELLA_RECIPE =
             RECIPES.register("pufferfish_skin_umbrella", PufferfishUmbrellaRecipe.Serializer::new);
+    /// Shaped armor recipes transferring thick-skinned durability during assembly.
+    public static final DeferredHolder<RecipeSerializer<?>, PufferfishArmorRecipe.Serializer> ARMOR_RECIPE =
+            RECIPES.register("pufferfish_skin_armor", PufferfishArmorRecipe.Serializer::new);
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<PufferfishLevel>> SKIN_LEVEL =
             COMPONENTS.register("skin_level", () -> DataComponentType.<PufferfishLevel>builder()
                     .persistent(PufferfishLevel.CODEC).networkSynchronized(net.minecraft.network.codec.ByteBufCodecs.fromCodec(PufferfishLevel.CODEC)).build());
@@ -315,7 +318,6 @@ public class PufferfishPlease {
         NeoForge.EVENT_BUS.addListener(org.glavo.mcmod.pufferfish.genetics.PufferfishGeneEffects::tickMob);
         NeoForge.EVENT_BUS.addListener(org.glavo.mcmod.pufferfish.genetics.PufferfishGeneEffects::blockEffects);
         NeoForge.EVENT_BUS.addListener(org.glavo.mcmod.pufferfish.genetics.PufferfishGeneEffects::onFoodFinished);
-        NeoForge.EVENT_BUS.addListener(org.glavo.mcmod.pufferfish.genetics.PufferfishGeneEffects::onArmorCrafted);
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, org.glavo.mcmod.pufferfish.genetics.PufferfishGeneEffects::luckyMobDropXp);
         NeoForge.EVENT_BUS.addListener(PufferfishHealth::joinLevel);
         NeoForge.EVENT_BUS.addListener(PufferfishZombieHeadgear::prepare);

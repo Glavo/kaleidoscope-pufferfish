@@ -369,24 +369,6 @@ public final class PufferfishGeneEffects {
         result.set(net.minecraft.core.component.DataComponents.MAX_DAMAGE, nextMax);
     }
 
-    /// Transfers thick-skinned durability bonuses when crafting skin armor from tagged pufferfish skins.
-    public static void onArmorCrafted(net.neoforged.neoforge.event.entity.player.PlayerEvent.ItemCraftedEvent event) {
-        var result = event.getCrafting();
-        if (!(result.getItem() instanceof net.minecraft.world.item.ArmorItem)) return;
-        if (org.glavo.mcmod.pufferfish.PufferfishVariant.of(result) == null) return;
-        int best = 0;
-        var inv = event.getInventory();
-        for (int i = 0; i < inv.getContainerSize(); i++) {
-            var ingredient = inv.getItem(i);
-            if (org.glavo.mcmod.pufferfish.PufferfishSkinBlock.isSkin(ingredient)) {
-                best = Math.max(best, PufferfishGenes.traitGrade(ingredient, PufferfishTrait.THICK_SKINNED));
-            }
-        }
-        if (best > 0) {
-            applyThickSkinBonus(result, best);
-        }
-    }
-
     /// Applies luminous, venomous and lucky passenger benefits from merged trait grades.
     public static void applyRiderBenefits(LivingEntity passenger, int[] traitGrades) {
         if (traitGrades[PufferfishTrait.LUMINOUS.ordinal()] > 0) {

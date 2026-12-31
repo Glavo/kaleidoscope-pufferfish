@@ -1,5 +1,5 @@
 {
-  "type": "minecraft:crafting_shaped",
+  "type": "pufferfish_please:material_pufferfish",
   "category": "misc",
   "pattern": [
     "SES",
@@ -9,7 +9,7 @@
   "key": {
     "S": { "item": "minecraft:sculk" },
     "E": { "item": "minecraft:echo_shard" },
-    "F": { "tag": "pufferfish_please:pufferfish" }
+    "F": { "item": "minecraft:pufferfish" }
   },
   "result": { "id": "pufferfish_please:sculk_pufferfish", "count": 1 }
 }
