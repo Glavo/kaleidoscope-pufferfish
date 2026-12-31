@@ -15,7 +15,6 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
-import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -23,9 +22,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.DamageTypeTags;
-import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -37,7 +34,6 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.animal.Cat;
@@ -57,8 +53,6 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.glavo.mcmod.pufferfish.CopperPufferfish;
 import org.glavo.mcmod.pufferfish.PufferfishAdvancements;
-import org.glavo.mcmod.pufferfish.PufferfishAwakening;
-import org.glavo.mcmod.pufferfish.PufferfishChanneling;
 import org.glavo.mcmod.pufferfish.PufferfishChariotConfig;
 import org.glavo.mcmod.pufferfish.PufferfishChariots;
 import org.glavo.mcmod.pufferfish.PufferfishCombat;
@@ -69,7 +63,6 @@ import org.glavo.mcmod.pufferfish.PufferfishPlease;
 import org.glavo.mcmod.pufferfish.PufferfishPumpBlockEntity;
 import org.glavo.mcmod.pufferfish.PufferfishPumpItem;
 import org.glavo.mcmod.pufferfish.PufferfishSize;
-import org.glavo.mcmod.pufferfish.PufferfishWindBurst;
 import org.jetbrains.annotations.NotNullByDefault;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
@@ -99,20 +92,12 @@ public final class PufferfishChariot extends VehicleEntity {
     private static final int NIGHT_VISION_DURATION = 300;
     /// Refresh two seconds before vanilla starts pulsing at 200 ticks remaining.
     private static final int NIGHT_VISION_REFRESH = 240;
-    /// Ticks before the same target may be rammed again.
-    private static final int RAM_COOLDOWN_TICKS = 15;
     /// Fraction of incoming damage transmitted to the chassis outside direct player attacks.
     private static final float CHASSIS_DAMAGE_MULTIPLIER = 0.25F;
     /// Two full hits reach the vanilla vehicle damage limit without exceeding it.
     private static final float MAX_MELEE_DAMAGE = 2.0F;
-    /// Minimum horizontal speed in blocks per tick required to ram living entities.
-    private static final double RAM_SPEED_THRESHOLD = 0.22;
-    /// Minimum horizontal speed in blocks per tick required to crush weak decorative blocks.
-    private static final double CRUSH_SPEED_THRESHOLD = 0.25;
     /// Base horizontal width of the chariot collision box.
     private static final float BASE_WIDTH = 2.4F;
-    /// Extends just past one block so a full step down registers a ground collision.
-    private static final Vec3 STEP_DOWN_PROBE = new Vec3(0.0, -1.00001, 0.0);
     /// Uniform visual scale applied to the chassis geometry.
     public static final float CHASSIS_SCALE = 1.5F;
     /// Base visual scale multiplier applied to equipped pufferfish wheels before cultivation scaling.
@@ -154,7 +139,7 @@ public final class PufferfishChariot extends VehicleEntity {
     /// Accumulated horizontal distance traveled per wheel slot since the last durability hit.
     private final float[] odometer = new float[WHEEL_COUNT];
     /// Per-target tick expiration for ramming cooldowns on the server.
-    private final Map<UUID, Integer> ramCooldowns = new HashMap<>();
+    final Map<UUID, Integer> ramCooldowns = new HashMap<>();
     /// Last game tick on which a pump press succeeded against any wheel slot.
     private long lastPumpTick = Long.MIN_VALUE;
     /// Round-robin cursor choosing which wheel wears on the next ramming impact.
@@ -162,15 +147,15 @@ public final class PufferfishChariot extends VehicleEntity {
     /// Last recorded server position for displacement-based wear, ramming, and block crushing.
     private @Nullable Vec3 prevTickPos;
     /// Peak fall distance tracked while airborne to ensure heavy landings fire once.
-    private float peakFallDistance;
+    float peakFallDistance;
     /// Current forward input flag.
-    private boolean inputForward;
+    boolean inputForward;
     /// Current reverse/brake input flag.
-    private boolean inputBack;
+    boolean inputBack;
     /// Current left steering input flag.
-    private boolean inputLeft;
+    boolean inputLeft;
     /// Current right steering input flag.
-    private boolean inputRight;
+    boolean inputRight;
     /// Remote client interpolation state.
     private final VehicleInterpolation interpolation = new VehicleInterpolation();
     /// Client-side smoothed chassis roll angle in degrees.
@@ -245,7 +230,7 @@ public final class PufferfishChariot extends VehicleEntity {
     }
 
     /// Returns the live synchronized stack reference without copying, for read-only inspection.
-    private ItemStack wheelRaw(int slot) {
+    ItemStack wheelRaw(int slot) {
         return entityData.get(WHEEL_DATA[slot]);
     }
 
@@ -814,11 +799,11 @@ public final class PufferfishChariot extends VehicleEntity {
                 }
             }
         }
-        if (horizDist > RAM_SPEED_THRESHOLD) {
-            ramEntities(server, horizDist);
+        if (horizDist > ChariotCombat.RAM_SPEED_THRESHOLD) {
+            ChariotCombat.ramEntities(this, server, horizDist);
         }
-        if (horizDist > CRUSH_SPEED_THRESHOLD) {
-            crushWeakBlocks(server);
+        if (horizDist > ChariotCombat.CRUSH_SPEED_THRESHOLD) {
+            ChariotCombat.crushWeakBlocks(this, server);
         }
         if (isInWater() && dy < -0.05 && specs.sinksInWater()) {
             // Keeps sunken water entry crisp without leaving stray fall distance.
@@ -876,164 +861,17 @@ public final class PufferfishChariot extends VehicleEntity {
 
     /// Simulates movement, steering, fluid buoyancy, and gravity.
     private void tickPhysics() {
-        var driver = getControllingPassenger();
-        boolean driven = driver != null && specs.wheelCount() > 0;
-        if (!driven) {
-            inputForward = false;
-            inputBack = false;
-            inputLeft = false;
-            inputRight = false;
-        }
-        updateSteerAngle();
-
-        boolean inWater = isInWater();
-        boolean inLava = isInLava();
-        var vel = getDeltaMovement();
-        double vx = vel.x;
-        double vy = vel.y;
-        double vz = vel.z;
-
-        // Vertical physics: gravity, water sinking/buoyancy, lava floating, radiant slow fall.
-        double gravity = 0.06;
-        if (inLava && specs.lavaProof()) {
-            double depth = getFluidHeight(FluidTags.LAVA);
-            if (depth > 0.25) {
-                vy += 0.095;
-            } else {
-                vy = Math.max(vy, 0.0);
-            }
-            vy *= 0.72;
-            clearFire();
-            for (var passenger : getPassengers()) passenger.clearFire();
-            fallDistance = 0.0F;
-        } else if (inWater) {
-            if (specs.sinksInWater()) {
-                vy -= gravity * 1.15;
-                vy *= 0.88;
-            } else {
-                double depth = getFluidHeight(FluidTags.WATER);
-                if (depth > 0.25) {
-                    vy += 0.095;
-                } else {
-                    vy = Math.max(vy, -0.02);
-                }
-                vy *= 0.75;
-            }
-            fallDistance = 0.0F;
-        } else {
-            vy -= gravity;
-            if (specs.hasRadiant() && vy < -0.22 && specs.heavyCount() < 2) {
-                // Gentle glide when carrying radiant wheels without a heavy smash setup.
-                vy = Math.max(vy, -0.22);
-            }
-        }
-
-        double rad = getYRot() * Mth.DEG_TO_RAD;
-        double fwdX = -Mth.sin((float) rad);
-        double fwdZ = Mth.cos((float) rad);
-        double rightX = Mth.cos((float) rad);
-        double rightZ = Mth.sin((float) rad);
-        double forwardSpeed = vx * fwdX + vz * fwdZ;
-        double lateralSpeed = vx * rightX + vz * rightZ;
-
-        if (driven) {
-            double speedMult = PufferfishChariotConfig.value(PufferfishChariotConfig.SPEED_MULTIPLIER);
-            double topSpeed = specs.maxSpeed() * speedMult;
-            if (specs.hasRadiant() && org.glavo.mcmod.pufferfish.weather.PufferfishWeather.isActive(
-                    level(), org.glavo.mcmod.pufferfish.weather.PufferfishWeatherType.STARLIGHT_TIDE)) {
-                topSpeed *= 1.10;
-            }
-            if (specs.heavyCount() > 0 && isMovingDownhill(fwdX, fwdZ)) {
-                double downhillCap = specs.downhillMaxSpeed() * speedMult;
-                topSpeed = Math.max(topSpeed, downhillCap);
-            }
-            if (inWater && !specs.sinksInWater()) {
-                // Keep boats faster on water surfaces.
-                topSpeed *= 0.40;
-            } else if (inWater && specs.sinksInWater()) {
-                topSpeed *= 0.88;
-            } else if (inLava && specs.lavaProof()) {
-                topSpeed *= 0.70;
-            }
-
-            double throttle = (inputForward ? 1.0 : 0.0) - (inputBack ? 1.0 : 0.0);
-            double steer = (inputRight ? 1.0 : 0.0) - (inputLeft ? 1.0 : 0.0);
-            if (steer != 0.0) {
-                float speedScale = Math.abs(forwardSpeed) < 0.04 ? 0.35F : 1.0F;
-                float dir = forwardSpeed < -0.04 ? -1.0F : 1.0F;
-                float turnRate = 3.8F * speedScale * dir;
-                setYRot(getYRot() + (float) (steer * turnRate));
-            }
-            if (Math.abs(forwardSpeed) > 0.08 && specs.steeringBias() != 0.0F) {
-                float biasScale = (float) Math.min(1.0, Math.abs(forwardSpeed) / 0.35);
-                setYRot(getYRot() + specs.steeringBias() * biasScale);
-            }
-
-            // Reproject axes after applying steering.
-            rad = getYRot() * Mth.DEG_TO_RAD;
-            fwdX = -Mth.sin((float) rad);
-            fwdZ = Mth.cos((float) rad);
-            rightX = Mth.cos((float) rad);
-            rightZ = Mth.sin((float) rad);
-
-            double accel = 0.045 * specs.accel() * speedMult;
-            if (throttle > 0.0) {
-                forwardSpeed += accel;
-                if (boostTicks() <= 0 && forwardSpeed > topSpeed) {
-                    forwardSpeed = Mth.lerp(0.22, forwardSpeed, topSpeed);
-                }
-            } else if (throttle < 0.0) {
-                forwardSpeed -= accel * 0.85;
-                double reverseCap = topSpeed * 0.5;
-                if (forwardSpeed < -reverseCap) {
-                    forwardSpeed = Mth.lerp(0.22, forwardSpeed, -reverseCap);
-                }
-            } else {
-                forwardSpeed *= onGround() ? 0.86 : 0.94;
-            }
-            lateralSpeed *= onGround() ? 0.45 : 0.78;
-        } else {
-            double drag = (onGround() || inWater || inLava) ? 0.80 : 0.95;
-            forwardSpeed *= drag;
-            lateralSpeed *= drag;
-        }
-
-        vx = fwdX * forwardSpeed + rightX * lateralSpeed;
-        vz = fwdZ * forwardSpeed + rightZ * lateralSpeed;
-        if (Math.hypot(vx, vz) < 0.002 && !driven) {
-            vx = 0.0;
-            vz = 0.0;
-        }
-
-        setDeltaMovement(vx, vy, vz);
-        var motion = getDeltaMovement();
-        if (driven && onGround() && vy < 0.0 && !inWater && !inLava && motion.horizontalDistanceSqr() > 0.0) {
-            // After the rear wheels clear a ledge, follow the next tread without accelerating a longer fall.
-            double floorY = collideBoundingBox(this, STEP_DOWN_PROBE, getBoundingBox(), level(), List.of()).y;
-            if (floorY < vy && floorY >= -1.0) motion = new Vec3(vx, STEP_DOWN_PROBE.y, vz);
-        }
-        move(MoverType.SELF, motion);
-        if (!onGround()) {
-            peakFallDistance = Math.max(peakFallDistance, fallDistance);
-        }
+        ChariotPhysics.tick(this);
     }
 
     /// Updates synchronized front-wheel steering angle from the current steering flags.
-    private void updateSteerAngle() {
+    void updateSteerAngle() {
         float target = ((inputRight ? 1.0F : 0.0F) - (inputLeft ? 1.0F : 0.0F)) * MAX_STEER_DEGREES;
         float next = Mth.lerp(0.35F, steerAngle(), target);
         if (Math.abs(next) < 0.05F && target == 0.0F) next = 0.0F;
         if (!level().isClientSide() && Math.abs(next - steerAngle()) > 0.05F) {
             entityData.set(STEER_ANGLE, next);
         }
-    }
-
-    /// Detects whether the terrain directly ahead drops below the chariot's current elevation.
-    private boolean isMovingDownhill(double fwdX, double fwdZ) {
-        if (!onGround() && getDeltaMovement().y < -0.06) return true;
-        var current = BlockPos.containing(getX(), getY() - 0.1, getZ());
-        var ahead = BlockPos.containing(getX() + fwdX * 1.1, getY() - 0.1, getZ() + fwdZ * 1.1);
-        return level().getBlockState(ahead).isAir() && !level().getBlockState(current).isAir();
     }
 
     /// Lets a sitting tamed cat pushed right against an unoccupied chariot hop into the co-pilot seat.
@@ -1114,7 +952,7 @@ public final class PufferfishChariot extends VehicleEntity {
     }
 
     /// Applies one point of durability damage to a wheel, respecting Unbreaking and updating specs.
-    private boolean damageWheel(ServerLevel server, int slot) {
+    boolean damageWheel(ServerLevel server, int slot) {
         var stack = wheel(slot);
         if (stack.isEmpty()) return false;
         var driver = getControllingPassenger();
@@ -1135,53 +973,14 @@ public final class PufferfishChariot extends VehicleEntity {
         return true;
     }
 
+    /// Stores an updated wheel item directly into the synchronized slot data without recomputing specs.
+    void storeWheelData(int slot, ItemStack stack) {
+        entityData.set(WHEEL_DATA[slot], stack);
+    }
+
     /// Triggers heavy-wheel landing shockwaves and Wind Burst rebounds when falling from height.
     private void handleLanding(ServerLevel server, float distance) {
-        if (specs.heavyCount() >= 2 && distance > 2.5F) {
-            float damageScale = PufferfishChariotConfig.value(PufferfishChariotConfig.RAM_DAMAGE_MULTIPLIER).floatValue();
-            float heavyRatio = (float) specs.heavyCount() / WHEEL_COUNT;
-            var heavyWheel = firstMatchingWheel(ChariotSpecs::isHeavyWheel);
-            float bonus = heavyWheel.isEmpty() ? 0.0F : PufferfishCombat.smashBonus(heavyWheel, distance) * heavyRatio * damageScale;
-            var sound = distance > 5.0F ? SoundEvents.MACE_SMASH_GROUND_HEAVY : SoundEvents.MACE_SMASH_GROUND;
-            server.playSound(null, getX(), getY(), getZ(), sound, getSoundSource(), 1.0F, 1.0F);
-            server.levelEvent(2013, getOnPos(), 750);
-            var driver = getControllingPassenger();
-            var source = ramDamageSource(server, driver);
-            double radius = 3.5;
-            for (var nearby : server.getEntitiesOfClass(LivingEntity.class, getBoundingBox().inflate(radius),
-                    entity -> isValidCombatTarget(entity, driver) && distanceToSqr(entity) <= radius * radius)) {
-                var dir = nearby.position().subtract(position());
-                double strength = (radius - dir.length()) * 0.7 * (distance > 5.0F ? 2.0 : 1.0)
-                        * (1.0 - nearby.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE));
-                if (bonus > 0.0F) {
-                    nearby.hurt(source, bonus);
-                }
-                if (strength > 0.0 && dir.horizontalDistanceSqr() > 1.0E-6) {
-                    var impulse = dir.multiply(1.0, 0.0, 1.0).normalize().scale(strength);
-                    nearby.push(impulse.x, 0.55, impulse.z);
-                    if (nearby instanceof ServerPlayer pushed) {
-                        pushed.connection.send(new ClientboundSetEntityMotionPacket(pushed));
-                    }
-                }
-            }
-        }
-
-        // Check for Wind Burst enchanted heavy wheels on drops above two blocks.
-        if (distance > 2.0F) {
-            for (int i = 0; i < WHEEL_COUNT; i++) {
-                var stack = wheelRaw(i);
-                if (!ChariotSpecs.isHeavyWheel(stack)) continue;
-                int rank = PufferfishEnchantments.storedLevel(stack, Enchantments.WIND_BURST);
-                if (rank > 0) {
-                    PufferfishWindBurst.burst(this, stack, position());
-                    double rebound = 0.52 + 0.08 * Math.min(rank, 3);
-                    setDeltaMovement(getDeltaMovement().x, Math.max(getDeltaMovement().y, rebound), getDeltaMovement().z);
-                    hasImpulse = true;
-                    hurtMarked = true;
-                    break;
-                }
-            }
-        }
+        ChariotCombat.handleLanding(this, server, distance);
     }
 
     @Override
@@ -1196,101 +995,6 @@ public final class PufferfishChariot extends VehicleEntity {
             return false;
         }
         return false;
-    }
-
-    /// Rams valid living entities inside the expanded chariot hitbox when moving fast enough.
-    private void ramEntities(ServerLevel server, double horizSpeed) {
-        var driver = getControllingPassenger();
-        var targets = server.getEntitiesOfClass(LivingEntity.class, getBoundingBox().inflate(0.25, 0.1, 0.25),
-                entity -> isValidCombatTarget(entity, driver) && !isOnRamCooldown(entity));
-        if (targets.isEmpty()) return;
-
-        double t = Mth.clamp((horizSpeed - RAM_SPEED_THRESHOLD) / (0.55 - RAM_SPEED_THRESHOLD), 0.0, 1.0);
-        double speedFactor = Mth.lerp(t, 0.65, 1.45);
-        double damageMult = PufferfishChariotConfig.value(PufferfishChariotConfig.RAM_DAMAGE_MULTIPLIER);
-        float damage = (float) ((specs.avgRamDamage() * speedFactor + specs.avgDensityBonus()) * damageMult);
-        var source = ramDamageSource(server, driver);
-        var channelingWheel = firstMatchingWheel(stack -> PufferfishEnchantments.storedLevel(stack, Enchantments.CHANNELING) > 0);
-        double knockbackBase = 0.45 + 0.18 * specs.heavyCount() + 0.45 * specs.maxPunchLevel();
-        double rad = getYRot() * Mth.DEG_TO_RAD;
-        var forward = new Vec3(-Math.sin(rad), 0.0, Math.cos(rad));
-
-        for (var target : targets) {
-            ramCooldowns.put(target.getUUID(), tickCount + RAM_COOLDOWN_TICKS);
-            int wearSlot = nextOccupiedSlot();
-            var wearStack = wearSlot >= 0 ? wheel(wearSlot) : ItemStack.EMPTY;
-            Entity effectOwner = driver != null ? driver : this;
-            boolean hurt = !wearStack.isEmpty()
-                    ? PufferfishAwakening.track(wearStack, effectOwner, target, source, () -> target.hurt(source, damage))
-                    : target.hurt(source, damage);
-            if (!hurt) continue;
-
-            if (wearSlot >= 0 && !ItemStack.isSameItemSameComponents(wearStack, wheelRaw(wearSlot))) {
-                // Save awakening granted during the ramming hit.
-                entityData.set(WHEEL_DATA[wearSlot], wearStack);
-            }
-
-            if (specs.hasRadiant()) {
-                target.addEffect(new MobEffectInstance(MobEffects.WITHER, PufferfishCombat.STATUS_EFFECT_DURATION_TICKS), effectOwner);
-                PufferfishCombat.applyRadiantGlow(target, effectOwner);
-            } else if (specs.strongestPoison() != null) {
-                specs.strongestPoison().apply(target, effectOwner, PufferfishCombat.STATUS_EFFECT_DURATION_TICKS);
-            }
-
-            double resist = Math.max(0.0, 1.0 - target.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE));
-            if (resist > 0.0) {
-                var pushDir = target.position().subtract(position()).multiply(1.0, 0.0, 1.0);
-                if (pushDir.lengthSqr() < 1.0E-5) pushDir = forward;
-                var push = pushDir.normalize().scale(knockbackBase * speedFactor * resist);
-                target.push(push.x, 0.22 * resist, push.z);
-                if (target instanceof ServerPlayer pushed) {
-                    pushed.connection.send(new ClientboundSetEntityMotionPacket(pushed));
-                }
-            }
-
-            if (!channelingWheel.isEmpty()) {
-                PufferfishChanneling.hitEntity(this, driver, channelingWheel, target);
-            }
-            if (!firstMatchingWheel(stack -> stack.is(PufferfishItems.AMETHYST.get())).isEmpty()) {
-                org.glavo.mcmod.pufferfish.AmethystResonance.trigger(server, blockPosition(), effectOwner);
-            }
-            if (firstSculkWheelSlot() >= 0) {
-                org.glavo.mcmod.pufferfish.SculkPufferfishBehavior.sonarPulse(
-                        server, blockPosition(), effectOwner, org.glavo.mcmod.pufferfish.SculkPufferfishBehavior.DEFAULT_SONAR_RADIUS);
-            }
-            if (wearSlot >= 0) {
-                damageWheel(server, wearSlot);
-            }
-        }
-    }
-
-    /// Crushes tagged decorative blocks ahead of the chariot when reinforced wheels travel fast.
-    private void crushWeakBlocks(ServerLevel server) {
-        if (!PufferfishChariotConfig.value(PufferfishChariotConfig.CRUSH_WEAK_BLOCKS) || !specs.canCrushWeakBlocks()) return;
-        if (!(getControllingPassenger() instanceof Player driver) || !driver.mayBuild()) return;
-        boolean allowLeaves = PufferfishChariotConfig.value(PufferfishChariotConfig.CRUSH_LEAVES);
-        double rad = getYRot() * Mth.DEG_TO_RAD;
-        var forward = new Vec3(-Math.sin(rad), 0.0, Math.cos(rad));
-        var box = getBoundingBox().deflate(0.15, 0.0, 0.15).move(forward.scale(0.55));
-        int minX = Mth.floor(box.minX);
-        int maxX = Mth.floor(box.maxX);
-        int minY = Mth.floor(getY());
-        int maxY = Mth.floor(getY() + 1.0);
-        int minZ = Mth.floor(box.minZ);
-        int maxZ = Mth.floor(box.maxZ);
-        var pos = new BlockPos.MutableBlockPos();
-        for (int x = minX; x <= maxX; x++) {
-            for (int y = minY; y <= maxY; y++) {
-                for (int z = minZ; z <= maxZ; z++) {
-                    pos.set(x, y, z);
-                    BlockState state = server.getBlockState(pos);
-                    if (state.isAir() || state.hasBlockEntity() || !state.is(PufferfishChariots.CRUSHABLE_BLOCKS)) continue;
-                    if (!allowLeaves && state.is(BlockTags.LEAVES)) continue;
-                    if (!server.mayInteract(driver, pos)) continue;
-                    server.destroyBlock(pos, true, driver);
-                }
-            }
-        }
     }
 
     /// Shares experience orbs picked up by the driver with awakened and Mending wheels.
@@ -1309,14 +1013,8 @@ public final class PufferfishChariot extends VehicleEntity {
         }
     }
 
-    /// Returns whether the target entity may be damaged or repelled by chariot combat.
-    private boolean isValidCombatTarget(LivingEntity entity, @Nullable LivingEntity driver) {
-        return entity.getVehicle() != this
-                && org.glavo.mcmod.pufferfish.PufferfishTargetPredicates.canAreaHarm(entity, driver);
-    }
-
     /// Returns whether the target is still inside its recent ramming cooldown window.
-    private boolean isOnRamCooldown(LivingEntity entity) {
+    boolean isOnRamCooldown(LivingEntity entity) {
         var expiry = ramCooldowns.get(entity.getUUID());
         return expiry != null && expiry > tickCount;
     }
@@ -1327,7 +1025,7 @@ public final class PufferfishChariot extends VehicleEntity {
     }
 
     /// Picks the next occupied wheel slot in round-robin order for balanced wear distribution.
-    private int nextOccupiedSlot() {
+    int nextOccupiedSlot() {
         for (int offset = 0; offset < WHEEL_COUNT; offset++) {
             int slot = (ramWearCursor + offset) % WHEEL_COUNT;
             if (!wheelRaw(slot).isEmpty()) {
@@ -1361,7 +1059,7 @@ public final class PufferfishChariot extends VehicleEntity {
     }
 
     /// Returns a copy of the first wheel matching the supplied predicate, or empty if none matches.
-    private ItemStack firstMatchingWheel(java.util.function.Predicate<ItemStack> predicate) {
+    ItemStack firstMatchingWheel(java.util.function.Predicate<ItemStack> predicate) {
         for (int i = 0; i < WHEEL_COUNT; i++) {
             var stack = wheelRaw(i);
             if (!stack.isEmpty() && predicate.test(stack)) return stack.copy();

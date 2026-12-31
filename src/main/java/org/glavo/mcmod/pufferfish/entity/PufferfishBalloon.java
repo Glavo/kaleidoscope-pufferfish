@@ -15,7 +15,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.DamageTypeTags;
-import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -28,7 +27,6 @@ import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Leashable;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.animal.Cat;
 import net.minecraft.world.entity.animal.Pufferfish;
@@ -59,7 +57,6 @@ import org.glavo.mcmod.pufferfish.PufferfishItems;
 import org.glavo.mcmod.pufferfish.PufferfishPlease;
 import org.glavo.mcmod.pufferfish.PufferfishPumpBlockEntity;
 import org.glavo.mcmod.pufferfish.PufferfishPumpItem;
-import org.glavo.mcmod.pufferfish.PufferfishWindBurst;
 import org.glavo.mcmod.pufferfish.weather.PufferfishWeather;
 import org.glavo.mcmod.pufferfish.weather.PufferfishWeatherType;
 import org.jetbrains.annotations.NotNullByDefault;
@@ -111,7 +108,7 @@ public final class PufferfishBalloon extends VehicleEntity implements Leashable 
     /// Whether the pilot has already seen the control hint during this mount session.
     private boolean flightHintShown;
     /// Cached previous ground/water state for soft landing audio.
-    private boolean wasSupported;
+    boolean wasSupported;
     /// Remote client interpolation state.
     private final VehicleInterpolation interpolation = new VehicleInterpolation();
     /// Smoothed pendulum roll angle for rendering.
@@ -125,19 +122,19 @@ public final class PufferfishBalloon extends VehicleEntity implements Leashable 
     /// Smoothly tracked yaw angular velocity.
     private float yawVelocity;
     /// Client input forward flag.
-    private boolean inputForward;
+    boolean inputForward;
     /// Client input backward flag.
-    private boolean inputBack;
+    boolean inputBack;
     /// Client input left turn flag.
-    private boolean inputLeft;
+    boolean inputLeft;
     /// Client input right turn flag.
-    private boolean inputRight;
+    boolean inputRight;
     /// Client input ascend (Space) flag.
-    private boolean inputAscend;
+    boolean inputAscend;
     /// Client input descend (Sprint/Ctrl) flag.
-    private boolean inputDescend;
+    boolean inputDescend;
     /// Cooldown preventing heavy-balloon groan spam when holding Space on land.
-    private int heavyGroanCooldown;
+    int heavyGroanCooldown;
     /// Game time of the last accepted manual pump stroke against this balloon.
     private long lastPumpTick = Long.MIN_VALUE;
 
@@ -172,7 +169,7 @@ public final class PufferfishBalloon extends VehicleEntity implements Leashable 
     }
 
     /// Returns the raw synchronized stack without copying for internal read-only checks.
-    private ItemStack balloonFishRaw() {
+    ItemStack balloonFishRaw() {
         return entityData.get(BALLOON_FISH);
     }
 
@@ -777,166 +774,18 @@ public final class PufferfishBalloon extends VehicleEntity implements Leashable 
 
     /// Simulates air buoyancy, ceiling limits, heavy bathyscaphe diving, mooring, and weather winds.
     private void tickPhysics() {
-        var driver = getControllingPassenger();
-        boolean driven = driver != null && specs.equipped();
-        if (!driven) {
-            inputForward = false;
-            inputBack = false;
-            inputLeft = false;
-            inputRight = false;
-            inputAscend = false;
-            inputDescend = false;
-        }
+        BalloonFlightPhysics.tick(this);
+    }
 
-        // Smooth yaw turning.
+    /// Updates smoothed yaw velocity from the current left and right steering flags.
+    void updateSteeringYaw() {
         float turnInput = (inputLeft ? -1.0F : 0.0F) + (inputRight ? 1.0F : 0.0F);
         yawVelocity = Mth.lerp(0.28F, yawVelocity, turnInput * (specs.heavy() && !isInWater() ? 1.5F : 3.4F));
         setYRot(getYRot() + yawVelocity);
-
-        var vel = getDeltaMovement();
-        double vx = vel.x;
-        double vy = vel.y;
-        double vz = vel.z;
-        boolean inWater = isInWater();
-
-        // Tethered harbor mooring keeps the balloon bobbing softly above its anchor point.
-        @Nullable var leashHolder = isLeashed() ? getLeashHolder() : null;
-        if (leashHolder != null && leashHolder.level() == level()) {
-            var anchor = leashHolder.position();
-            double targetY = specs.equipped() && !specs.heavy() ? anchor.y + 3.6 + Math.sin(tickCount * 0.06) * 0.35 : anchor.y;
-            double dx = anchor.x - getX();
-            double dz = anchor.z - getZ();
-            double horiz = Math.hypot(dx, dz);
-            if (horiz > 2.2) {
-                double pull = Math.min(0.08, (horiz - 2.2) * 0.03);
-                vx += (dx / horiz) * pull;
-                vz += (dz / horiz) * pull;
-            }
-            if (specs.equipped() && !specs.heavy()) {
-                vy = Mth.lerp(0.14, vy, (targetY - getY()) * 0.12);
-            } else {
-                vy -= 0.04;
-            }
-            vx *= 0.85;
-            vz *= 0.85;
-        } else if (!specs.equipped()) {
-            // Empty basket drops swiftly in air and floats gently on water.
-            if (inWater) {
-                double depth = getFluidHeight(FluidTags.WATER);
-                vy = depth > 0.25 ? vy + 0.08 : Math.max(vy, 0.0);
-                vy *= 0.72;
-                fallDistance = 0.0F;
-            } else {
-                vy -= 0.055;
-            }
-            vx *= 0.88;
-            vz *= 0.88;
-        } else if (specs.heavy()) {
-            // Heavy bathyscaphe easter egg: grounded in air, agile submarine underwater.
-            if (inWater) {
-                double vTarget = inputAscend ? specs.underwaterClimbSpeed()
-                        : inputDescend ? -specs.underwaterClimbSpeed() : 0.0;
-                vy = Mth.lerp(0.22, vy, vTarget);
-                fallDistance = 0.0F;
-            } else {
-                vy -= 0.08;
-                if (inputAscend && onGround() && heavyGroanCooldown <= 0) {
-                    heavyGroanCooldown = 25;
-                    level().playSound(null, blockPosition(), SoundEvents.PUFFER_FISH_BLOW_OUT, SoundSource.PLAYERS, 0.75F, 0.45F);
-                    vy = 0.05;
-                }
-            }
-        } else {
-            // Standard buoyant pufferfish hot-air balloon.
-            double speedMult = PufferfishBalloonConfig.value(PufferfishBalloonConfig.ASCEND_SPEED_MULTIPLIER);
-            double pressureMult = 1.0 + 0.18 * pressure();
-            double thermalMult = specs.netherite() && entityData.get(OVER_THERMAL_HEAT)
-                    && PufferfishBalloonConfig.value(PufferfishBalloonConfig.NETHER_THERMAL_BONUS_ENABLED) ? 1.25 : 1.0;
-            int maxAlt = specs.maxAltitude(level(), PufferfishBalloonConfig.value(PufferfishBalloonConfig.CEILING_OFFSET));
-            double climbRate = specs.climbSpeed() * speedMult * pressureMult * thermalMult;
-            double descendRate = Math.max(0.14, specs.climbSpeed() * 1.15) * speedMult;
-
-            if (inWater) {
-                double depth = getFluidHeight(FluidTags.WATER);
-                double floatTarget = inputAscend ? Math.max(0.16, climbRate) : (depth > 0.25 ? 0.12 : 0.0);
-                vy = Mth.lerp(0.24, vy, floatTarget);
-                fallDistance = 0.0F;
-            } else if (inputAscend && getY() < maxAlt && climbRate > 0.0) {
-                vy = Mth.lerp(0.22, vy, climbRate);
-                fallDistance = 0.0F;
-            } else if (inputDescend) {
-                vy = Mth.lerp(0.22, vy, -descendRate);
-                if (specs.windBurstLevel() > 0) fallDistance = 0.0F;
-            } else {
-                double drift = switch (specs.deflationStage()) {
-                    case 2 -> -0.015;
-                    case 3 -> -0.06;
-                    default -> 0.0;
-                };
-                vy = Mth.lerp(0.18, vy, drift);
-                if (getY() > maxAlt && vy > 0.0) vy = 0.0;
-            }
-        }
-
-        // Horizontal flight thrust.
-        double rad = getYRot() * Mth.DEG_TO_RAD;
-        double fwdX = -Mth.sin((float) rad);
-        double fwdZ = Mth.cos((float) rad);
-        if (driven && !isLeashed()) {
-            double hMult = PufferfishBalloonConfig.value(PufferfishBalloonConfig.SPEED_MULTIPLIER);
-            double pressureMult = 1.0 + 0.10 * pressure();
-            double thermalMult = specs.netherite() && entityData.get(OVER_THERMAL_HEAT)
-                    && PufferfishBalloonConfig.value(PufferfishBalloonConfig.NETHER_THERMAL_BONUS_ENABLED) ? 1.25 : 1.0;
-            double weatherMult = specs.radiant()
-                    && PufferfishWeather.isActive(level(), PufferfishWeatherType.STARLIGHT_TIDE) ? 1.15 : 1.0;
-            double baseSpeed = specs.heavy() && inWater ? specs.underwaterHorizontalSpeed() : specs.horizontalSpeed();
-            double topSpeed = baseSpeed * hMult * pressureMult * thermalMult * weatherMult;
-            if (inputForward) {
-                vx += fwdX * topSpeed * 0.24;
-                vz += fwdZ * topSpeed * 0.24;
-            } else if (inputBack) {
-                vx -= fwdX * topSpeed * 0.18;
-                vz -= fwdZ * topSpeed * 0.18;
-            }
-            double hSpeed = Math.hypot(vx, vz);
-            if (hSpeed > topSpeed && topSpeed > 0.0) {
-                double scale = topSpeed / hSpeed;
-                vx *= scale;
-                vz *= scale;
-            }
-        }
-        vx *= 0.88;
-        vz *= 0.88;
-
-        // Abyssal Squall crosswinds buffet light balloons at high altitude.
-        if (!specs.windStable() && specs.equipped() && !inWater && !isLeashed()
-                && getY() > BalloonSpecs.baseSeaLevel(level()) + 24
-                && PufferfishWeather.isActive(level(), PufferfishWeatherType.ABYSSAL_SQUALL)) {
-            double gust = Math.sin(tickCount * 0.04) * 0.025;
-            vx += gust;
-            vz += Math.cos(tickCount * 0.03) * 0.018;
-        }
-
-        if (specs.fireResistant()) {
-            clearFire();
-            for (var passenger : getPassengers()) passenger.clearFire();
-        }
-
-        updateValveState();
-        setDeltaMovement(vx, vy, vz);
-        move(MoverType.SELF, getDeltaMovement());
-
-        boolean supported = onGround() || inWater;
-        if (supported && !wasSupported && fallDistance > 2.5F && specs.windBurstLevel() > 0 && !level().isClientSide) {
-            PufferfishWindBurst.burst(this, balloonFishRaw(), position());
-            fallDistance = 0.0F;
-        }
-        if (supported) fallDistance = 0.0F;
-        wasSupported = supported;
     }
 
     /// Synchronizes the valve indicator used by the renderer and vent particles.
-    private void updateValveState() {
+    void updateValveState() {
         int next = inputDescend ? -1 : inputAscend && specs.equipped() && (!specs.heavy() || isInWater()) ? 1 : 0;
         if (entityData.get(VALVE_STATE) != next) {
             entityData.set(VALVE_STATE, next);
