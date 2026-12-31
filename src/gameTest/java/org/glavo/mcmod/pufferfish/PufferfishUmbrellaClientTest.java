@@ -49,6 +49,8 @@ public final class PufferfishUmbrellaClientTest {
 
     /// Exercises folded, partially open and extended geometry in both capture and live buffers.
     public static void verify(Minecraft minecraft) {
+        verifyRaisedSweep(minecraft);
+        verifyHandoff(minecraft);
         verifyPrediction(minecraft);
         verifyControls(minecraft);
         verifyShelter(minecraft);
@@ -234,6 +236,47 @@ public final class PufferfishUmbrellaClientTest {
         var pose = new PoseStack();
         renderer.applyForgeHandTransform(pose, player, player.getMainArm(), stack, 0.5F, equip, swing);
         return pose.last().pose();
+    }
+
+    /// The raised sweep travels above the aim line in both hands, including the heavy push.
+    private static void verifyRaisedSweep(Minecraft minecraft) {
+        for (var arm : HumanoidArm.values()) {
+            for (var variant : java.util.List.of(PufferfishVariant.NORMAL, PufferfishVariant.HEAVY, PufferfishVariant.RADIANT)) {
+                var player = new TestPlayer(minecraft);
+                player.setMainArm(arm);
+                player.setOnGround(true);
+                var stack = PufferfishUmbrellas.VARIANTS.get(variant).toStack();
+                new PufferfishUmbrellaState(true, 0).store(stack);
+                player.setItemInHand(InteractionHand.MAIN_HAND, stack);
+                var style = PufferfishUmbrellaStyle.of(variant.material());
+                var move = PufferfishUmbrellaMove.OPEN_SWEEP;
+                PufferfishUmbrellaPose.play(player, new UmbrellaActionPayload(player.getId(), style, move, (byte) 0, false));
+                for (int tick = 0; tick < move.duration(style); tick++, player.tickCount++) {
+                    var grip = wrist(player, 1, 0.5F);
+                    var center = grip.transformPosition(new org.joml.Vector3f(0, 0.82F, 0));
+                    // The lowest possible point of a circle swept by the spinning rim.
+                    double bottom = center.y - 1.04 * Math.hypot(grip.m01(), grip.m21());
+                    if (bottom < 0.03 || Math.abs(grip.m30()) < 0.16F) {
+                        throw new IllegalStateException("Open canopy obstructed the reticle: " + arm + ", " + style + ", " + tick);
+                    }
+                }
+            }
+        }
+    }
+
+    /// A quick follow-up begins at the previous frame, including its live grip rotation.
+    private static void verifyHandoff(Minecraft minecraft) {
+        var player = new TestPlayer(minecraft);
+        player.setOnGround(true);
+        player.setItemInHand(InteractionHand.MAIN_HAND, PufferfishUmbrellas.VARIANTS.get(PufferfishVariant.NORMAL).toStack());
+        PufferfishUmbrellaPose.play(player, new UmbrellaActionPayload(player.getId(), PufferfishUmbrellaStyle.RANGER,
+                PufferfishUmbrellaMove.COMBO_2, (byte) 0, false));
+        player.tickCount += 4;
+        var cut = wrist(player, 1, 0.6F);
+        PufferfishUmbrellaPose.predict(player, 0);
+        if (!cut.equals(wrist(player, 1, 0), 1.0E-5F)) throw new IllegalStateException("Interrupted stroke snapped to idle");
+        player.tickCount += 2;
+        if (cut.equals(wrist(player, 1, 0), 0.01F)) throw new IllegalStateException("Follow-up stayed frozen");
     }
 
     /// A delayed acknowledgement must neither repeat an attack nor replace a later click.

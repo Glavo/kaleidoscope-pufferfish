@@ -5,6 +5,7 @@ package org.glavo.mcmod.pufferfish.client;
 
 import java.util.EnumMap;
 import java.util.Map;
+import java.util.Objects;
 import java.util.WeakHashMap;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.HumanoidModel;
@@ -42,7 +43,12 @@ public final class PufferfishUmbrellaPose {
 
     /// Linear transition weights and residual shaft rotation at the last rendered time.
     @NotNullByDefault
-    private record Motion(float time, float open, float guard, float spin) {}
+    private record Motion(float time, float open, float guard, float spin, @Nullable Action action,
+                          UmbrellaMotionSample frame, @Nullable Transition transition) {}
+
+    /// The last wrist position before a cut was interrupted or corrected.
+    @NotNullByDefault
+    private record Transition(float time, UmbrellaMotionSample from) {}
 
     /// Client-side animation hooks only.
     private PufferfishUmbrellaPose() {}
@@ -117,14 +123,13 @@ public final class PufferfishUmbrellaPose {
         boolean spinning = player.getUsedItemHand() == hand && PufferfishUmbrellaItem.isSpinning(player, player.getItemInHand(hand));
         float dt = prior == null || now < prior.time ? 4 : now - prior.time;
         float fold = Mth.approach(prior == null ? 0 : prior.open, open ? 1 : 0, dt * 0.25F);
-        float guard = Mth.approach(prior == null ? 0 : prior.guard, spinning ? 1 : 0, dt * 0.33F);
+        @Nullable var action = main ? action(player) : null;
+        float guard = Mth.approach(prior == null ? 0 : prior.guard, spinning ? 1 : 0,
+                dt * (action == null ? 0.25F : 0.48F));
         float rate = item.style() == PufferfishUmbrellaStyle.TITAN ? 20 : 36;
         float spin = spinning ? rate * (player.getTicksUsingItem() + partial
                 - PufferfishUmbrellaConfig.value(PufferfishUmbrellaConfig.SPIN_HOLD_TICKS)) % 360
-                : prior == null || guard == 0 ? 0 : prior.spin + dt * rate * guard;
-        hands.put(arm, new Motion(now, fold, guard, spin));
-
-        @Nullable var action = main ? action(player) : null;
+                : prior == null || guard == 0 ? 0 : Mth.rotLerp(1 - guard / prior.guard, prior.spin, 0);
         var move = open ? PufferfishUmbrellaMove.OPEN_SWEEP : PufferfishUmbrellaMove.COMBO_1;
         // Only an untracked swing (e.g. mining) may use vanilla's six-tick animation.
         float progress = main && !player.isUsingItem() && !open ? swing : 0;
@@ -134,6 +139,16 @@ public final class PufferfishUmbrellaPose {
         }
         var frame = UmbrellaMotionSample.frame(UmbrellaMotionSample.ease(fold, 0, 1), item.style(), move, progress,
                 UmbrellaMotionSample.ease(guard, 0, 1), spin);
+        @Nullable Transition transition = prior == null || dt > 2 ? null : prior.transition;
+        if (prior != null && dt <= 2 && !Objects.equals(prior.action, action) && prior.frame.swingProgress() > 0) {
+            transition = new Transition(prior.time, prior.frame);
+        }
+        if (transition != null) {
+            float weight = UmbrellaMotionSample.ease(now - transition.time, 0, 1.7F);
+            if (weight < 1) frame = frame.blendFrom(transition.from, weight);
+            else transition = null;
+        }
+        hands.put(arm, new Motion(now, fold, guard, spin, action, frame, transition));
         FRAMES.put(stack, frame);
         return frame;
     }
@@ -163,19 +178,32 @@ public final class PufferfishUmbrellaPose {
             float guard = frame.guard();
             float aim = Mth.clamp(model.head.xRot, -1.25F, 1.25F);
             float rest = -0.94F + 0.1F * Mth.cos(player.walkAnimation.position(partial)) * player.walkAnimation.speed(partial);
-            float base = Mth.lerp(frame.open(), rest, -1.84F - 0.25F * glide);
-            arm.xRot = Mth.lerp(guard, Mth.lerp(reach, base, aim - Mth.HALF_PI) - 0.92F * frame.lift(),
+            float open = frame.open();
+            float base = Mth.lerp(open, rest, -1.84F - 0.25F * glide);
+            float target = Mth.lerp(open, aim - Mth.HALF_PI, 0.35F * aim - 1.37F);
+            float arc = frame.sweep();
+            float turn = model.body.yRot;
+            if (hand == InteractionHand.MAIN_HAND && (frame.swingProgress() > 0 || player.swingingArm == hand)) {
+                // Rotate both shoulder pivots with the waist instead of pulling the sword arm out of its socket.
+                turn = -sign * (0.39F * arc + 0.12F * frame.windup() - 0.24F * reach);
+                model.body.yRot = turn;
+                model.rightArm.x = -5 * Mth.cos(turn);
+                model.rightArm.z = 5 * Mth.sin(turn);
+                model.leftArm.x = -model.rightArm.x;
+                model.leftArm.z = -model.rightArm.z;
+            }
+            arm.xRot = Mth.lerp(guard, Mth.lerp(reach, base, target) - 0.55F * frame.lift(),
                     aim * 0.72F - 1.52F);
-            arm.yRot = sign * (0.10F + 0.12F * frame.open() + 0.16F * reach - 1.18F * frame.sweep());
-            arm.zRot = sign * (0.35F * frame.sweep() + 0.12F * guard);
-            arm.z -= 2.5F * reach + 1.4F * guard;
+            arm.yRot = Mth.lerp(guard, turn + sign * (0.10F + 0.12F * open + 0.06F * reach - 0.7F * arc),
+                    sign * 0.19F);
+            arm.zRot = sign * (0.23F * arc + 0.12F * guard);
             if (hand == InteractionHand.MAIN_HAND && player.getOffhandItem().isEmpty()) {
                 var free = right ? model.leftArm : model.rightArm;
-                float balance = Math.max(guard, Math.max(frame.strike(), frame.windup()));
+                float balance = Math.max(guard, Math.min(1, frame.strike() + frame.windup() + 0.52F * Math.abs(arc)));
                 boolean heavy = frame.style() == PufferfishUmbrellaStyle.TITAN;
-                free.xRot = Mth.lerp(balance, free.xRot, heavy ? -1.34F : -0.65F - 0.35F * frame.sweep());
-                free.yRot = Mth.lerp(balance, free.yRot, sign * (heavy ? -0.52F : 0.68F));
-                free.zRot = Mth.lerp(balance, free.zRot, sign * (heavy ? 0.18F : 0.83F));
+                free.xRot = Mth.lerp(balance, free.xRot, heavy ? -1.28F : -0.45F - 0.62F * arc + 0.31F * reach);
+                free.yRot = Mth.lerp(balance, free.yRot, turn + sign * (heavy ? -0.52F : 0.48F));
+                free.zRot = Mth.lerp(balance, free.zRot, sign * (heavy ? 0.18F : 0.76F + 0.36F * reach));
             }
         }
     }

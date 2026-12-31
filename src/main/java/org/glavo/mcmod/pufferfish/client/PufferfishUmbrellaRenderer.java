@@ -42,7 +42,7 @@ public final class PufferfishUmbrellaRenderer extends BlockEntityWithoutLevelRen
         var frame = PufferfishUmbrellaPose.sample(player, arm, stack, partial, swing);
         float side = arm == HumanoidArm.RIGHT ? 1 : -1;
         float reach = frame.reach();
-        float arc = frame.sweep();
+        float arc = frame.sweep() * (frame.sweep() > 0 ? 0.82F : 1);
         float guard = frame.guard();
         float open = frame.open();
         boolean heavy = frame.style() == PufferfishUmbrellaStyle.TITAN;
@@ -50,16 +50,27 @@ public final class PufferfishUmbrellaRenderer extends BlockEntityWithoutLevelRen
         float lower = player.getItemInHand(arm == player.getMainArm() ? net.minecraft.world.InteractionHand.MAIN_HAND
                 : net.minecraft.world.InteractionHand.OFF_HAND).is(stack.getItem()) ? 0 : equip * 0.28F;
         float breath = 0.012F * Mth.sin((player.tickCount + partial) * 0.23F);
-        float x = 0.48F - 0.23F * reach + 0.42F * arc;
-        float y = -0.4F + 0.20F * reach + 0.19F * open + 0.26F * frame.lift() - lower;
-        // Offset the shield to keep the reticle clear during a sustained guard.
+        float windup = frame.windup();
+        float strike = frame.strike();
+        float lift = frame.lift();
+        float rest = open * (1 - strike);
+        // A folded blade crosses the aim line. A raised canopy skims the top edge of the view.
+        float x = Mth.lerp(open, 0.47F - 0.14F * reach + 0.28F * arc + 0.26F * frame.flashOpen(),
+                0.4F - 0.10F * reach + 0.15F * arc);
+        float y = Mth.lerp(open, -0.4F - 0.215F * reach + 0.16F * lift - 0.21F * frame.flashOpen(),
+                -0.23F - 0.05F * strike + 0.06F * windup - 0.05F * arc);
+        float z = Mth.lerp(open, -0.58F - 0.52F * reach, -0.52F - 0.17F * reach);
+        float yaw = Mth.lerp(open, 15 - 29 * arc - 9 * frame.flashOpen(), -15 * arc);
+        float pitch = Mth.lerp(open, -49 - 14 * reach + 16 * lift - 9 * frame.flashOpen(),
+                -4 - (heavy ? 15 : 12) * strike + 5 * lift);
+        float roll = Mth.lerp(open, (frame.style() == PufferfishUmbrellaStyle.PHANTOM ? -19 : -10) * arc
+                + 6 * lift, 6 - 15 * arc);
         pose.translate(side * Mth.lerp(guard, x, heavy ? 0.46F : 0.52F),
-                Mth.lerp(guard, y, (heavy ? -0.36F : -0.26F) + breath), -0.58F - 0.48F * reach - 0.18F * guard);
-        pose.mulPose(Axis.YP.rotationDegrees(side * (12 * (1 - open) - 45 * arc - 17 * guard)));
-        pose.mulPose(Axis.XP.rotationDegrees(-33 * reach - 45 * open * frame.strike()
-                + 38 * frame.lift() - (heavy ? 77 : 67) * guard));
-        float flourish = frame.style() == PufferfishUmbrellaStyle.PHANTOM ? 28 : 12;
-        pose.mulPose(Axis.ZP.rotationDegrees(side * (flourish * arc + 8 * frame.lift() - 7 * guard)));
+                Mth.lerp(guard, y - lower + rest * breath, (heavy ? -0.36F : -0.26F) + breath),
+                Mth.lerp(guard, z, -0.76F));
+        pose.mulPose(Axis.YP.rotationDegrees(side * Mth.lerp(guard, yaw, -17)));
+        pose.mulPose(Axis.XP.rotationDegrees(Mth.lerp(guard, pitch, heavy ? -82 : -72)));
+        pose.mulPose(Axis.ZP.rotationDegrees(side * Mth.lerp(guard, roll, -7)));
         return true;
     }
 
@@ -97,18 +108,18 @@ public final class PufferfishUmbrellaRenderer extends BlockEntityWithoutLevelRen
         try {
             pose.translate(0.5, 0.5, 0.5);
             if (context.firstPerson()) {
-                pose.mulPose(Axis.XP.rotationDegrees(Mth.lerp(open, -48, -5)));
                 // Foreshorten the raised guard in the camera view so its rim clears the reticle.
-                float width = 1 - 0.35F * frame.guard();
+                float width = 1 - 0.35F * frame.guard() - 0.44F * frame.flashOpen();
                 pose.scale(width, 1, width);
             } else if (context == ItemDisplayContext.THIRD_PERSON_LEFT_HAND || context == ItemDisplayContext.THIRD_PERSON_RIGHT_HAND) {
-                // The item layer already flips the hand around Y and rotates it by -90 degrees.
-                float reach = frame.reach();
-                pose.translate(0, 0, -0.35F * reach);
-                pose.mulPose(Axis.XP.rotationDegrees(Mth.lerp(open, -28, 1) - 62 * reach
-                        - 92 * frame.guard() - 55 * open * frame.strike()));
-                pose.mulPose(Axis.ZP.rotationDegrees(24 * frame.sweep()
-                        + (context == ItemDisplayContext.THIRD_PERSON_RIGHT_HAND ? 11 : -11) * open * (1 - frame.guard())));
+                // The item layer has already positioned the grip in the palm and mirrored the arm.
+                float side = context == ItemDisplayContext.THIRD_PERSON_RIGHT_HAND ? 1 : -1;
+                float folded = -29 - 61 * frame.strike() + 14 * frame.windup();
+                float raised = 1 - (frame.style() == PufferfishUmbrellaStyle.TITAN ? 59 : 45) * frame.strike();
+                float pitch = Mth.lerp(frame.guard(), Mth.lerp(open, folded, raised), -88);
+                float roll = Mth.lerp(open, -11 * frame.sweep(), 11 - 19 * frame.sweep());
+                pose.mulPose(Axis.XP.rotationDegrees(pitch));
+                pose.mulPose(Axis.ZP.rotationDegrees(side * roll * (1 - frame.guard())));
             } else {
                 boolean gui = context == ItemDisplayContext.GUI;
                 float scale = (gui ? 1.0F : 0.76F) * Mth.lerp(open, 0.76F, 0.41F);

@@ -16,6 +16,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import org.glavo.mcmod.pufferfish.PufferfishMaterial;
 import org.glavo.mcmod.pufferfish.umbrella.PufferfishUmbrellaItem;
+import org.glavo.mcmod.pufferfish.umbrella.PufferfishUmbrellaState;
 import org.glavo.mcmod.pufferfish.umbrella.PufferfishUmbrellaStyle;
 import org.jetbrains.annotations.NotNullByDefault;
 import org.jetbrains.annotations.Nullable;
@@ -115,7 +116,7 @@ final class PufferfishUmbrellaEffects {
         float peak = UmbrellaMotionSample.apex(cue.style());
         int apex = Math.round(peak * action.durationTicks());
         if (age == 1) {
-            var sound = cue.empowered() ? SoundEvents.AMETHYST_BLOCK_CHIME
+            var sound = move == RIPOSTE ? SoundEvents.AMETHYST_BLOCK_CHIME
                     : heavy ? SoundEvents.MACE_SMASH_AIR : SoundEvents.PLAYER_ATTACK_SWEEP;
             level.playLocalSound(player, sound, SoundSource.PLAYERS, move == LIGHT_POKE ? 0.22F : 0.55F,
                     heavy ? 0.68F : cue.style() == PufferfishUmbrellaStyle.PHANTOM ? 1.5F : 1.13F);
@@ -134,18 +135,21 @@ final class PufferfishUmbrellaEffects {
                 level.addParticle(ParticleTypes.SMALL_GUST, impact.x, impact.y + 0.35, impact.z, 0, 0, 0);
             }
         }
-        int begin = Math.max(0, apex - 2);
+        boolean raised = move == OPEN_SWEEP || move == LIGHT_POKE && PufferfishUmbrellaState.of(player.getMainHandItem()).open();
+        int begin = Math.max(1, apex - 2);
         if (age < begin || age >= apex + 2) return;
         int samples = move == LIGHT_POKE ? 2 : cue.empowered() ? 8 : 5;
         for (int k = 0; k < samples; k++) {
             double t = (age - begin + (double) k / samples) / (apex + 2 - begin);
             Vec3 offset;
-            if (move == COMBO_2 || move == OPEN_SWEEP || move == AIR_VAULT && !heavy) {
-                double sweep = move == OPEN_SWEEP ? 140 : heavy ? 150 : 120;
-                double angle = Math.toRadians((0.5 - t) * sweep) * (heavy ? -1 : 1);
-                double rise = move == OPEN_SWEEP ? 0.08 : move == AIR_VAULT ? 1.7 : 1.15;
-                offset = forward.scale(Math.cos(angle) * 2.25).add(side.scale(Math.sin(angle) * 2.25))
-                        .add(up.scale((t - 0.5) * rise * (heavy ? -1 : 1)));
+            if (raised || move == COMBO_2 || move == AIR_VAULT && !heavy) {
+                double sweep = raised ? (move == LIGHT_POKE ? 44 : 140) : heavy ? 150 : 120;
+                double angle = Math.toRadians((0.5 - t) * sweep) * (heavy || move == AIR_VAULT ? -1 : 1);
+                double height = raised ? 0.50 - 0.32 * Math.sin(Math.PI * t)
+                        : (t - 0.5) * (move == AIR_VAULT ? 1.7 : 1.15) * (heavy ? -1 : 1);
+                double radius = raised ? 1.85 : 2.25;
+                offset = forward.scale(Math.cos(angle) * radius).add(side.scale(Math.sin(angle) * radius))
+                        .add(up.scale(height));
             } else if (heavy && (move.finisher() || move == AIR_VAULT)) {
                 offset = forward.scale(0.8 + t * 1.5).add(up.scale(1.15 - 2.3 * t));
             } else {
@@ -156,7 +160,7 @@ final class PufferfishUmbrellaEffects {
             }
             var point = grip.add(offset);
             level.addParticle(dust(material, k), point.x, point.y, point.z, 0, 0, 0);
-            if (cue.empowered()) {
+            if (move == RIPOSTE) {
                 var other = point.add(side.scale(-2 * offset.dot(side)));
                 level.addParticle(WIND, other.x, other.y + 0.13, other.z, 0, 0, 0);
             }

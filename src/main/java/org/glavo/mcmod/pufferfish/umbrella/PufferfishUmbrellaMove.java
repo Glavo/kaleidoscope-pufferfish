@@ -10,19 +10,19 @@ import org.jetbrains.annotations.NotNullByDefault;
 @NotNullByDefault
 public enum PufferfishUmbrellaMove {
     /// A quick jab that preserves combo progress.
-    LIGHT_POKE(4, 5, 1, 1),
+    LIGHT_POKE(6, 7, 1, 1),
     /// Opening thrust or shield-breaking push.
-    COMBO_1(7, 10, 1, 1),
+    COMBO_1(10, 16, 1, 1),
     /// Rising cut or descending heavy sweep.
-    COMBO_2(9, 13, 1, 1.05F),
+    COMBO_2(11, 17, 1, 1.05F),
     /// Spinning pierce or crushing impact.
-    COMBO_3(11, 15, 1.15F, 1.25F),
+    COMBO_3(12, 19, 1.15F, 1.25F),
     /// Damage is already reduced by the open stance attribute.
-    OPEN_SWEEP(8, 11, 1, 1),
+    OPEN_SWEEP(11, 17, 1, 1),
     /// Aerial counter or a heavy downward smash with its own vanilla bonus.
-    AIR_VAULT(9, 12, 1.05F, 1),
+    AIR_VAULT(10, 16, 1.05F, 1),
     /// A charged counterattack that consumes wind.
-    RIPOSTE(12, 15, 1.30F, 1.35F),
+    RIPOSTE(12, 19, 1.30F, 1.35F),
     /// A brief wind ring with no weapon swing.
     WIND_READY(1, 1, 1, 1);
 
