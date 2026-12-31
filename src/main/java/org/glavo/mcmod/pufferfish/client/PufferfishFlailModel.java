@@ -87,10 +87,11 @@ public final class PufferfishFlailModel {
     /// Renders the fish body and its matching aura at the same scale.
     public void renderHead(ItemStack stack, PoseStack pose, MultiBufferSource buffers, int light, int overlay, float age, float pressure, float scale) {
         renderBody(stack, pose, buffers, light, overlay, age, pressure, scale);
-        if (PufferfishItems.isRadiant(stack)) {
+        if (PufferfishItems.isRadiant(stack) || PufferfishItems.isVoid(stack)) {
             pose.pushPose();
             pose.scale(0.8F * scale, -0.8F * scale, -0.8F * scale);
-            RadiantPufferfishVisuals.renderCentered(pose, buffers, overlay);
+            if (PufferfishItems.isVoid(stack)) VoidPufferfishVisuals.renderCentered(pose, buffers, overlay);
+            else RadiantPufferfishVisuals.renderCentered(pose, buffers, overlay);
             pose.popPose();
         }
     }

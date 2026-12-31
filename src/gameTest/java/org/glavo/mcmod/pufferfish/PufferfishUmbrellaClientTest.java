@@ -48,6 +48,10 @@ public final class PufferfishUmbrellaClientTest {
                 if (capture.count() == 0 || capture.bounds().getXsize() <= width) {
                     throw new IllegalStateException("Umbrella did not unfold: " + variant + " at " + open);
                 }
+                if (variant == PufferfishVariant.VOID && capture.count(net.minecraft.client.renderer.RenderType.entityTranslucentEmissive(
+                        net.minecraft.resources.ResourceLocation.withDefaultNamespace("textures/particle/flash.png"))) == 0) {
+                    throw new IllegalStateException("Missing void canopy sparks");
+                }
                 width = capture.bounds().getXsize();
                 // Only the live source provides the dedicated simultaneous glint buffer.
                 stack.set(net.minecraft.core.component.DataComponents.ENCHANTMENT_GLINT_OVERRIDE, sample == 1);

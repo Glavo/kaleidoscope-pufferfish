@@ -73,6 +73,7 @@ public final class PufferfishChariotClientTest {
 
         // Also exercise a real BufferSource to catch BufferBuilder lifecycle regressions.
         var bufferSource = minecraft.renderBuffers().bufferSource();
+        chariot.setWheel(PufferfishChariot.FRONT_LEFT, PufferfishItems.VOID.toStack());
         var realPose = new PoseStack();
         chariotRenderer.render(chariot, 35.0F, 0.5F, realPose, bufferSource, LightTexture.FULL_BRIGHT);
         bufferSource.endBatch();

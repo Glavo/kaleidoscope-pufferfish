@@ -30,7 +30,7 @@ public final class PufferfishHeadRenderer {
     }
 
     public void render(ModelPart head, PoseStack pose, MultiBufferSource buffers, int light,
-            LivingEntity wearer, float ageInTicks, net.minecraft.world.item.ItemStack stack, boolean radiantEffects) {
+            LivingEntity wearer, float ageInTicks, net.minecraft.world.item.ItemStack stack, boolean renderEffects) {
         var texture = PufferfishTextures.entity(stack);
         pose.pushPose();
         if (wearer.isBaby()) {
@@ -46,7 +46,10 @@ public final class PufferfishHeadRenderer {
         model.setupAnim(wearer, 0.0F, 0.0F, ageInTicks, 0.0F, 0.0F);
         model.renderToBuffer(pose, buffers.getBuffer(RenderType.entityCutoutNoCull(texture)), light,
                 LivingEntityRenderer.getOverlayCoords(wearer, 0.0F));
-        if (radiantEffects) RadiantPufferfishVisuals.render(stack, pose, buffers, LivingEntityRenderer.getOverlayCoords(wearer, 0.0F));
+        if (renderEffects) {
+            RadiantPufferfishVisuals.render(stack, pose, buffers, LivingEntityRenderer.getOverlayCoords(wearer, 0.0F));
+            VoidPufferfishVisuals.render(stack, pose, buffers, LivingEntityRenderer.getOverlayCoords(wearer, 0.0F));
+        }
         pose.popPose();
     }
 

@@ -54,6 +54,10 @@ public final class PufferfishFlailClientTest {
                     bodies.remove(RenderType.entityTranslucentEmissive(org.glavo.mcmod.pufferfish.client.PufferfishTextures.radiantGlow()));
                     bodies.remove(RenderType.entityTranslucentEmissive(ResourceLocation.withDefaultNamespace("textures/particle/flash.png")));
                 }
+                if (PufferfishItems.isVoid(stack) && !bodies.remove(RenderType.entityTranslucentEmissive(
+                        ResourceLocation.withDefaultNamespace("textures/particle/flash.png")))) {
+                    throw new IllegalStateException("Missing void flail sparks: " + context);
+                }
                 if (capture.vertices < 300 || bodies.size() != 3 || !pose.clear()) {
                     throw new IllegalStateException("Flail head, grip, or chain failed to render: " + context);
                 }
@@ -71,9 +75,9 @@ public final class PufferfishFlailClientTest {
             worn.setDamageValue(worn.getMaxDamage() - 1);
             var before = new Capture();
             var after = new Capture();
-            headModel.renderHead(pristine, new PoseStack(), before, LIGHT, OverlayTexture.NO_OVERLAY, 0);
-            headModel.renderHead(worn, new PoseStack(), after, LIGHT, OverlayTexture.NO_OVERLAY, 0);
-            if (before.vertices != after.vertices || !PufferfishItems.isRadiant(pristine) && before.geometry != after.geometry) {
+            headModel.renderBody(pristine, new PoseStack(), before, LIGHT, OverlayTexture.NO_OVERLAY, 0, 0, 1);
+            headModel.renderBody(worn, new PoseStack(), after, LIGHT, OverlayTexture.NO_OVERLAY, 0, 0, 1);
+            if (before.vertices != after.vertices || before.geometry != after.geometry) {
                 throw new IllegalStateException("Worn flail changed its inflated head geometry");
             }
         }

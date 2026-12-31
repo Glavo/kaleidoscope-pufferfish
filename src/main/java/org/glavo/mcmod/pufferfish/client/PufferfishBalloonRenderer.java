@@ -104,6 +104,7 @@ public final class PufferfishBalloonRenderer extends EntityRenderer<PufferfishBa
             envelopeModel.renderToBuffer(pose, buffers.getBuffer(RenderType.entityCutoutNoCull(texture)),
                     packedLight, OverlayTexture.NO_OVERLAY, 0xFFFFFFFF);
             RadiantPufferfishVisuals.render(fish, pose, buffers, OverlayTexture.NO_OVERLAY);
+            VoidPufferfishVisuals.render(fish, pose, buffers, OverlayTexture.NO_OVERLAY);
             pose.popPose();
         }
 

@@ -78,11 +78,12 @@ public final class PufferfishUmbrellaRenderer extends BlockEntityWithoutLevelRen
                 pose.translate(-0.08 * open, -0.53, 0);
             }
             PufferfishUmbrellaModel.render(pose, buffers, light, overlay, item.variant, stack.hasFoil(), open);
-            if (item.variant.material() == PufferfishMaterial.RADIANT) {
+            if (item.variant.material() == PufferfishMaterial.RADIANT || item.variant.material() == PufferfishMaterial.VOID) {
                 pose.translate(0, 1.29 - 0.1 * open, 0);
                 float scale = 0.16F + 0.28F * open;
                 pose.scale(scale, scale, scale);
-                RadiantPufferfishVisuals.renderCentered(pose, buffers, overlay);
+                if (item.variant.material() == PufferfishMaterial.VOID) VoidPufferfishVisuals.renderCentered(pose, buffers, overlay);
+                else RadiantPufferfishVisuals.renderCentered(pose, buffers, overlay);
             }
         } finally {
             pose.popPose();

@@ -56,7 +56,7 @@ public final class PufferfishBalloonClientTest {
         var giant = new ItemStack(PufferfishItems.HEAVY.get());
         giant.set(PufferfishPlease.CULTIVATION.get(), new PufferfishCultivation(PufferfishLevel.LEVEL_7, 0.5, 0, 0));
 
-        for (var envelope : java.util.List.of(dyed, oxidized, radiant, giant)) {
+        for (var envelope : java.util.List.of(dyed, oxidized, radiant, giant, PufferfishItems.VOID.toStack())) {
             balloon.setBalloonFish(envelope);
             balloon.setPressure(envelope == radiant ? 4 : 0);
             var capture = renderAndVerifyPose(balloonRenderer, balloon);

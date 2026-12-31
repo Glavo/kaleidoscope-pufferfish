@@ -88,7 +88,7 @@ public final class PufferfishResourcesClientTest {
             var names = new java.util.ArrayList<String>();
             names.add("pufferfish_skin");
             for (var color : DyeColor.values()) names.add(PufferfishBlocks.skinName(color));
-            names.addAll(java.util.List.of("golden_pufferfish", "netherite_pufferfish_skin", "radiant_pufferfish_skin", "heavy_pufferfish_skin"));
+            names.addAll(java.util.List.of("golden_pufferfish", "netherite_pufferfish_skin", "radiant_pufferfish_skin", "void_pufferfish_skin", "heavy_pufferfish_skin"));
             for (var name : names) {
                 for (int stage = 0; stage <= 3; stage++) {
                     var id = PufferfishPlease.id("chopping_board/" + name + "/" + stage);
