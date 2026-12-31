@@ -356,6 +356,93 @@ public final class PufferfishUmbrellaGameTests {
         helper.assertTrue(!PufferfishUmbrellaCombat.hasMomentum(player) && Math.abs(front.getHealth() - 8.95) < 0.01
                 && far.hasEffect(MobEffects.WITHER) && far.hasEffect(MobEffects.GLOWING) && far.getHealth() < 20,
                 "Missing radiant riposte: " + front.getHealth() + ", " + far.getHealth());
+        player.setDeltaMovement(Vec3.ZERO);
+        stack.use(helper.getLevel(), player, InteractionHand.MAIN_HAND);
+        for (int i = 0; i < 16; i++) player.tick();
+        player.releaseUsingItem();
+        helper.assertTrue(!PufferfishUmbrellaCombat.hasMomentum(player), "A second charge bypassed wind recovery");
+        helper.succeed();
+    }
+
+    /// Equipping a different weapon and returning to the original stack must break the sequence.
+    @GameTest(template = "chariot_arena")
+    public static void umbrellaInterruptedSequence(GameTestHelper helper) {
+        var player = fighter(helper, PufferfishVariant.NORMAL);
+        var stack = player.getMainHandItem();
+        var side = helper.spawn(EntityType.CREEPER, new BlockPos(7, 6, 7));
+        draw(player);
+        player.attack(helper.spawn(EntityType.CREEPER, new BlockPos(6, 6, 7)));
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.STICK));
+        player.tick();
+        player.setItemInHand(InteractionHand.MAIN_HAND, stack);
+        draw(player);
+        player.attack(helper.spawn(EntityType.CREEPER, new BlockPos(6, 6, 7)));
+        helper.assertTrue(side.getHealth() == 20, "Switching weapons retained the second strike");
+        var canopy = PufferfishUmbrellas.VARIANTS.get(PufferfishVariant.NORMAL).toStack();
+        player.setItemInHand(InteractionHand.OFF_HAND, canopy);
+        player.setYRot(180);
+        canopy.use(helper.getLevel(), player, InteractionHand.OFF_HAND);
+        player.releaseUsingItem();
+        // Keep the gust facing away until the strike so it cannot damage the witness.
+        draw(player);
+        helper.assertTrue(side.getHealth() == 20, "The opening gust reached behind the player");
+        player.setYRot(0);
+        player.attack(helper.spawn(EntityType.CREEPER, new BlockPos(6, 6, 7)));
+        helper.assertTrue(side.getHealth() == 20, "Opening a canopy retained the second strike");
+        helper.succeed();
+    }
+
+    /// Charged copper chains through the first two cuts and discharges only at the finish.
+    @GameTest(template = "chariot_arena")
+    public static void umbrellaCopperDischarge(GameTestHelper helper) {
+        var player = fighter(helper, PufferfishVariant.COPPER.getFirst());
+        var stack = player.getMainHandItem();
+        new PufferfishUmbrellaState(false, PufferfishUmbrellaState.CHARGE).store(stack);
+        var behind = helper.spawn(EntityType.CREEPER, new BlockPos(6, 6, 5));
+        for (int index = 1; index <= 3; index++) {
+            var primary = helper.spawn(EntityType.CREEPER, new BlockPos(6, 6, 7));
+            draw(player);
+            player.attack(primary);
+            if (index < 3) {
+                helper.assertTrue(PufferfishUmbrellaState.of(stack).lightningChargeTicks() > 0
+                        && behind.getHealth() == 20, "Copper discharged early");
+            } else {
+                helper.assertTrue(!stack.has(PufferfishPlease.UMBRELLA_STATE)
+                        && Math.abs(primary.getHealth() - 10.25) < 0.01 && behind.getHealth() == 18.5F,
+                        "Invalid lightning strike or secondary arc");
+            }
+        }
+        helper.succeed();
+    }
+
+    /// A spin strengthens a heavy landing without extending the ordinary slam radius.
+    @GameTest(template = "chariot_arena")
+    public static void umbrellaHeavySpinLanding(GameTestHelper helper) {
+        var player = fighter(helper, PufferfishVariant.HEAVY);
+        var stack = equip(player, PufferfishVariant.HEAVY);
+        var enemy = helper.spawn(EntityType.CREEPER, new BlockPos(6, 6, 10));
+        PufferfishUmbrellaBehavior.fall(new LivingFallEvent(player, 5, 1));
+        helper.assertTrue(enemy.getHealth() == 20, "Ordinary slam reached a distant mob");
+        stack.use(helper.getLevel(), player, InteractionHand.OFF_HAND);
+        for (int tick = 0; tick < 6; tick++) player.tick();
+        player.setPos(Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(6, 6, 6))));
+        PufferfishUmbrellaBehavior.fall(new LivingFallEvent(player, 5, 1));
+        helper.assertTrue(Math.abs(enemy.getHealth() - 11) < 0.01, "Spin did not strengthen and widen the slam");
+        player.releaseUsingItem();
+        helper.succeed();
+    }
+
+    /// The radiant third cut pierces past ordinary reach without spending a parry.
+    @GameTest(template = "chariot_arena")
+    public static void umbrellaRadiantPierce(GameTestHelper helper) {
+        var player = fighter(helper, PufferfishVariant.RADIANT);
+        var far = helper.spawn(EntityType.CREEPER, new BlockPos(6, 6, 11));
+        for (int index = 1; index <= 3; index++) {
+            draw(player);
+            player.attack(helper.spawn(EntityType.CREEPER, new BlockPos(6, 6, 7)));
+            helper.assertTrue(far.hasEffect(MobEffects.GLOWING) == (index == 3)
+                    && far.hasEffect(MobEffects.WITHER) == (index == 3), "Radiant reach on strike " + index);
+        }
         helper.succeed();
     }
 

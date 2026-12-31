@@ -300,6 +300,33 @@ public final class VoidPufferfishGameTests {
         helper.succeed();
     }
 
+    /// A spinning void guard returns a shot towards its actual owner rather than along its incident ray.
+    @GameTest(template = "chariot_arena")
+    public static void umbrellaVoidReflection(GameTestHelper helper) {
+        var player = helper.makeMockPlayer(GameType.SURVIVAL);
+        player.setPos(helper.absolutePos(new BlockPos(5, 3, 5)).getCenter());
+        player.setNoGravity(true);
+        player.setYRot(0);
+        var stack = PufferfishUmbrellas.VARIANTS.get(PufferfishVariant.VOID).toStack();
+        new PufferfishUmbrellaState(true, 0).store(stack);
+        player.setItemInHand(InteractionHand.OFF_HAND, stack);
+        stack.use(helper.getLevel(), player, InteractionHand.OFF_HAND);
+        for (int tick = 0; tick < 6; tick++) player.tick();
+        var shooter = helper.spawn(EntityType.SKELETON, new BlockPos(8, 3, 9));
+        var arrow = new net.minecraft.world.entity.projectile.Arrow(EntityType.ARROW, helper.getLevel());
+        arrow.setOwner(shooter);
+        arrow.setPos(player.position().add(0, 0.3, 0.5));
+        arrow.setDeltaMovement(0, 0, -1);
+        var impact = new net.neoforged.neoforge.event.entity.ProjectileImpactEvent(arrow,
+                new net.minecraft.world.phys.EntityHitResult(player, arrow.position()));
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(impact);
+        var expected = shooter.getBoundingBox().getCenter().subtract(arrow.position()).normalize();
+        helper.assertTrue(impact.isCanceled() && arrow.getOwner() == player && arrow.getDeltaMovement().dot(expected) > 0.99
+                && PufferfishUmbrellaCombat.hasMomentum(player), "Void deflection missed the shooter");
+        player.releaseUsingItem();
+        helper.succeed();
+    }
+
     /// The full sprint blink requires a charged hit and continuous safe footing.
     @GameTest(template = "chariot_arena")
     public static void blinkThrust(GameTestHelper helper) {
