@@ -302,7 +302,7 @@ public final class PufferfishCommands {
         long value = cultivation == null ? 0 : property == Property.LEVEL ? cultivation.level().number() : cultivation.experience();
         if (PufferfishSkinBlock.isSkin(target.fish)) {
             if (property == Property.EXPERIENCE) throw RANK_ONLY.create(target.description());
-            value = target.fish.getOrDefault(PufferfishPlease.SKIN_LEVEL.get(), cultivation == null ? PufferfishLevel.LEVEL_0 : cultivation.level()).number();
+            value = target.fish.getOrDefault(PufferfishPlease.SKIN_LEVEL.get(), PufferfishLevel.LEVEL_0).number();
         }
         long result = value;
         source.sendSuccess(() -> Component.translatable("commands.pufferfish_please.query." + property.key,

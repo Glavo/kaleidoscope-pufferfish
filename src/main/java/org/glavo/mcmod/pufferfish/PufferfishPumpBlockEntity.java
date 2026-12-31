@@ -93,7 +93,7 @@ public final class PufferfishPumpBlockEntity extends BlockEntity {
             pressure = releaseTicks = 0;
             reachedHighPressure = false;
             if (player instanceof ServerPlayer serverPlayer) PufferfishAdvancements.INFLATE_PUFFERFISH.get().trigger(serverPlayer);
-        } else if (PufferfishItems.isPufferfish(fish)) {
+        } else if (!fish.isEmpty()) {
             if (++pressure >= org.glavo.mcmod.pufferfish.genetics.PufferfishGeneEffects.burstPressure(fish)) {
                 burst(server, player);
                 return true;
@@ -205,11 +205,10 @@ public final class PufferfishPumpBlockEntity extends BlockEntity {
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
         var storedFish = ItemStack.parseOptional(registries, tag.getCompound("Fish"));
-        // Previously inserted flails remain recoverable, but cannot be inflated.
-        fish = PufferfishItems.isWeapon(storedFish) ? storedFish.copyWithCount(1) : ItemStack.EMPTY;
+        fish = PufferfishItems.isPufferfish(storedFish) ? storedFish.copyWithCount(1) : ItemStack.EMPTY;
         var storedPump = ItemStack.parseOptional(registries, tag.getCompound("Pump"));
         pump = storedPump.is(PufferfishItems.PUMP.get()) ? storedPump.copyWithCount(1) : PufferfishItems.PUMP.toStack();
-        pressure = PufferfishItems.isPufferfish(fish) && !fish.isDamaged()
+        pressure = !fish.isEmpty() && !fish.isDamaged()
                 ? Math.clamp(tag.getInt("Pressure"), 0, BURST_PRESSURE - 1) : 0;
         releaseTicks = pressure == 0 ? 0 : Math.clamp(tag.getInt("ReleaseTicks"), 1, RELEASE_DELAY);
     }

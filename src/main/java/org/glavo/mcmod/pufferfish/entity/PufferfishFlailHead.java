@@ -206,7 +206,7 @@ public final class PufferfishFlailHead extends ThrowableItemProjectile {
     @Override
     public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
-        float saved = tag.contains("Charge") ? tag.getFloat("Charge") : 1;
+        float saved = tag.getFloat("Charge");
         charge = Float.isFinite(saved) ? Mth.clamp(saved, 0, 1) : 0;
         entityData.set(OFF_HAND, tag.getBoolean("OffHand"));
         entityData.set(RETURNING, tag.getBoolean("Returning"));

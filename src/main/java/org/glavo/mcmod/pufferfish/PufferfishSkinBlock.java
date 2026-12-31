@@ -51,7 +51,6 @@ public final class PufferfishSkinBlock extends FaceAttachedHorizontalDirectional
 
     /// Rank zero uses the ordinary stack representation; skins never store individual progression.
     public static void setLevel(ItemStack stack, PufferfishLevel level) {
-        stack.remove(PufferfishPlease.CULTIVATION.get());
         if (level == PufferfishLevel.LEVEL_0) stack.remove(PufferfishPlease.SKIN_LEVEL.get());
         else stack.set(PufferfishPlease.SKIN_LEVEL.get(), level);
     }

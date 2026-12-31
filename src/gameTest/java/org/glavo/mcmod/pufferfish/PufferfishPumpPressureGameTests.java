@@ -123,7 +123,7 @@ public final class PufferfishPumpPressureGameTests {
     }
 
     @GameTest(template = "empty")
-    public static void flailsAreRejectedAndPreviouslyStoredFlailsRemainRecoverable(GameTestHelper helper) {
+    public static void flailsAreRejectedByPump(GameTestHelper helper) {
         var pump = placed(helper, ItemStack.EMPTY);
         var player = helper.makeMockPlayer(GameType.SURVIVAL);
         var hit = new net.minecraft.world.phys.BlockHitResult(pump.getBlockPos().getCenter(), net.minecraft.core.Direction.UP, pump.getBlockPos(), false);
@@ -146,8 +146,8 @@ public final class PufferfishPumpPressureGameTests {
                 var restored = new PufferfishPumpBlockEntity(pump.getBlockPos(), pump.getBlockState());
                 restored.loadWithComponents(saved, helper.getLevel().registryAccess());
                 restored.setLevel(helper.getLevel());
-                helper.assertTrue(!restored.press(player) && restored.pressure() == 0
-                        && ItemStack.matches(restored.removeFish(), expected), "Stored flail was repaired or lost on recovery");
+                helper.assertTrue(restored.fish().isEmpty() && !restored.press(player) && restored.pressure() == 0,
+                        "Stored flail was not rejected on load");
             }
         }
         helper.succeed();

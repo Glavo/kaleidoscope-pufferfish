@@ -47,7 +47,7 @@ public final class AncientPufferfishTemplePiece extends StructurePiece {
         return Rotation.values()[(int) (seed >>> 5 & 3)];
     }
 
-    /// Old saves have no rotation field and retain the original north-facing approach.
+    /// Restores a saved temple piece along with its seed, guard flags and rotation.
     public AncientPufferfishTemplePiece(CompoundTag tag) {
         super(PufferfishRuins.TEMPLE_PIECE.get(), tag);
         seed = tag.getLong("DecorationSeed");
