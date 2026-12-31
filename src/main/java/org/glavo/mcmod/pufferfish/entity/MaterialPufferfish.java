@@ -384,6 +384,10 @@ public final class MaterialPufferfish extends Pufferfish {
             applyAttackEffect(target);
             if (kind() == PufferfishMobConfig.Kind.AMETHYST && getPuffState() > 0 && level() instanceof ServerLevel server) {
                 org.glavo.mcmod.pufferfish.AmethystResonance.trigger(server, blockPosition(), this);
+            } else if (kind() == PufferfishMobConfig.Kind.SCULK && level() instanceof ServerLevel server) {
+                org.glavo.mcmod.pufferfish.SculkPufferfishBehavior.sonarPulse(
+                        server, blockPosition(), this, org.glavo.mcmod.pufferfish.SculkPufferfishBehavior.DEFAULT_SONAR_RADIUS);
+                org.glavo.mcmod.pufferfish.SculkPufferfishBehavior.maybeInflictDarkness(target, this);
             }
             if (knockback > 0) target.knockback(knockback, getX() - target.getX(), getZ() - target.getZ());
             playSound(SoundEvents.PUFFER_FISH_STING, 1, 1);

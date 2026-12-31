@@ -64,6 +64,9 @@ public final class PufferfishRetaliation {
         if (wearer.level() instanceof ServerLevel server && hasMaterialEquipped(wearer, PufferfishMaterial.AMETHYST)) {
             AmethystResonance.trigger(server, wearer.blockPosition(), wearer);
         }
+        if (wearer.level() instanceof ServerLevel server && hasMaterialEquipped(wearer, PufferfishMaterial.SCULK)) {
+            SculkPufferfishBehavior.sonarPulse(server, wearer.blockPosition(), wearer, SculkPufferfishBehavior.DEFAULT_SONAR_RADIUS);
+        }
     }
 
     /// Returns whether the wearer has the given pufferfish material in head or body armor slots.

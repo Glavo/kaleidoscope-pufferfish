@@ -1282,6 +1282,10 @@ public final class PufferfishChariot extends VehicleEntity {
             if (!firstMatchingWheel(stack -> stack.is(PufferfishItems.AMETHYST.get())).isEmpty()) {
                 org.glavo.mcmod.pufferfish.AmethystResonance.trigger(server, blockPosition(), effectOwner);
             }
+            if (firstSculkWheelSlot() >= 0) {
+                org.glavo.mcmod.pufferfish.SculkPufferfishBehavior.sonarPulse(
+                        server, blockPosition(), effectOwner, org.glavo.mcmod.pufferfish.SculkPufferfishBehavior.DEFAULT_SONAR_RADIUS);
+            }
             if (wearSlot >= 0) {
                 damageWheel(server, wearSlot);
             }
@@ -1382,6 +1386,28 @@ public final class PufferfishChariot extends VehicleEntity {
             }
         }
         return -1;
+    }
+
+    /// Returns the first wheel slot holding a sculk pufferfish, or -1 if none is equipped.
+    public int firstSculkWheelSlot() {
+        for (int i = 0; i < WHEEL_COUNT; i++) {
+            if (wheelRaw(i).is(PufferfishItems.SCULK.get())) return i;
+        }
+        return -1;
+    }
+
+    /// Applies soul-devouring cultivation and Mending rewards to the specified sculk wheel while preserving pressure and wear.
+    public boolean awardSoulToSculkWheel(ServerLevel server, int slot, int baseAward, @Nullable ServerPlayer owner) {
+        if (slot < 0 || slot >= WHEEL_COUNT) return false;
+        var stack = wheel(slot);
+        if (!stack.is(PufferfishItems.SCULK.get())) return false;
+        if (!org.glavo.mcmod.pufferfish.SculkPufferfishBehavior.applySoulReward(
+                server, stack, baseAward, owner, blockPosition(), random)) {
+            return false;
+        }
+        entityData.set(WHEEL_DATA[slot], stack);
+        recomputeSpecs();
+        return true;
     }
 
     /// Returns a copy of the first wheel matching the supplied predicate, or empty if none matches.

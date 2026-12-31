@@ -29,7 +29,8 @@
       { "type": "pufferfish_please:oxidized_copper_pufferfish", "weight": 5, "minCount": 1, "maxCount": 2 },
       { "type": "pufferfish_please:sturdy_pufferfish", "weight": 8, "minCount": 1, "maxCount": 1 },
       { "type": "pufferfish_please:heavy_pufferfish", "weight": 15, "minCount": 1, "maxCount": 1 },
-      { "type": "pufferfish_please:netherite_pufferfish", "weight": 4, "minCount": 1, "maxCount": 1 }
+      { "type": "pufferfish_please:netherite_pufferfish", "weight": 4, "minCount": 1, "maxCount": 1 },
+      { "type": "pufferfish_please:sculk_pufferfish", "weight": 12, "minCount": 1, "maxCount": 2 }
     ],
     "underground_water_creature": [
       { "type": "minecraft:glow_squid", "weight": 12, "minCount": 1, "maxCount": 3 }

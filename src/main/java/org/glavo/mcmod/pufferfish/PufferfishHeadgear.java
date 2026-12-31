@@ -37,11 +37,20 @@ public final class PufferfishHeadgear {
         }
     }
 
-    /// Refreshes air breathing and the radiant variant's night vision for eligible wearers.
+    /// Refreshes air breathing, radiant night vision, and sculk darkness immunity or sonar pulses.
     private static void breathe(LivingEntity wearer) {
-        if (wearer.level().isClientSide() || !isWearing(wearer)) return;
+        if (wearer.level().isClientSide()) return;
+        if (SculkPufferfishBehavior.hasDarknessImmunity(wearer)) {
+            wearer.removeEffect(MobEffects.DARKNESS);
+        }
+        if (!isWearing(wearer)) return;
         if (wearer.getItemBySlot(EquipmentSlot.HEAD).is(PufferfishItems.RADIANT.get())) {
             wearer.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, 300, 0, false, false, true));
+        }
+        if (wearer.getItemBySlot(EquipmentSlot.HEAD).is(PufferfishItems.SCULK.get())
+                && wearer.tickCount % SculkPufferfishBehavior.SONAR_INTERVAL_TICKS == 0
+                && wearer.level() instanceof ServerLevel server) {
+            SculkPufferfishBehavior.sonarPulse(server, wearer.blockPosition(), wearer, SculkPufferfishBehavior.DEFAULT_SONAR_RADIUS);
         }
         if (!wearer.isEyeInFluid(FluidTags.WATER)) {
             wearer.addEffect(new MobEffectInstance(MobEffects.WATER_BREATHING, 200, 0, false, false, true));

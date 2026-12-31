@@ -60,6 +60,8 @@ public final class PufferfishShields {
         }
         if (variant == PufferfishVariant.AMETHYST) {
             AmethystResonance.trigger(level, defender.blockPosition(), defender);
+        } else if (variant == PufferfishVariant.SCULK) {
+            SculkPufferfishBehavior.sonarPulse(level, defender.blockPosition(), defender, SculkPufferfishBehavior.DEFAULT_SONAR_RADIUS);
         }
         if (!(source.getEntity() instanceof LivingEntity attacker) || attacker == defender) return;
         PufferfishCombat.applyPassiveEffect(shield, attacker, defender);

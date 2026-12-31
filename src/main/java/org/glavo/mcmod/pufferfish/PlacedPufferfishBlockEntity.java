@@ -17,6 +17,8 @@ public final class PlacedPufferfishBlockEntity extends BlockEntity {
     private ItemStack fish = ItemStack.EMPTY;
     /// Active proximity-driven redstone output level (0, 7, or 15) for placed redstone fish.
     private int redstonePower;
+    /// Remaining cooldown ticks before a placed sculk pufferfish may emit its next sonar pulse.
+    private int sculkSonarCooldown;
 
     public PlacedPufferfishBlockEntity(BlockPos pos, BlockState state) {
         super(PufferfishBlocks.PLACED_FISH_ENTITY.get(), pos, state);
@@ -48,6 +50,17 @@ public final class PlacedPufferfishBlockEntity extends BlockEntity {
             if (next > 0) {
                 server.sendParticles(RedstonePufferfishBehavior.REDSTONE_DUST,
                         pos.getX() + 0.5, pos.getY() + 0.35, pos.getZ() + 0.5, 1, 0.2, 0.2, 0.2, 0.01);
+            }
+        }
+        if (level instanceof net.minecraft.server.level.ServerLevel server
+                && state.is(PufferfishBlocks.PLACED_FISH.get())
+                && entity.fish.is(PufferfishItems.SCULK.get())) {
+            if (entity.sculkSonarCooldown > 0) {
+                entity.sculkSonarCooldown--;
+            } else if (level.getGameTime() % 5 == 0
+                    && SculkPufferfishBehavior.hasEnemyWithin(server, pos, SculkPufferfishBehavior.PLACED_TRIGGER_RADIUS)) {
+                SculkPufferfishBehavior.sonarPulse(server, pos, null, SculkPufferfishBehavior.DEFAULT_SONAR_RADIUS);
+                entity.sculkSonarCooldown = SculkPufferfishBehavior.SONAR_INTERVAL_TICKS;
             }
         }
         if (level.getGameTime() % 40 != 1) return;

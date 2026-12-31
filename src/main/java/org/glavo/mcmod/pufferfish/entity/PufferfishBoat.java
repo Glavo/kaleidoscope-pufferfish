@@ -68,15 +68,20 @@ public final class PufferfishBoat extends Boat {
     public void tick() {
         super.tick();
         if (!level().isClientSide
-                && skinBoatName.equals("amethyst_pufferfish_skin_boat")
                 && isInWater()
-                && (horizontalCollision || (getControllingPassenger() != null && getDeltaMovement().horizontalDistanceSqr() > 0.04))
-                && tickCount % 20 == 0
                 && level() instanceof net.minecraft.server.level.ServerLevel server) {
-            server.playSound(null, blockPosition(), net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_CHIME,
-                    net.minecraft.sounds.SoundSource.NEUTRAL, 0.35F, 1.35F);
-            server.sendParticles(net.minecraft.core.particles.ParticleTypes.END_ROD,
-                    getX(), getY() + 0.2, getZ(), 3, 0.35, 0.1, 0.35, 0.02);
+            if (skinBoatName.equals("amethyst_pufferfish_skin_boat")
+                    && (horizontalCollision || (getControllingPassenger() != null && getDeltaMovement().horizontalDistanceSqr() > 0.04))
+                    && tickCount % 20 == 0) {
+                server.playSound(null, blockPosition(), net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_CHIME,
+                        net.minecraft.sounds.SoundSource.NEUTRAL, 0.35F, 1.35F);
+                server.sendParticles(net.minecraft.core.particles.ParticleTypes.END_ROD,
+                        getX(), getY() + 0.2, getZ(), 3, 0.35, 0.1, 0.35, 0.02);
+            } else if (skinBoatName.equals("sculk_pufferfish_skin_boat")
+                    && tickCount % org.glavo.mcmod.pufferfish.SculkPufferfishBehavior.SONAR_INTERVAL_TICKS == 0) {
+                org.glavo.mcmod.pufferfish.SculkPufferfishBehavior.sonarPulse(
+                        server, blockPosition(), getControllingPassenger(), org.glavo.mcmod.pufferfish.SculkPufferfishBehavior.BOAT_SONAR_RADIUS);
+            }
         }
         if (level().dimension() != org.glavo.mcmod.pufferfish.shoal.PelagicShoal.LEVEL) return;
         if (skinBoatName.equals("radiant_pufferfish_skin_boat")

@@ -157,6 +157,10 @@ public final class PufferfishCombat {
         if (variant != null && variant.material() == PufferfishMaterial.AMETHYST
                 && target.level() instanceof ServerLevel server) {
             AmethystResonance.trigger(server, target.blockPosition(), source);
+        } else if (variant != null && variant.material() == PufferfishMaterial.SCULK
+                && target.level() instanceof ServerLevel server) {
+            SculkPufferfishBehavior.sonarPulse(server, target.blockPosition(), source, SculkPufferfishBehavior.DEFAULT_SONAR_RADIUS);
+            SculkPufferfishBehavior.maybeInflictDarkness(target, source);
         }
     }
 
