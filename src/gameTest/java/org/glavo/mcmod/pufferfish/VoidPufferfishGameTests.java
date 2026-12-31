@@ -6,6 +6,7 @@ package org.glavo.mcmod.pufferfish;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -21,6 +22,7 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.inventory.SmithingMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.Rarity;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.item.crafting.SmithingRecipeInput;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
@@ -28,8 +30,10 @@ import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.entity.ProjectileImpactEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.tick.EntityTickEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
@@ -314,6 +318,94 @@ public final class VoidPufferfishGameTests {
         var enemy = helper.spawn(EntityType.CREEPER, new BlockPos(6, 3, 9));
         helper.assertTrue(cart.triggerBoost() && Math.abs(cart.getZ() - pos.getZ() - 5.5) < 0.01
                 && enemy.getHealth() < enemy.getMaxHealth() && !cart.triggerBoost(), "Invalid chariot blink or ram");
+        helper.succeed();
+    }
+
+    /// Every registered derivative must remain identifiable, epic and fireproof.
+    @GameTest(template = "empty")
+    public static void familyProtection(GameTestHelper helper) {
+        int checked = 0;
+        for (var item : BuiltInRegistries.ITEM) {
+            var id = BuiltInRegistries.ITEM.getKey(item);
+            if (!id.getNamespace().equals(PufferfishPlease.MODID) || !id.getPath().startsWith("void_pufferfish")) continue;
+            var stack = new ItemStack(item);
+            helper.assertTrue(PufferfishItems.isVoid(stack) && stack.has(DataComponents.FIRE_RESISTANT)
+                    && stack.getRarity() == Rarity.EPIC, "Unprotected void derivative " + id);
+            checked++;
+        }
+        helper.assertTrue(checked == 14, "Incomplete void item family: " + checked);
+        helper.succeed();
+    }
+
+    /// A real grounded sample takes precedence over the emergency fallback.
+    @GameTest(template = "chariot_arena")
+    public static void groundedRescue(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = helper.makeMockPlayer(GameType.SURVIVAL);
+        var floor = helper.absolutePos(new BlockPos(6, 3, 6));
+        var anchor = Vec3.atBottomCenterOf(floor.above());
+        level.setBlockAndUpdate(floor, Blocks.STONE.defaultBlockState());
+        player.setPos(anchor);
+        player.setOnGround(true);
+        helper.runAfterDelay(20 - level.getGameTime() % 20, () -> {
+            NeoForge.EVENT_BUS.post(new EntityTickEvent.Pre(player));
+            var relic = PufferfishItems.VOID.toStack();
+            player.setItemSlot(EquipmentSlot.MAINHAND, relic);
+            player.setOnGround(false);
+            player.setPos(anchor.x + 5, level.getMinBuildHeight() - 5, anchor.z);
+            PufferfishDurability.activate(relic);
+            relic.setDamageValue(relic.getMaxDamage() - 1);
+            NeoForge.EVENT_BUS.post(new EntityTickEvent.Pre(player));
+            helper.assertTrue(player.getY() < level.getMinBuildHeight(), "Spent fish still triggered a portal");
+            relic.setDamageValue(0);
+            NeoForge.EVENT_BUS.post(new EntityTickEvent.Pre(player));
+            helper.assertTrue(player.position().distanceToSqr(anchor) < 0.001 && player.hasEffect(MobEffects.SLOW_FALLING),
+                    "Rescue lost the last grounded position");
+            helper.succeed();
+        });
+    }
+
+    /// Two pieces of armor enable a safe evasion and suppress repeated rolls during cooldown.
+    @GameTest(template = "chariot_arena")
+    public static void projectileEvasion(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = helper.makeMockPlayer(GameType.SURVIVAL);
+        var floor = helper.absolutePos(new BlockPos(6, 3, 6));
+        for (var pos : BlockPos.betweenClosed(floor.offset(-4, 0, -4), floor.offset(4, 0, 4))) {
+            level.setBlockAndUpdate(pos, Blocks.STONE.defaultBlockState());
+        }
+        var start = Vec3.atBottomCenterOf(floor.above());
+        player.setPos(start);
+        player.setItemSlot(EquipmentSlot.CHEST, PufferfishArmor.VARIANTS.get("void_pufferfish_skin_chestplate").toStack());
+        player.setItemSlot(EquipmentSlot.FEET, PufferfishArmor.VARIANTS.get("void_pufferfish_skin_boots").toStack());
+        player.getRandom().setSeed(42);
+        var arrow = java.util.Objects.requireNonNull(EntityType.ARROW.create(level));
+        for (int i = 0; i < 50 && player.position().equals(start); i++) {
+            var impact = NeoForge.EVENT_BUS.post(new ProjectileImpactEvent(arrow, new EntityHitResult(player)));
+            helper.assertTrue(impact.isCanceled() == !player.position().equals(start), "Incorrect impact cancellation");
+        }
+        var end = player.position();
+        helper.assertTrue(Math.abs(start.distanceTo(end) - 3) < 0.01 && level.noCollision(player), "No safe dodge");
+        for (int i = 0; i < 50; i++) {
+            var impact = NeoForge.EVENT_BUS.post(new ProjectileImpactEvent(arrow, new EntityHitResult(player)));
+            helper.assertTrue(!impact.isCanceled() && player.position().equals(end), "Repeated dodge during cooldown");
+        }
+        helper.succeed();
+    }
+
+    /// Body armor rescues cats without requiring an owner to be present.
+    @GameTest(template = "empty")
+    public static void armoredCatRescue(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var cat = java.util.Objects.requireNonNull(EntityType.CAT.create(level));
+        cat.setBodyArmorItem(PufferfishCatArmor.VARIANTS.get("void_pufferfish_skin_cat_armor").toStack());
+        helper.assertTrue(cat.getBodyArmorItem().getMaxDamage() == 450 && !cat.hurt(level.damageSources().dragonBreath(), 2),
+                "Missing cat armor protection");
+        var pos = helper.absolutePos(new BlockPos(2, 2, 2));
+        cat.setPos(pos.getX(), level.getMinBuildHeight() - 5, pos.getZ());
+        NeoForge.EVENT_BUS.post(new EntityTickEvent.Pre(cat));
+        helper.assertTrue(cat.getY() >= level.getMinBuildHeight() && cat.hasEffect(MobEffects.SLOW_FALLING),
+                "The armored cat was stranded in the void");
         helper.succeed();
     }
 }
