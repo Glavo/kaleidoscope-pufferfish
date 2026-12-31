@@ -714,6 +714,10 @@ public final class PufferfishChariot extends VehicleEntity {
                     addWearDistance(server, i, BOOST_WEAR_DISTANCE);
                 }
             }
+            if (!firstMatchingWheel(stack -> stack.is(PufferfishItems.AMETHYST.get())).isEmpty()) {
+                org.glavo.mcmod.pufferfish.AmethystResonance.trigger(server, blockPosition(),
+                        getControllingPassenger() != null ? getControllingPassenger() : this);
+            }
         } else {
             squash = 0.28F;
         }
@@ -1274,6 +1278,9 @@ public final class PufferfishChariot extends VehicleEntity {
 
             if (!channelingWheel.isEmpty()) {
                 PufferfishChanneling.hitEntity(this, driver, channelingWheel, target);
+            }
+            if (!firstMatchingWheel(stack -> stack.is(PufferfishItems.AMETHYST.get())).isEmpty()) {
+                org.glavo.mcmod.pufferfish.AmethystResonance.trigger(server, blockPosition(), effectOwner);
             }
             if (wearSlot >= 0) {
                 damageWheel(server, wearSlot);

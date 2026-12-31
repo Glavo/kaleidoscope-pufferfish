@@ -382,6 +382,9 @@ public final class MaterialPufferfish extends Pufferfish {
         attackCooldown = cooldown;
         if (target.hurt(attackDamageSource(), (float) getAttributeValue(Attributes.ATTACK_DAMAGE))) {
             applyAttackEffect(target);
+            if (kind() == PufferfishMobConfig.Kind.AMETHYST && getPuffState() > 0 && level() instanceof ServerLevel server) {
+                org.glavo.mcmod.pufferfish.AmethystResonance.trigger(server, blockPosition(), this);
+            }
             if (knockback > 0) target.knockback(knockback, getX() - target.getX(), getZ() - target.getZ());
             playSound(SoundEvents.PUFFER_FISH_STING, 1, 1);
             return true;

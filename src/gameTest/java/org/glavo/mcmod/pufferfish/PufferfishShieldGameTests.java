@@ -67,7 +67,9 @@ public final class PufferfishShieldGameTests {
                 }
                 helper.assertTrue(player.getHealth() == 20, "Shield did not block incoming damage");
                 float damage = 20 - attacker.getHealth();
-                helper.assertTrue(damage == 0 || damage >= 1 && damage <= 5, "Shield exceeded native Thorns I damage");
+                float maxDamage = name.startsWith("amethyst_") ? 5 + AmethystResonance.SPLASH_DAMAGE : 5;
+                helper.assertTrue(damage == 0 || damage >= 1 && damage <= maxDamage,
+                        "Shield exceeded expected retaliation damage for " + name + ": " + damage);
                 if (damage > 0) reflected++;
                 blocked++;
             }

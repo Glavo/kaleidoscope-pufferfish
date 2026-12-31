@@ -153,6 +153,11 @@ public final class PufferfishCombat {
             Vec3 push = direction.multiply(1, 0, 1).normalize().scale(punch * 0.6 * resistance);
             if (push.lengthSqr() > 0) target.push(push.x, 0.1, push.z);
         }
+        @org.jetbrains.annotations.Nullable var variant = PufferfishVariant.of(stack);
+        if (variant != null && variant.material() == PufferfishMaterial.AMETHYST
+                && target.level() instanceof ServerLevel server) {
+            AmethystResonance.trigger(server, target.blockPosition(), source);
+        }
     }
 
     /// Radiant hits roll Wither I or an upgrade to III; existing wither always refreshes.

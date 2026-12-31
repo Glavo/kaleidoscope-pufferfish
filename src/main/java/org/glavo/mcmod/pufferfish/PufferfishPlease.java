@@ -259,6 +259,7 @@ public class PufferfishPlease {
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, PufferfishShields::onBlock);
         NeoForge.EVENT_BUS.addListener(PufferfishDurability::afterDamage);
         NeoForge.EVENT_BUS.addListener(RedstonePufferfishBehavior::tick);
+        NeoForge.EVENT_BUS.addListener(AmethystResonance::tick);
     }
 
     public static ResourceLocation id(String path) {

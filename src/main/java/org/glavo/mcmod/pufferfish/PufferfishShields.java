@@ -58,6 +58,9 @@ public final class PufferfishShields {
         if (variant == PufferfishVariant.STURDY && source.is(DamageTypeTags.IS_EXPLOSION)) {
             event.setShieldDamage(0);
         }
+        if (variant == PufferfishVariant.AMETHYST) {
+            AmethystResonance.trigger(level, defender.blockPosition(), defender);
+        }
         if (!(source.getEntity() instanceof LivingEntity attacker) || attacker == defender) return;
         PufferfishCombat.applyPassiveEffect(shield, attacker, defender);
         PufferfishRetaliation.thorns(level, PufferfishRetaliation.thornsLevel(shield),

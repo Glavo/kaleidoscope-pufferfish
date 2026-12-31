@@ -103,6 +103,15 @@ public class PlacedPufferfishBlock extends BaseEntityBlock implements SimpleWate
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) { builder.add(FACING, WATERLOGGED, LIT); }
 
+    /// Left-clicking a placed amethyst pufferfish or lamp triggers a sonic chain resonance.
+    @Override
+    protected void attack(BlockState state, Level level, BlockPos pos, net.minecraft.world.entity.player.Player player) {
+        if (level instanceof net.minecraft.server.level.ServerLevel server && AmethystResonance.isAmethystNode(server, pos)) {
+            AmethystResonance.trigger(server, pos, player);
+        }
+        super.attack(state, level, pos, player);
+    }
+
     /// Redstone pufferfish displays and lamps act as redstone signal sources.
     @Override
     protected boolean isSignalSource(BlockState state) {
