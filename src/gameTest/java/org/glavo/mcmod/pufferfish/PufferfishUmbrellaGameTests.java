@@ -253,6 +253,34 @@ public final class PufferfishUmbrellaGameTests {
         helper.succeed();
     }
 
+    /// Waiting past the grace period must lose both a real opener and an empty practice stroke.
+    @GameTest(template = "chariot_arena")
+    public static void umbrellaComboExpiry(GameTestHelper helper) {
+        var player = fighter(helper, PufferfishVariant.NORMAL);
+        var target = helper.spawn(EntityType.CREEPER, new BlockPos(6, 6, 7));
+        var side = helper.spawn(EntityType.CREEPER, new BlockPos(7, 6, 7));
+        target.setNoAi(true);
+        side.setNoAi(true);
+        draw(player);
+        PufferfishUmbrellaCombat.swing(player, (byte) UmbrellaSwingPayload.AIR);
+        helper.runAfterDelay(17, () -> {
+            draw(player);
+            player.attack(target);
+            helper.assertTrue(side.getHealth() == 20, "Expired practice stroke led into a sweep");
+            helper.runAfterDelay(17, () -> {
+                draw(player);
+                player.attack(helper.spawn(EntityType.CREEPER, new BlockPos(6, 6, 7)));
+                helper.assertTrue(side.getHealth() == 20, "Expired opener led into a sweep");
+                helper.runAfterDelay(16, () -> {
+                    draw(player);
+                    player.attack(helper.spawn(EntityType.CREEPER, new BlockPos(6, 6, 7)));
+                    helper.assertTrue(side.getHealth() < 20, "Last valid follow-up missed its sweep");
+                    helper.succeed();
+                });
+            });
+        });
+    }
+
     /// A light poke cannot skip the arc, and only the finisher pierces the far target.
     @GameTest(template = "chariot_arena")
     public static void umbrellaRangerCombo(GameTestHelper helper) {

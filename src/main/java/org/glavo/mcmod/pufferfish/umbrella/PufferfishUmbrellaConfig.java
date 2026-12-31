@@ -27,6 +27,8 @@ public final class PufferfishUmbrellaConfig {
     public static final ModConfigSpec.IntValue COMBO_WINDOW;
     /// Maximum interval between charged strikes for the slower heavy style.
     public static final ModConfigSpec.IntValue HEAVY_COMBO_WINDOW;
+    /// Additional ticks after the next strike reaches combo strength, subject to the style limit.
+    public static final ModConfigSpec.IntValue COMBO_GRACE;
     /// Scales physical steps without increasing teleport distances.
     public static final ModConfigSpec.DoubleValue FOOTWORK;
     /// Opening gust duration in ticks.
@@ -48,6 +50,9 @@ public final class PufferfishUmbrellaConfig {
         SPIN_HOLD_TICKS = builder.defineInRange("spinHoldTicks", 6, 1, 15);
         COMBO_WINDOW = builder.defineInRange("comboWindowTicks", 32, 1, 200);
         HEAVY_COMBO_WINDOW = builder.defineInRange("heavyComboWindowTicks", 42, 1, 200);
+        COMBO_GRACE = builder.comment("Ticks to continue a combo after the next attack reaches 85% strength.",
+                "The style window still caps the total interval between strikes.")
+                .defineInRange("comboGraceTicks", 6, 0, 100);
         FOOTWORK = builder.defineInRange("footworkMultiplier", 1.0, 0.0, 2.0);
         PARRY_WINDOW = builder.defineInRange("parryWindowTicks", 6, 1, 25);
         PARRY_COOLDOWN = builder.defineInRange("parryCooldownTicks", 25, 1, 1200);

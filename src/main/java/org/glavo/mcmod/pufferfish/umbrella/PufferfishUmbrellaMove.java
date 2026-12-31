@@ -26,6 +26,9 @@ public enum PufferfishUmbrellaMove {
     /// A brief wind ring with no weapon swing.
     WIND_READY(1, 1, 1, 1);
 
+    /// Minimum attack charge shared by strike selection and combo expiry.
+    static final float COMBO_CHARGE = 0.85F;
+
     /// Light and phantom animation length.
     private final int ticks;
     /// Heavy animation length.
@@ -47,7 +50,7 @@ public enum PufferfishUmbrellaMove {
     public static PufferfishUmbrellaMove select(Player player, PufferfishUmbrellaItem item, boolean miss,
                                                 boolean wind, int vaults, PufferfishUmbrellaMove next) {
         var stack = player.getMainHandItem();
-        if (player.getAttackStrengthScale(0.5F) < 0.85F) return LIGHT_POKE;
+        if (player.getAttackStrengthScale(0.5F) < COMBO_CHARGE) return LIGHT_POKE;
         if (PufferfishUmbrellaState.of(stack).open()) return OPEN_SWEEP;
         if (!miss) {
             if (item.smashing(stack, player)) return AIR_VAULT;

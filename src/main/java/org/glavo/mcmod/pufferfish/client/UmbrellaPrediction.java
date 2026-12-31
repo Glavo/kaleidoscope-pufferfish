@@ -22,7 +22,7 @@ final class UmbrellaPrediction {
     private Item weapon = Items.AIR;
     /// Hotbar slot of the last confirmed combo stroke.
     private int slot;
-    /// First tick outside the visual combo window.
+    /// Last tick on which the previous cut can be followed up.
     private int expires;
     /// Finite hint for an available counter.
     private int windUntil;
@@ -42,7 +42,7 @@ final class UmbrellaPrediction {
     void tick(Player player) {
         if (player.onGround()) vaults = 0;
         var stack = player.getMainHandItem();
-        if (player.tickCount >= expires || !stack.is(weapon) || player.getInventory().selected != slot
+        if (player.tickCount > expires || !stack.is(weapon) || player.getInventory().selected != slot
                 || PufferfishUmbrellaState.of(stack).open()) next = COMBO_1;
     }
 
@@ -65,13 +65,14 @@ final class UmbrellaPrediction {
         if (cue.move() == RIPOSTE) windUntil = 0;
         if (cue.move() == AIR_VAULT && !player.onGround()) vaults++;
         int id = (cue.dirBits() & UmbrellaSwingPayload.SEQUENCE) >>> 5;
+        if (id != 0 && id != sequence) return -1;
         int tick = id == 0 ? player.tickCount : start;
         if (cue.move() != LIGHT_POKE) {
             weapon = player.getMainHandItem().getItem();
             slot = player.getInventory().selected;
             next = cue.move().nextCut();
-            expires = tick + cue.style().comboWindow() + 1;
+            expires = tick + cue.style().comboWindow(player);
         }
-        return id == 0 || id == sequence ? tick : -1;
+        return tick;
     }
 }

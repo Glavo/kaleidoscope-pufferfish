@@ -49,12 +49,13 @@ final class UmbrellaChain {
         directions = 0;
     }
 
-    /// Opening, changing hands or switching slots breaks an unfinished combo.
+    /// Forget an expired sequence even when no further attacks arrive.
     static void tick(Player player) {
         @Nullable var chain = ACTIVE.get(player);
         if (chain == null) return;
         if (player.onGround()) chain.vaults = 0;
-        if (!chain.weapon.isEmpty() && (chain.weapon != player.getMainHandItem()
+        if (!chain.weapon.isEmpty() && (player.level().getGameTime() > chain.expires
+                || chain.weapon != player.getMainHandItem()
                 || PufferfishUmbrellaState.of(chain.weapon).open())) chain.reset();
     }
 
@@ -96,7 +97,7 @@ final class UmbrellaChain {
             case COMBO_1, COMBO_2 -> {
                 weapon = player.getMainHandItem();
                 next = attack.nextCut();
-                expires = player.level().getGameTime() + item.style().comboWindow();
+                expires = player.level().getGameTime() + item.style().comboWindow(player);
             }
             case RIPOSTE -> {
                 windUntil = 0;

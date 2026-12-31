@@ -51,6 +51,7 @@ public final class PufferfishUmbrellaClientTest {
     public static void verify(Minecraft minecraft) {
         verifyRaisedSweep(minecraft);
         verifyHandoff(minecraft);
+        verifyComboExpiry(minecraft);
         verifyPrediction(minecraft);
         verifyControls(minecraft);
         verifyShelter(minecraft);
@@ -279,6 +280,31 @@ public final class PufferfishUmbrellaClientTest {
         if (cut.equals(wrist(player, 1, 0), 0.01F)) throw new IllegalStateException("Follow-up stayed frozen");
     }
 
+    /// A stale confirmation cannot reopen a combo after a later click has already started.
+    private static void verifyComboExpiry(Minecraft minecraft) {
+        var player = new TestPlayer(minecraft);
+        player.setOnGround(true);
+        player.setItemInHand(InteractionHand.MAIN_HAND, PufferfishUmbrellas.VARIANTS.get(PufferfishVariant.NORMAL).toStack());
+        java.util.Objects.requireNonNull(player.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_SPEED))
+                .setBaseValue(1.75);
+        player.chargeAttack();
+        var style = PufferfishUmbrellaStyle.RANGER;
+        var first = PufferfishUmbrellaPose.predict(player, 0);
+        var opener = new UmbrellaActionPayload(player.getId(), style, PufferfishUmbrellaMove.COMBO_1, first.dirBits(), false);
+        PufferfishUmbrellaPose.play(player, opener);
+        player.tickCount += 3;
+        var thrust = wrist(player, 0, 0);
+        player.tickCount += 14;
+        PufferfishUmbrellaPose.predict(player, 0);
+        player.tickCount += 3;
+        if (!thrust.equals(wrist(player, 0, 0), 1.0E-5F)) throw new IllegalStateException("Predicted an expired sweep");
+        PufferfishUmbrellaPose.play(player, opener);
+        player.tickCount += 10;
+        PufferfishUmbrellaPose.predict(player, 0);
+        player.tickCount += 3;
+        if (!thrust.equals(wrist(player, 0, 0), 1.0E-5F)) throw new IllegalStateException("Late cue revived a sweep");
+    }
+
     /// A delayed acknowledgement must neither repeat an attack nor replace a later click.
     private static void verifyPrediction(Minecraft minecraft) {
         var player = new TestPlayer(minecraft);
@@ -286,6 +312,8 @@ public final class PufferfishUmbrellaClientTest {
         var stack = PufferfishUmbrellas.VARIANTS.get(PufferfishVariant.NORMAL).toStack();
         player.setItemInHand(InteractionHand.MAIN_HAND, stack);
         var idle = wrist(player, 0, 0);
+        java.util.Objects.requireNonNull(player.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_SPEED))
+                .setBaseValue(1.75);
         player.chargeAttack();
         var style = PufferfishUmbrellaStyle.RANGER;
         var first = PufferfishUmbrellaPose.predict(player, UmbrellaSwingPayload.AIR);
