@@ -39,11 +39,9 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.Pose;
-import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.animal.Cat;
 import net.minecraft.world.entity.animal.Pufferfish;
-import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.vehicle.VehicleEntity;
@@ -582,7 +580,7 @@ public final class PufferfishChariot extends VehicleEntity {
         server.sendParticles(ParticleTypes.CLOUD, worldPos.x, worldPos.y, worldPos.z, 24, 0.3, 0.3, 0.3, 0.15);
 
         for (var target : server.getEntitiesOfClass(LivingEntity.class, new AABB(worldPos, worldPos).inflate(3.0),
-                entity -> entity.isAlive() && !entity.isSpectator() && !(entity instanceof Pufferfish) && !(entity instanceof Cat))) {
+                entity -> org.glavo.mcmod.pufferfish.PufferfishTargetPredicates.canAreaHarm(entity, null))) {
             double strength = (1.0 - Math.sqrt(target.distanceToSqr(worldPos)) / 3.0) * Explosion.getSeenPercent(worldPos, target);
             if (strength <= 0.0 || !target.hurt(source, (float) (6.0 * strength))) continue;
             PufferfishCombat.applyPassiveEffect(released, target, player == null ? this : player);
@@ -1379,15 +1377,8 @@ public final class PufferfishChariot extends VehicleEntity {
 
     /// Returns whether the target entity may be damaged or repelled by chariot combat.
     private boolean isValidCombatTarget(LivingEntity entity, @Nullable LivingEntity driver) {
-        if (!entity.isAlive() || entity.isSpectator()) return false;
-        if (entity.getVehicle() == this) return false;
-        if (entity instanceof Cat || entity instanceof Pufferfish) return false;
-        if (entity instanceof ArmorStand stand && stand.isMarker()) return false;
-        if (driver != null) {
-            if (entity == driver || driver.isAlliedTo(entity)) return false;
-            if (entity instanceof TamableAnimal pet && pet.isTame() && driver.getUUID().equals(pet.getOwnerUUID())) return false;
-        }
-        return true;
+        return entity.getVehicle() != this
+                && org.glavo.mcmod.pufferfish.PufferfishTargetPredicates.canAreaHarm(entity, driver);
     }
 
     /// Returns whether the target is still inside its recent ramming cooldown window.

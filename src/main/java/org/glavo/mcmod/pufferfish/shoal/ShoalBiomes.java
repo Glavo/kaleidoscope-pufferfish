@@ -24,10 +24,27 @@ import org.jetbrains.annotations.Unmodifiable;
 
 /// Samples the same seeded shelves as the terrain, with a separate biome for the sky pools.
 @NotNullByDefault
-final class ShoalBiomes extends BiomeSource {
+public final class ShoalBiomes extends BiomeSource {
     /// Resolves the required biome holders in the world's data pack registry.
     static final MapCodec<ShoalBiomes> MAP_CODEC = RecordCodecBuilder.mapCodec(instance ->
             instance.group(RegistryOps.retrieveGetter(Registries.BIOME)).apply(instance, ShoalBiomes::new));
+
+    /// Biome path constants shared across terrain, ecology, rendering and genetics.
+    public static final String LUMINOUS_SHOALS = "luminous_shoals";
+    /// Emerald kelp forest region path.
+    public static final String EMERALD_KELP_FOREST = "emerald_kelp_forest";
+    /// Crushing abyss region path.
+    public static final String CRUSHING_ABYSS = "crushing_abyss";
+    /// Ossuary region path.
+    public static final String OSSUARY = "ossuary";
+    /// Obsidian vents region path.
+    public static final String OBSIDIAN_VENTS = "obsidian_vents";
+    /// High-altitude Starlight Pelagia region path.
+    public static final String STARLIGHT_PELAGIA = "starlight_pelagia";
+    /// Mirror Sea region path.
+    public static final String MIRROR_SEA = "mirror_sea";
+    /// Silent Trench region path.
+    public static final String SILENT_TRENCH = "silent_trench";
 
     /// Biomes keyed by resource path, including all possible locate targets.
     private final @Unmodifiable Map<String, Holder<Biome>> regions;
@@ -37,8 +54,8 @@ final class ShoalBiomes extends BiomeSource {
 
     /// Resolves each region once per world.
     private ShoalBiomes(HolderGetter<Biome> registry) {
-        regions = Stream.of("luminous_shoals", "emerald_kelp_forest", "crushing_abyss", "ossuary",
-                "obsidian_vents", "starlight_pelagia", "mirror_sea", "silent_trench").collect(java.util.stream.Collectors.toUnmodifiableMap(
+        regions = Stream.of(LUMINOUS_SHOALS, EMERALD_KELP_FOREST, CRUSHING_ABYSS, OSSUARY,
+                OBSIDIAN_VENTS, STARLIGHT_PELAGIA, MIRROR_SEA, SILENT_TRENCH).collect(java.util.stream.Collectors.toUnmodifiableMap(
                 name -> name, name -> registry.getOrThrow(ResourceKey.create(Registries.BIOME, PufferfishPlease.id(name)))));
     }
 
@@ -63,11 +80,11 @@ final class ShoalBiomes extends BiomeSource {
     @Override
     public Holder<Biome> getNoiseBiome(int x, int y, int z, Climate.Sampler sampler) {
         int bx = QuartPos.toBlock(x), by = QuartPos.toBlock(y), bz = QuartPos.toBlock(z);
-        if (by >= 196 && SkyArchipelago.contains(ShoalTerrain.site(bx, bz), bx, bz)) return regions.get("starlight_pelagia");
-        if (SovereignCitadel.reserved(bx, bz)) return regions.get("silent_trench");
+        if (by >= 196 && SkyArchipelago.contains(ShoalTerrain.site(bx, bz), bx, bz)) return regions.get(STARLIGHT_PELAGIA);
+        if (SovereignCitadel.reserved(bx, bz)) return regions.get(SILENT_TRENCH);
         @Nullable RandomState state = random;
-        if (state == null) return regions.get("luminous_shoals");
-        if (ShoalTerrain.reserved(bx, bz)) return regions.get(by < 96 ? "crushing_abyss" : "luminous_shoals");
+        if (state == null) return regions.get(LUMINOUS_SHOALS);
+        if (ShoalTerrain.reserved(bx, bz)) return regions.get(by < 96 ? CRUSHING_ABYSS : LUMINOUS_SHOALS);
         return regions.get(ShoalTerrain.region(state, bx, bz));
     }
 }

@@ -128,11 +128,46 @@ public final class PufferfishArmor {
         return poison;
     }
 
-    public static boolean isWearingRadiant(LivingEntity wearer) {
-        return TYPES.stream().anyMatch(type -> {
+    /// Returns whether the wearer has at least the requested pufferfish skin armor piece equipped in body slots.
+    public static int countEquipped(LivingEntity wearer, PufferfishMaterial material) {
+        int count = 0;
+        for (var type : TYPES) {
             var stack = wearer.getItemBySlot(type.getSlot());
-            return stack.getItem() instanceof ArmorItem armor && armor.getType() == type && PufferfishItems.isRadiant(stack);
-        });
+            if (stack.getItem() instanceof ArmorItem armor && armor.getType() == type) {
+                @org.jetbrains.annotations.Nullable var variant = PufferfishVariant.of(stack);
+                if (variant != null && variant.material() == material) count++;
+            }
+        }
+        return count;
+    }
+
+    /// Returns whether the wearer has at least one pufferfish skin armor piece of the given material equipped.
+    public static boolean hasEquipped(LivingEntity wearer, PufferfishMaterial material) {
+        return countEquipped(wearer, material) > 0;
+    }
+
+    /// Returns whether the wearer wears the given material as pufferfish headgear or in any skin armor slot.
+    public static boolean hasHeadOrArmor(LivingEntity wearer, PufferfishMaterial material) {
+        if (PufferfishHeadgear.isWearing(wearer)) {
+            @org.jetbrains.annotations.Nullable var head = PufferfishVariant.of(wearer.getItemBySlot(EquipmentSlot.HEAD));
+            if (head != null && head.material() == material) return true;
+        }
+        return hasEquipped(wearer, material);
+    }
+
+    /// Returns whether the wearer has any pufferfish skin armor piece equipped in a matching armor slot.
+    public static boolean hasAnyEquipped(LivingEntity wearer) {
+        for (var type : TYPES) {
+            var stack = wearer.getItemBySlot(type.getSlot());
+            if (stack.getItem() instanceof ArmorItem armor && armor.getType() == type && PufferfishVariant.of(stack) != null) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public static boolean isWearingRadiant(LivingEntity wearer) {
+        return hasEquipped(wearer, PufferfishMaterial.RADIANT);
     }
 
 }

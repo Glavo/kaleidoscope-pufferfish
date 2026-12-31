@@ -34,7 +34,7 @@ public final class PufferfishBoats {
     private static void add(Map<String, Variant> variants, PufferfishVariant variant) {
         String name = variant.skinName() + "_boat";
         var entity = ENTITIES.register(name, () -> EntityType.Builder.<PufferfishBoat>of(
-                (type, level) -> new PufferfishBoat(type, level, name), MobCategory.MISC)
+                (type, level) -> new PufferfishBoat(type, level, variant), MobCategory.MISC)
                 .sized(1.375F, 0.5625F).eyeHeight(0.5625F).clientTrackingRange(10)
                 .build(PufferfishPlease.id(name).toString()));
         var item = ITEMS.register(name, () -> {

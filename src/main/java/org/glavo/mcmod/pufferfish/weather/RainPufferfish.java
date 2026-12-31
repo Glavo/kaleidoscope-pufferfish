@@ -16,12 +16,12 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MoverType;
-import net.minecraft.world.entity.animal.Cat;
 import net.minecraft.world.entity.animal.Pufferfish;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.ShieldItem;
 import net.minecraft.world.level.Explosion;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.gameevent.GameEvent;
@@ -34,7 +34,8 @@ import org.glavo.mcmod.pufferfish.PufferfishDurability;
 import org.glavo.mcmod.pufferfish.PufferfishHeadgear;
 import org.glavo.mcmod.pufferfish.PufferfishItems;
 import org.glavo.mcmod.pufferfish.PufferfishMobs;
-import org.glavo.mcmod.pufferfish.PufferfishShields;
+import org.glavo.mcmod.pufferfish.PufferfishTargetPredicates;
+import org.glavo.mcmod.pufferfish.PufferfishVariant;
 import org.glavo.mcmod.pufferfish.umbrella.PufferfishUmbrellaBehavior;
 import org.jetbrains.annotations.NotNullByDefault;
 import org.jetbrains.annotations.Nullable;
@@ -175,8 +176,7 @@ public final class RainPufferfish extends Entity {
     private void bonkEntityOnLanding(ServerLevel server) {
         var source = PufferfishWeather.rainDamageSource(server, position());
         for (var target : server.getEntitiesOfClass(LivingEntity.class, getBoundingBox().inflate(0.25),
-                entity -> entity.isAlive() && !entity.isSpectator()
-                        && !(entity instanceof Cat) && !(entity instanceof Pufferfish)
+                entity -> PufferfishTargetPredicates.canAreaHarm(entity, null)
                         && !PufferfishHeadgear.isWearing(entity)
                         && !isShelteredByBalloon(entity))) {
             if (isShelteredByUmbrella(target)) {
@@ -199,8 +199,7 @@ public final class RainPufferfish extends Entity {
         server.sendParticles(ParticleTypes.SPLASH, center.x, center.y, center.z, 12, 0.3, 0.2, 0.3, 0.1);
 
         for (var target : server.getEntitiesOfClass(LivingEntity.class, new AABB(center, center).inflate(BURST_RADIUS),
-                entity -> entity.isAlive() && !entity.isSpectator()
-                        && !(entity instanceof Pufferfish) && !(entity instanceof Cat)
+                entity -> PufferfishTargetPredicates.canAreaHarm(entity, null)
                         && !(entity instanceof Player player && player.getAbilities().instabuild))) {
             // Wearing any pufferfish headgear grants full immunity with playful bubble feedback.
             if (PufferfishHeadgear.isWearing(target) || isShelteredByBalloon(target)) {
@@ -247,7 +246,7 @@ public final class RainPufferfish extends Entity {
 
     /// Returns whether the supplied item stack is one of this mod's pufferfish skin shields.
     private static boolean isPufferfishShield(ItemStack stack) {
-        return !stack.isEmpty() && PufferfishShields.VARIANTS.values().stream().anyMatch(holder -> stack.is(holder.get()));
+        return stack.getItem() instanceof ShieldItem && PufferfishVariant.of(stack) != null;
     }
 
     /// Returns whether a passenger rides beneath an inflated pufferfish balloon umbrella.

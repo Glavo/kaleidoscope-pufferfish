@@ -30,7 +30,6 @@ import net.minecraft.world.entity.animal.Pufferfish;
 import net.minecraft.world.entity.decoration.LeashFenceKnotEntity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Creeper;
-import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -56,6 +55,7 @@ import org.glavo.mcmod.pufferfish.PufferfishEffects;
 import org.glavo.mcmod.pufferfish.PufferfishItems;
 import org.glavo.mcmod.pufferfish.PufferfishLevel;
 import org.glavo.mcmod.pufferfish.PufferfishPlease;
+import org.glavo.mcmod.pufferfish.PufferfishTargetPredicates;
 import org.glavo.mcmod.pufferfish.SculkPufferfishBehavior;
 import org.glavo.mcmod.pufferfish.entity.MaterialPufferfish;
 import org.glavo.mcmod.pufferfish.genetics.PufferfishBodyGene;
@@ -505,10 +505,7 @@ public final class PufferfishWalking {
 
     /// Filters guard targets to living enemies while sparing creepers, cats, pufferfish, handlers and pets.
     private static boolean isValidGuardTarget(LivingEntity entity, Entity holder) {
-        if (!entity.isAlive() || entity.isSpectator() || !(entity instanceof Enemy)) return false;
-        if (entity instanceof Creeper || entity instanceof Cat || entity instanceof Pufferfish) return false;
-        if (entity == holder || holder.isAlliedTo(entity)) return false;
-        return !(entity instanceof TamableAnimal pet && pet.isTame() && holder.getUUID().equals(pet.getOwnerUUID()));
+        return !(entity instanceof Creeper) && PufferfishTargetPredicates.isHostileMob(entity, holder);
     }
 
     /// Launches a brief yo-yo guard strike carrying material and gene effects against the attacker.

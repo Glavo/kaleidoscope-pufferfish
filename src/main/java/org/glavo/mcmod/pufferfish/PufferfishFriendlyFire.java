@@ -4,14 +4,12 @@
 package org.glavo.mcmod.pufferfish;
 
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.animal.Cat;
 import net.minecraft.world.entity.animal.Pufferfish;
 import net.minecraft.world.entity.item.FallingBlockEntity;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageTypes;
-import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.ShieldItem;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.living.MobEffectEvent;
@@ -85,12 +83,10 @@ public final class PufferfishFriendlyFire {
             return weapon != null && (PufferfishItems.isWeapon(weapon) || weapon.getItem() instanceof PufferfishUmbrellaItem);
         }
         if (source.is(DamageTypes.THORNS) && source.getEntity() instanceof LivingEntity wearer) {
-            if (PufferfishHeadgear.isWearing(wearer) || !PufferfishUmbrellaBehavior.shelter(wearer).isEmpty()) return true;
-            for (var slot : EquipmentSlot.values()) {
-                var stack = wearer.getItemBySlot(slot);
-                if (stack.getItem() instanceof ArmorItem armor && armor.getEquipmentSlot() == slot
-                        && PufferfishVariant.of(stack) != null) return true;
-            }
+            if (PufferfishHeadgear.isWearing(wearer) || !PufferfishUmbrellaBehavior.shelter(wearer).isEmpty()
+                    || PufferfishArmor.hasAnyEquipped(wearer)) return true;
+            var body = wearer.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.BODY);
+            if (body.getItem() instanceof PufferfishCatArmorItem && PufferfishVariant.of(body) != null) return true;
             var shield = wearer.getUseItem();
             return shield.getItem() instanceof ShieldItem && PufferfishVariant.of(shield) != null;
         }

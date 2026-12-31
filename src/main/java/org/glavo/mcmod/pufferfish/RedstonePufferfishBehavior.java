@@ -62,8 +62,7 @@ public final class RedstonePufferfishBehavior {
         var center = pos.getCenter();
         double nearestSq = Double.POSITIVE_INFINITY;
         for (var living : level.getEntitiesOfClass(LivingEntity.class, box,
-                entity -> entity.isAlive() && !entity.isSpectator()
-                        && !(entity instanceof Cat) && !(entity instanceof Pufferfish))) {
+                entity -> PufferfishTargetPredicates.canAreaHarm(entity, null))) {
             nearestSq = Math.min(nearestSq, living.distanceToSqr(center));
         }
         if (nearestSq <= 2.0 * 2.0) return 15;

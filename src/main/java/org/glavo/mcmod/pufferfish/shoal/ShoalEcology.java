@@ -44,15 +44,15 @@ record ShoalEcology(WorldGenLevel level, ChunkPos chunk, RandomState terrain, Ra
         if (landmark == null && !vault && clear(cx, cz)) {
             var base = floor(cx, cz);
             switch (ShoalTerrain.region(terrain, cx, cz)) {
-                case "luminous_shoals" -> {
+                case ShoalBiomes.LUMINOUS_SHOALS -> {
                     if (base.getY() <= 116 && grove(level.getSeed(), chunk)) coralTree(base);
                     else if (base.getY() >= 110 && random.nextInt(3) == 0) reef(base);
                 }
-                case "obsidian_vents" -> {
+                case ShoalBiomes.OBSIDIAN_VENTS -> {
                     if (activeVents(level.getSeed(), chunk)) chimneys(base);
                     else pillars(base);
                 }
-                case "mirror_sea" -> {
+                case ShoalBiomes.MIRROR_SEA -> {
                     if (random.nextInt(8) == 0) salt(base);
                 }
             }
@@ -71,21 +71,21 @@ record ShoalEcology(WorldGenLevel level, ChunkPos chunk, RandomState terrain, Ra
                 var pos = floor(x, z);
                 if (!level.getBlockState(pos).is(WATER) || !level.getBlockState(pos.below()).isFaceSturdy(level, pos.below(), Direction.UP)) continue;
                 String region = ShoalTerrain.region(terrain, x, z);
-                if (vault && !region.equals("ossuary") && !region.equals("crushing_abyss")) continue;
+                if (vault && !region.equals(ShoalBiomes.OSSUARY) && !region.equals(ShoalBiomes.CRUSHING_ABYSS)) continue;
                 switch (region) {
-                    case "luminous_shoals" -> gardenFloor(pos, noise);
-                    case "emerald_kelp_forest" -> kelp(pos, noise);
-                    case "mirror_sea" -> {
+                    case ShoalBiomes.LUMINOUS_SHOALS -> gardenFloor(pos, noise);
+                    case ShoalBiomes.EMERALD_KELP_FOREST -> kelp(pos, noise);
+                    case ShoalBiomes.MIRROR_SEA -> {
                         if (random.nextInt(8) == 0 && pos.getY() <= 125) crystal(pos, random.nextInt(3));
                     }
-                    case "obsidian_vents" -> volcanic(pos, noise);
-                    case "ossuary" -> graveyard(pos);
-                    case "crushing_abyss" -> {
+                    case ShoalBiomes.OBSIDIAN_VENTS -> volcanic(pos, noise);
+                    case ShoalBiomes.OSSUARY -> graveyard(pos);
+                    case ShoalBiomes.CRUSHING_ABYSS -> {
                         if (noise > 0.2 && random.nextBoolean()) place(pos, TidalBlocks.coral());
                         else if (random.nextInt(5) == 0) debris(pos, false);
                         else wall(pos, GLOW_LICHEN);
                     }
-                    case "silent_trench" -> {
+                    case ShoalBiomes.SILENT_TRENCH -> {
                         if (random.nextInt(10) == 0) place(pos, random.nextBoolean() ? BLACKSTONE : TUFF_SLAB);
                         else wall(pos, noise > 0 ? SCULK_VEIN : GLOW_LICHEN);
                     }

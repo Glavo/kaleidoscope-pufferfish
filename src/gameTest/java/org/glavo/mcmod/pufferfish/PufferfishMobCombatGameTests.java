@@ -84,7 +84,7 @@ public final class PufferfishMobCombatGameTests {
                     case RADIANT -> "radiant_pufferfish";
                     case VOID -> "void_pufferfish";
                     case HEAVY -> "heavy_pufferfish";
-                    case GOLDEN -> null;
+                    case GOLDEN, NORMAL -> null;
                 };
                 var message = (net.minecraft.network.chat.contents.TranslatableContents) deathMessage[0].getContents();
                 helper.assertTrue(message.getKey().equals(key == null ? "death.attack.mob" : "death.attack.pufferfish_please." + key)
@@ -101,7 +101,7 @@ public final class PufferfishMobCombatGameTests {
             helper.assertTrue(!fish.addEffect(new MobEffectInstance(MobEffects.POISON, 200, 1))
                     && !TestEffects.hasPoison(fish), "Material fish accepted poison: " + variant.fish().getId());
             boolean wither = fish.addEffect(new MobEffectInstance(MobEffects.WITHER, 200, 1));
-            helper.assertTrue(wither == (fish.kind() != PufferfishMobConfig.Kind.RADIANT), "Incorrect wither immunity");
+            helper.assertTrue(wither == (fish.kind() != PufferfishMaterial.RADIANT), "Incorrect wither immunity");
             helper.assertTrue(fish.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 200)), "Immunity blocked a beneficial effect");
         }
         helper.succeed();
@@ -167,7 +167,7 @@ public final class PufferfishMobCombatGameTests {
                     for (var variant : PufferfishMobs.VARIANTS.values()) {
                         var fish = variant.entity().get().create(helper.getLevel());
                         fish.setPos(helper.absolutePos(new BlockPos(5, 3, 7)).getCenter());
-                        helper.assertTrue(fish.findCombatTarget() == (fish.kind() == PufferfishMobConfig.Kind.GOLDEN ? null : target),
+                        helper.assertTrue(fish.findCombatTarget() == (fish.kind() == PufferfishMaterial.GOLDEN ? null : target),
                                 "Incorrect hostile target: " + variant.fish().getId() + " / " + type);
                     }
                 } finally { target.discard(); }
@@ -281,9 +281,10 @@ public final class PufferfishMobCombatGameTests {
                 case HEAVY -> new double[]{80, 12, 16};
                 case RADIANT -> new double[]{60, 8, 8};
                 case VOID -> new double[]{80, 12, 12};
+                case NORMAL -> throw new AssertionError("Unexpected normal material");
             };
-            double resistance = fish.kind() == PufferfishMobConfig.Kind.HEAVY ? 0.75
-                    : fish.kind() == PufferfishMobConfig.Kind.SCULK ? 0.25 : 0;
+            double resistance = fish.kind() == PufferfishMaterial.HEAVY ? 0.75
+                    : fish.kind() == PufferfishMaterial.SCULK ? 0.25 : 0;
             helper.assertTrue(fish.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE) == resistance,
                     "Incorrect living fish knockback resistance: " + variant.fish().getId());
             helper.assertTrue(fish.getMaxHealth() == expected[0] && fish.getHealth() == expected[0]
@@ -315,11 +316,12 @@ public final class PufferfishMobCombatGameTests {
                 case DIAMOND, SCULK, RADIANT, VOID -> 0.5;
                 case NETHERITE -> 0.75;
                 case HEAVY -> 1.0;
+                case NORMAL -> 0.0;
             };
             for (int state : new int[]{0, 1, 2, 1, 0}) {
                 fish.setPuffState(state);
-                double expected = state > 0 ? inflated : fish.kind() == PufferfishMobConfig.Kind.HEAVY ? 0.75
-                        : fish.kind() == PufferfishMobConfig.Kind.SCULK ? 0.25 : 0;
+                double expected = state > 0 ? inflated : fish.kind() == PufferfishMaterial.HEAVY ? 0.75
+                        : fish.kind() == PufferfishMaterial.SCULK ? 0.25 : 0;
                 helper.assertTrue(fish.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE) == expected,
                         "Incorrect resistance after puff state transition: " + variant.fish().getId() + " / " + state);
                 fish.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);

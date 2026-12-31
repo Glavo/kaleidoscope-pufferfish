@@ -21,13 +21,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.animal.Cat;
-import net.minecraft.world.entity.animal.Pufferfish;
-import net.minecraft.world.entity.decoration.ArmorStand;
-import net.minecraft.world.entity.decoration.LeashFenceKnotEntity;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -206,7 +200,7 @@ public final class AmethystResonance {
         var box = new AABB(center, center).inflate(BLAST_RADIUS);
         var source = owner == null ? level.damageSources().magic() : level.damageSources().indirectMagic(owner, owner);
         double radiusSq = BLAST_RADIUS * BLAST_RADIUS;
-        for (var target : level.getEntitiesOfClass(LivingEntity.class, box, entity -> isValidTarget(entity, owner))) {
+        for (var target : level.getEntitiesOfClass(LivingEntity.class, box, entity -> PufferfishTargetPredicates.canAreaHarm(entity, owner))) {
             if (target.distanceToSqr(center) > radiusSq) continue;
             target.hurt(source, SPLASH_DAMAGE);
             double resist = Math.max(0.0, 1.0 - target.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE));
@@ -256,7 +250,7 @@ public final class AmethystResonance {
         if (queue == null) return;
         var scanBox = new AABB(origin).inflate(SCAN_RADIUS);
         for (var fish : level.getEntitiesOfClass(MaterialPufferfish.class, scanBox,
-                entity -> entity.isAlive() && entity != owner && entity.kind() == PufferfishMobConfig.Kind.AMETHYST)) {
+                entity -> entity.isAlive() && entity != owner && entity.kind() == PufferfishMaterial.AMETHYST)) {
             if (fish.blockPosition().distSqr(origin) > radiusSq) continue;
             var candidate = fish.blockPosition().immutable();
             if (!visited.contains(candidate) && scheduled.add(candidate) && !isAlreadyQueued(queue, candidate)) {
@@ -272,29 +266,6 @@ public final class AmethystResonance {
             if (pending.origin.equals(pos)) return true;
         }
         return false;
-    }
-
-    /// Excludes cats, pufferfish, spectators, marker stands, initiating owners, allies and owned pets.
-    private static boolean isValidTarget(LivingEntity entity, @Nullable Entity owner) {
-        if (!entity.isAlive() || entity.isSpectator()) return false;
-        if (entity instanceof Cat) return false;
-        if (entity instanceof Pufferfish) {
-            return owner != null && org.glavo.mcmod.pufferfish.duel.PufferfishDuels.areOpponents(owner, entity);
-        }
-        if (entity instanceof ArmorStand stand && stand.isMarker()) return false;
-        if (owner != null) {
-            if (entity == owner || owner.isAlliedTo(entity)) return false;
-            if (entity instanceof TamableAnimal pet && pet.isTame() && owner.getUUID().equals(pet.getOwnerUUID())) return false;
-            if (owner instanceof Pufferfish fish
-                    && org.glavo.mcmod.pufferfish.walking.PufferfishWalking.protects(fish, entity)) {
-                return false;
-            }
-            if (owner instanceof LeashFenceKnotEntity
-                    && (entity instanceof Player || entity instanceof TamableAnimal pet && pet.isTame())) {
-                return false;
-            }
-        }
-        return true;
     }
 
     /// A delayed chain-resonance relay sharing its root pulse's visited set.

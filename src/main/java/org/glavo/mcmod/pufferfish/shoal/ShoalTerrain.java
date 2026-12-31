@@ -80,14 +80,14 @@ final class ShoalTerrain {
 
     /// Warm and cold depressions break up the ordinary abyss.
     private static String region(RandomState random, int x, int z, double height) {
-        if (height > 0.39) return "mirror_sea";
-        if (height > 0.19) return "luminous_shoals";
-        if (height > -0.08) return "emerald_kelp_forest";
-        if (height < -0.43) return "silent_trench";
+        if (height > 0.39) return ShoalBiomes.MIRROR_SEA;
+        if (height > 0.19) return ShoalBiomes.LUMINOUS_SHOALS;
+        if (height > -0.08) return ShoalBiomes.EMERALD_KELP_FOREST;
+        if (height < -0.43) return ShoalBiomes.SILENT_TRENCH;
         double heat = random.getOrCreateNoise(Noises.TEMPERATURE).getValue(x * 5.5, 0, z * 5.5);
-        if (heat > 0.22) return "obsidian_vents";
-        if (heat < -0.22) return "ossuary";
-        return "crushing_abyss";
+        if (heat > 0.22) return ShoalBiomes.OBSIDIAN_VENTS;
+        if (heat < -0.22) return ShoalBiomes.OSSUARY;
+        return ShoalBiomes.CRUSHING_ABYSS;
     }
 
     /// Interpolates between two distances with horizontal tangents at the joins.
@@ -164,17 +164,17 @@ final class ShoalTerrain {
     /// Chooses a coherent surface band with hard exposed walls and sediment on the gentler slopes.
     private static Block crust(String region, int bed, int slope, double detail, double grain) {
         return switch (region) {
-            case "luminous_shoals" -> slope > 2 ? PRISMARINE : detail > 0.40 ? SMOOTH_SANDSTONE
+            case ShoalBiomes.LUMINOUS_SHOALS -> slope > 2 ? PRISMARINE : detail > 0.40 ? SMOOTH_SANDSTONE
                     : grain < -0.18 ? SANDSTONE : SAND;
-            case "mirror_sea" -> bed >= 127 ? CALCITE : abs(grain) < 0.035 && detail < -0.17 ? AMETHYST_BLOCK
+            case ShoalBiomes.MIRROR_SEA -> bed >= 127 ? CALCITE : abs(grain) < 0.035 && detail < -0.17 ? AMETHYST_BLOCK
                     : detail > 0.18 ? SMOOTH_QUARTZ : grain < -0.26 ? SAND : CALCITE;
-            case "silent_trench" -> detail < -0.13 || bed < 24 && grain < 0.12 ? SCULK
+            case ShoalBiomes.SILENT_TRENCH -> detail < -0.13 || bed < 24 && grain < 0.12 ? SCULK
                     : slope >= 2 ? DEEPSLATE : grain > 0.25 ? TUFF : BLACKSTONE;
-            case "emerald_kelp_forest" -> slope > 2 ? TUFF : bed > 126 ? SAND : detail < -0.29 ? CLAY
+            case ShoalBiomes.EMERALD_KELP_FOREST -> slope > 2 ? TUFF : bed > 126 ? SAND : detail < -0.29 ? CLAY
                     : grain > 0.46 ? MOSSY_COBBLESTONE : grain < -0.3 ? GRAVEL : bed < 91 ? MUD : MOSS_BLOCK;
-            case "obsidian_vents" -> grain > 0.72 ? CRYING_OBSIDIAN : abs(grain) < 0.028 && detail < 0 ? MAGMA_BLOCK
+            case ShoalBiomes.OBSIDIAN_VENTS -> grain > 0.72 ? CRYING_OBSIDIAN : abs(grain) < 0.028 && detail < 0 ? MAGMA_BLOCK
                     : slope > 2 ? BLACKSTONE : detail < -0.18 ? POLISHED_BASALT : BASALT;
-            case "ossuary" -> slope >= 2 ? TUFF : detail > 0.28 ? CALCITE : grain < -0.22 ? MUD : GRAVEL;
+            case ShoalBiomes.OSSUARY -> slope >= 2 ? TUFF : detail > 0.28 ? CALCITE : grain < -0.22 ? MUD : GRAVEL;
             default -> slope > 2 ? DEEPSLATE : detail > 0.31 ? PRISMARINE : grain < -0.13 ? TUFF : DARK_PRISMARINE;
         };
     }
@@ -215,8 +215,8 @@ final class ShoalTerrain {
         double elevation = shelf(random, x, z);
         int bed = floor(random, x, z, site, elevation);
         boolean protectedArea = reserved(x, z);
-        String region = SovereignCitadel.reserved(x, z) ? "silent_trench"
-                : protectedArea ? (bed > 94 ? "luminous_shoals" : "crushing_abyss") : region(random, x, z, elevation);
+        String region = SovereignCitadel.reserved(x, z) ? ShoalBiomes.SILENT_TRENCH
+                : protectedArea ? (bed > 94 ? ShoalBiomes.LUMINOUS_SHOALS : ShoalBiomes.CRUSHING_ABYSS) : region(random, x, z, elevation);
         double detail = random.getOrCreateNoise(Noises.SURFACE_SECONDARY).getValue(x, 0, z);
         double grain = random.getOrCreateNoise(Noises.SURFACE).getValue(x * 5, 61, z * 5);
         int slope = protectedArea ? 0 : max(abs(bed - floor(random, x + 1, z)), abs(bed - floor(random, x, z + 1)));
@@ -229,8 +229,8 @@ final class ShoalTerrain {
         if (bed < 127) Arrays.fill(blocks, bed + 1, 128, WATER.defaultBlockState());
         Arrays.fill(blocks, max(128, bed + 1), blocks.length, AIR.defaultBlockState());
         if (site.nearPool(x, z)) SkyArchipelago.pool(blocks, x - site.poolX(), z - site.poolZ(), detail);
-        else if (!protectedArea && (bed < 92 || region.equals("obsidian_vents") || region.equals("crushing_abyss")
-                || region.equals("silent_trench")) && !reserved(x - 6, z) && !reserved(x + 6, z)
+        else if (!protectedArea && (bed < 92 || region.equals(ShoalBiomes.OBSIDIAN_VENTS) || region.equals(ShoalBiomes.CRUSHING_ABYSS)
+                || region.equals(ShoalBiomes.SILENT_TRENCH)) && !reserved(x - 6, z) && !reserved(x + 6, z)
                 && !reserved(x, z - 6) && !reserved(x, z + 6)) carve(blocks, random, x, z, bed);
         return new NoiseColumn(0, blocks);
     }

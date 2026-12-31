@@ -56,12 +56,12 @@ final class ShoalMonuments {
                 String region = ShoalTerrain.region(terrain, cx, cz);
                 int variant = Math.floorMod(hash >> 24, 16);
                 switch (region) {
-                    case "luminous_shoals" -> coralArch(level, clip, cx, cz, variant);
-                    case "emerald_kelp_forest" -> karstSpires(level, clip, cx, cz, variant);
-                    case "mirror_sea" -> mirrorTowers(level, clip, cx, cz, variant);
-                    case "obsidian_vents" -> volcanicCone(level, clip, terrain, cx, cz, variant);
-                    case "ossuary" -> leviathanSpine(level, clip, cx, cz, variant);
-                    case "crushing_abyss" -> sunkenBronzeRing(level, clip, cx, cz, variant);
+                    case ShoalBiomes.LUMINOUS_SHOALS -> coralArch(level, clip, cx, cz, variant);
+                    case ShoalBiomes.EMERALD_KELP_FOREST -> karstSpires(level, clip, cx, cz, variant);
+                    case ShoalBiomes.MIRROR_SEA -> mirrorTowers(level, clip, cx, cz, variant);
+                    case ShoalBiomes.OBSIDIAN_VENTS -> volcanicCone(level, clip, terrain, cx, cz, variant);
+                    case ShoalBiomes.OSSUARY -> leviathanSpine(level, clip, cx, cz, variant);
+                    case ShoalBiomes.CRUSHING_ABYSS -> sunkenBronzeRing(level, clip, cx, cz, variant);
                     default -> {}
                 }
             }

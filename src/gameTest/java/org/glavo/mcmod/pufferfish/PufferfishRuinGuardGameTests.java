@@ -60,18 +60,18 @@ public final class PufferfishRuinGuardGameTests {
                 helper.assertTrue(fish.isPersistenceRequired() && fish.getRestrictCenter().equals(floor.above(4))
                         && fish.getRestrictRadius() == 12 && fish.isHostileToPlayers() == ancient, "Ruin fish lost its home or temperament");
                 helper.assertTrue(level.isWaterAt(fish.blockPosition()) && level.noCollision(fish), "Guard spawned outside open water");
-                helper.assertTrue(fish.kind() == PufferfishMobConfig.Kind.COPPER || (ancient
-                        ? fish.kind() == PufferfishMobConfig.Kind.IRON || fish.kind() == PufferfishMobConfig.Kind.DIAMOND
-                        : fish.kind() == PufferfishMobConfig.Kind.GOLDEN), "Unexpected ruin fish variant");
-                copper |= fish.kind() == PufferfishMobConfig.Kind.COPPER;
-                if (fish.kind() == PufferfishMobConfig.Kind.COPPER) {
+                helper.assertTrue(fish.kind() == PufferfishMaterial.COPPER || (ancient
+                        ? fish.kind() == PufferfishMaterial.IRON || fish.kind() == PufferfishMaterial.DIAMOND
+                        : fish.kind() == PufferfishMaterial.GOLDEN), "Unexpected ruin fish variant");
+                copper |= fish.kind() == PufferfishMaterial.COPPER;
+                if (fish.kind() == PufferfishMaterial.COPPER) {
                     int stage = CopperPufferfish.index(fish.fish());
                     helper.assertTrue(ancient ? stage >= 1 && stage <= 3 : stage == 0, "Ruin copper fish has the wrong oxidation stage");
                     copperStages.add(stage);
                 }
-                iron |= fish.kind() == PufferfishMobConfig.Kind.IRON;
-                if (fish.kind() == PufferfishMobConfig.Kind.DIAMOND) diamonds++;
-                if (fish.kind() == PufferfishMobConfig.Kind.GOLDEN) golden++;
+                iron |= fish.kind() == PufferfishMaterial.IRON;
+                if (fish.kind() == PufferfishMaterial.DIAMOND) diamonds++;
+                if (fish.kind() == PufferfishMaterial.GOLDEN) golden++;
                 total++;
                 expected.put(fish.blockPosition(), fish.getType());
                 fish.discard();

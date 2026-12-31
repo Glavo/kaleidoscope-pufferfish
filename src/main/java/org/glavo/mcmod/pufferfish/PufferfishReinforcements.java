@@ -25,11 +25,12 @@ public final class PufferfishReinforcements {
         int total = PufferfishMobConfig.REINFORCEMENT_WEIGHTS.values().stream().mapToInt(PufferfishMobConfig::value).sum();
         if (total == 0) return false;
         int roll = caller.getRandom().nextInt(total);
-        PufferfishMobConfig.Kind selected = null;
+        @org.jetbrains.annotations.Nullable PufferfishMaterial selected = null;
         for (var entry : PufferfishMobConfig.REINFORCEMENT_WEIGHTS.entrySet()) {
             roll -= PufferfishMobConfig.value(entry.getValue());
             if (roll < 0) { selected = entry.getKey(); break; }
         }
+        if (selected == null) return false;
         var variant = PufferfishMobs.VARIANTS.get(selected.name().toLowerCase(java.util.Locale.ROOT) + "_pufferfish");
         var reinforcement = variant.entity().get().create(level);
         if (reinforcement == null) return false;

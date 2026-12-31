@@ -78,17 +78,6 @@ public final class PufferfishRetaliation {
 
     /// Returns whether the wearer has the given pufferfish material in head or body armor slots.
     public static boolean hasMaterialEquipped(LivingEntity wearer, PufferfishMaterial material) {
-        if (PufferfishHeadgear.isWearing(wearer)) {
-            var head = PufferfishVariant.of(wearer.getItemBySlot(EquipmentSlot.HEAD));
-            if (head != null && head.material() == material) return true;
-        }
-        for (var type : PufferfishArmor.TYPES) {
-            var stack = wearer.getItemBySlot(type.getSlot());
-            if (stack.getItem() instanceof net.minecraft.world.item.ArmorItem armor && armor.getType() == type) {
-                var variant = PufferfishVariant.of(stack);
-                if (variant != null && variant.material() == material) return true;
-            }
-        }
-        return false;
+        return PufferfishArmor.hasHeadOrArmor(wearer, material);
     }
 }

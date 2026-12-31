@@ -5,9 +5,7 @@ package org.glavo.mcmod.pufferfish;
 
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.animal.Cat;
-import net.minecraft.world.item.ArmorItem;
 import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 import org.glavo.mcmod.pufferfish.entity.MaterialPufferfish;
 import org.jetbrains.annotations.NotNullByDefault;
@@ -26,7 +24,7 @@ final class PufferfishBlastProtection {
 
         float damage = event.getNewDamage();
         if (target instanceof MaterialPufferfish fish && fish.getPuffState() == 1
-                && fish.kind() == PufferfishMobConfig.Kind.STURDY) {
+                && fish.kind() == PufferfishMaterial.STURDY) {
             damage *= 0.5F;
         } else if (target instanceof Cat cat && cat.getBodyArmorItem().getItem() instanceof PufferfishCatArmorItem
                 && PufferfishVariant.of(cat.getBodyArmorItem()) == PufferfishVariant.STURDY) {
@@ -34,7 +32,7 @@ final class PufferfishBlastProtection {
         } else if (PufferfishHeadgear.isWearing(target) && target.getItemBySlot(EquipmentSlot.HEAD).is(PufferfishItems.STURDY.get())) {
             damage *= 0.75F;
         }
-        damage *= 1 - 0.1F * armorPieces(target);
+        damage *= 1 - 0.1F * PufferfishArmor.countEquipped(target, PufferfishMaterial.STURDY);
         if (target.getVehicle() instanceof org.glavo.mcmod.pufferfish.entity.PufferfishChariot chariot) {
             damage *= chariot.specs().riderExplosionMultiplier();
         } else if (target.getVehicle() instanceof org.glavo.mcmod.pufferfish.entity.PufferfishBalloon balloon
@@ -42,16 +40,5 @@ final class PufferfishBlastProtection {
             damage *= 0.5F;
         }
         if (damage != event.getNewDamage()) event.setNewDamage(damage);
-    }
-
-    /// Each correctly equipped sturdy skin piece adds ten percentage points of protection.
-    private static int armorPieces(LivingEntity wearer) {
-        int pieces = 0;
-        for (var type : PufferfishArmor.TYPES) {
-            var stack = wearer.getItemBySlot(type.getSlot());
-            if (stack.getItem() instanceof ArmorItem armor && armor.getType() == type
-                    && PufferfishVariant.of(stack) == PufferfishVariant.STURDY) pieces++;
-        }
-        return pieces;
     }
 }

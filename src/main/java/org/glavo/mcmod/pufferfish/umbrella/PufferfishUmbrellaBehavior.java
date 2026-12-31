@@ -6,6 +6,7 @@ package org.glavo.mcmod.pufferfish.umbrella;
 import static org.glavo.mcmod.pufferfish.umbrella.PufferfishUmbrellaConfig.*;
 
 import org.glavo.mcmod.pufferfish.PufferfishMaterial;
+import org.glavo.mcmod.pufferfish.PufferfishTargetPredicates;
 import org.glavo.mcmod.pufferfish.SculkPufferfishBehavior;
 import org.glavo.mcmod.pufferfish.weather.PufferfishWeather;
 import org.glavo.mcmod.pufferfish.weather.PufferfishWeatherType;
@@ -29,8 +30,6 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.TamableAnimal;
-import net.minecraft.world.entity.animal.Cat;
-import net.minecraft.world.entity.animal.Pufferfish;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -79,9 +78,8 @@ public final class PufferfishUmbrellaBehavior {
     }
 
     /// Keeps cats, living fish, teammates and tamed pets out of area attacks.
-    static boolean hostileTarget(Player player, Entity target) {
-        return target != player && target.isAlive() && !target.isSpectator() && !(target instanceof Cat)
-                && !(target instanceof Pufferfish) && !player.isAlliedTo(target)
+    static boolean hostileTarget(Player player, LivingEntity target) {
+        return PufferfishTargetPredicates.canAreaHarm(target, player)
                 && !(target instanceof TamableAnimal pet && pet.isTame())
                 && (!(target instanceof Player other) || player.canHarmPlayer(other));
     }

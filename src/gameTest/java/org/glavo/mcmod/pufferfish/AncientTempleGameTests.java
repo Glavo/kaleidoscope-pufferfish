@@ -137,15 +137,15 @@ public final class AncientTempleGameTests {
     private static void checkGuards(GameTestHelper helper, BlockPos floor, AncientPufferfishTemplePiece piece) {
         var level = helper.getLevel();
         var bounds = AABB.of(piece.getBoundingBox());
-        var counts = new EnumMap<PufferfishMobConfig.Kind, Integer>(PufferfishMobConfig.Kind.class);
+        var counts = new EnumMap<PufferfishMaterial, Integer>(PufferfishMaterial.class);
         for (var fish : level.getEntitiesOfClass(MaterialPufferfish.class, bounds)) {
             counts.merge(fish.kind(), 1, Integer::sum);
             helper.assertTrue(fish.isPersistenceRequired() && fish.hasRestriction() && fish.isHostileToPlayers()
                     && level.isWaterAt(fish.blockPosition()) && level.noCollision(fish), "Invalid temple guard at " + fish.blockPosition());
             place(level, piece, floor, new BoundingBox(fish.blockPosition()));
         }
-        helper.assertTrue(counts.equals(Map.of(PufferfishMobConfig.Kind.IRON, 2, PufferfishMobConfig.Kind.STURDY, 2,
-                PufferfishMobConfig.Kind.DIAMOND, 2)), "Unexpected temple guards: " + counts);
+        helper.assertTrue(counts.equals(Map.of(PufferfishMaterial.IRON, 2, PufferfishMaterial.STURDY, 2,
+                PufferfishMaterial.DIAMOND, 2)), "Unexpected temple guards: " + counts);
         helper.assertTrue(level.getEntitiesOfClass(MaterialPufferfish.class, bounds).size() == 6, "Repeated placement duplicated temple guards");
     }
 }

@@ -30,7 +30,6 @@ import net.minecraft.world.entity.Leashable;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.Pose;
-import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.animal.Cat;
 import net.minecraft.world.entity.animal.Pufferfish;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -528,9 +527,8 @@ public final class PufferfishBalloon extends VehicleEntity implements Leashable 
         var damageSource = PufferfishPumpBlockEntity.burstDamageSource(server, blame, center);
         var effectSource = actor != null ? actor : this;
         for (var target : server.getEntitiesOfClass(LivingEntity.class, new AABB(center, center).inflate(BURST_RADIUS),
-                entity -> entity.isAlive() && !entity.isSpectator()
-                        && !(entity instanceof Cat) && !(entity instanceof Pufferfish)
-                        && entity.getVehicle() != this)) {
+                entity -> entity.getVehicle() != this
+                        && org.glavo.mcmod.pufferfish.PufferfishTargetPredicates.canAreaHarm(entity, null))) {
             double dist = Math.sqrt(target.distanceToSqr(center));
             double strength = Math.max(0.0, 1.0 - dist / BURST_RADIUS);
             if (strength <= 0.0) continue;
@@ -1067,11 +1065,8 @@ public final class PufferfishBalloon extends VehicleEntity implements Leashable 
     private void heavyUnderwaterImpact(ServerLevel server, double speed) {
         var driver = getControllingPassenger();
         for (var target : server.getEntitiesOfClass(LivingEntity.class, getBoundingBox().inflate(0.25),
-                entity -> entity.isAlive() && !entity.isSpectator()
-                        && entity.getVehicle() != this
-                        && !(entity instanceof Cat) && !(entity instanceof Pufferfish)
-                        && (driver == null || (entity != driver && !driver.isAlliedTo(entity)
-                        && !(entity instanceof TamableAnimal pet && pet.isTame() && driver.getUUID().equals(pet.getOwnerUUID())))))) {
+                entity -> entity.getVehicle() != this
+                        && org.glavo.mcmod.pufferfish.PufferfishTargetPredicates.canAreaHarm(entity, driver))) {
             target.hurt(driver != null ? damageSources().mobAttack(driver) : damageSources().fallingBlock(this),
                     (float) Math.min(10.0, speed * 32.0));
         }

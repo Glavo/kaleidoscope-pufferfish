@@ -4,7 +4,12 @@
 package org.glavo.mcmod.pufferfish.client;
 
 import com.mojang.blaze3d.platform.NativeImage;
+import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+import org.glavo.mcmod.pufferfish.PufferfishMaterial;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.Unmodifiable;
 import net.minecraft.client.renderer.texture.SpriteContents;
 import net.minecraft.client.resources.metadata.animation.FrameSize;
 import net.minecraft.resources.ResourceLocation;
@@ -12,15 +17,33 @@ import net.minecraft.server.packs.resources.ResourceMetadata;
 
 /// Unfolds the inflated pufferfish model's back and lower flank into a tileable skin.
 public final class PufferfishSkinTexture {
+    /// Lowercase material names handled directly by MaterialPufferfishTexture.
+    private static final @Unmodifiable Set<String> MATERIAL_RECOLOR_NAMES = Stream.of(PufferfishMaterial.values())
+            .filter(material -> material != PufferfishMaterial.NORMAL
+                    && material != PufferfishMaterial.GOLDEN
+                    && material != PufferfishMaterial.NETHERITE
+                    && material != PufferfishMaterial.HEAVY)
+            .map(material -> material.name().toLowerCase(java.util.Locale.ROOT))
+            .collect(Collectors.toUnmodifiableSet());
+
     /// Prevents construction of this texture utility.
     private PufferfishSkinTexture() {}
+
+    /// Returns whether the given fish/skin/equipment identifier uses MaterialPufferfishTexture recoloring.
+    static boolean usesMaterialRecolor(String name) {
+        String normalized = name.startsWith("waxed_") ? name.substring("waxed_".length()) : name;
+        int suffix = normalized.indexOf("_pufferfish");
+        if (suffix <= 0) return false;
+        String prefix = normalized.substring(0, suffix);
+        return prefix.endsWith("copper") || MATERIAL_RECOLOR_NAMES.contains(prefix);
+    }
 
     /// Applies the matching metal fish pattern before sampling a skin or equipment texture.
     public static void recolorSource(NativeImage image, String name) {
         if (name.startsWith("waxed_")) name = name.substring("waxed_".length());
         if (name.startsWith("netherite_")) PufferfishTextures.recolor(image, PufferfishTextures.NETHERITE_COLOR);
         else if (name.startsWith("heavy_")) HeavyPufferfishVisuals.recolor(image, true);
-        else if (name.contains("copper_pufferfish") || name.startsWith("iron_") || name.startsWith("diamond_") || name.startsWith("sturdy_") || name.startsWith("redstone_") || name.startsWith("amethyst_") || name.startsWith("sculk_") || name.startsWith("void_") || name.startsWith("radiant_")) {
+        else if (usesMaterialRecolor(name)) {
             MaterialPufferfishTexture.recolor(image, name.substring(0, name.indexOf("_pufferfish")), true);
         }
     }

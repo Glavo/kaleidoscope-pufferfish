@@ -20,7 +20,6 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.goal.MoveTowardsRestrictionGoal;
 import net.minecraft.world.entity.animal.Pufferfish;
-import net.minecraft.world.entity.animal.Cat;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.monster.Creeper;
@@ -112,10 +111,14 @@ public final class MaterialPufferfish extends Pufferfish {
         return cachedMaterial;
     }
 
-    public PufferfishMobConfig.Kind kind() { return PufferfishMobConfig.kind(fish()); }
+    /// Returns the non-normal material identity used for living fish combat and config lookups.
+    public PufferfishMaterial kind() {
+        @Nullable var mat = material();
+        return mat == null || mat == PufferfishMaterial.NORMAL ? PufferfishMaterial.COPPER : mat;
+    }
     public PufferfishMobConfig.Settings settings() { return PufferfishMobConfig.settings(fish()); }
     public boolean hasActiveAttacks() {
-        return kind() != PufferfishMobConfig.Kind.GOLDEN || reinforcement
+        return kind() != PufferfishMaterial.GOLDEN || reinforcement
                 || org.glavo.mcmod.pufferfish.duel.PufferfishDuels.isFighting(this);
     }
     /// Guards defend their territory; unprovoked sturdy fish only puff up near players.
@@ -136,7 +139,7 @@ public final class MaterialPufferfish extends Pufferfish {
 
     @Override
     public boolean canBeAffected(MobEffectInstance effect) {
-        return !org.glavo.mcmod.pufferfish.PufferfishEffects.isPoison(effect) && !(effect.is(MobEffects.WITHER) && kind() == PufferfishMobConfig.Kind.RADIANT)
+        return !org.glavo.mcmod.pufferfish.PufferfishEffects.isPoison(effect) && !(effect.is(MobEffects.WITHER) && kind() == PufferfishMaterial.RADIANT)
                 && super.canBeAffected(effect);
     }
 
@@ -169,9 +172,8 @@ public final class MaterialPufferfish extends Pufferfish {
             return org.glavo.mcmod.pufferfish.duel.PufferfishDuels.areOpponents(this, entity)
                     && entity != null && entity.isAlive();
         }
-        return entity != null && entity != this && entity.isAlive() && !entity.isSpectator() && !isAlliedTo(entity)
-                && !org.glavo.mcmod.pufferfish.walking.PufferfishWalking.protects(this, entity)
-                && !(entity instanceof Pufferfish) && !(entity instanceof Cat)
+        return entity != null && entity != this
+                && org.glavo.mcmod.pufferfish.PufferfishTargetPredicates.canAreaHarm(entity, this)
                 && !(entity instanceof Player player && (player.isCreative() || level().getDifficulty() == Difficulty.PEACEFUL));
     }
 
@@ -204,7 +206,7 @@ public final class MaterialPufferfish extends Pufferfish {
         }
         double range = getAttributeValue(Attributes.FOLLOW_RANGE);
         return hasActiveAttacks() && canFight(target) && !isDisguisedFrom(target)
-                && (guardPos != null || kind() != PufferfishMobConfig.Kind.COPPER || isHuntedHostile(target) || reinforcement && isAngryAt(target))
+                && (guardPos != null || kind() != PufferfishMaterial.COPPER || isHuntedHostile(target) || reinforcement && isAngryAt(target))
                 && isWithinRestriction(target.blockPosition())
                 && target.level() == level() && target.isInWater() && distanceToSqr(target) <= range * range && hasLineOfSight(target);
     }
@@ -213,7 +215,7 @@ public final class MaterialPufferfish extends Pufferfish {
     @Override
     public boolean isInvulnerableTo(DamageSource source) {
         return super.isInvulnerableTo(source) || source.is(net.minecraft.tags.DamageTypeTags.IS_EXPLOSION)
-                && getPuffState() == 2 && kind() == PufferfishMobConfig.Kind.STURDY;
+                && getPuffState() == 2 && kind() == PufferfishMaterial.STURDY;
     }
 
     @Override
@@ -225,7 +227,7 @@ public final class MaterialPufferfish extends Pufferfish {
             angerTicks = 400;
             if (isAlive() && !isNoAi() && isAddedToLevel() && level() instanceof ServerLevel
                     && !org.glavo.mcmod.pufferfish.duel.PufferfishDuels.isDueling(this)
-                    && (kind() == PufferfishMobConfig.Kind.HEAVY || kind() == PufferfishMobConfig.Kind.RADIANT)
+                    && (kind() == PufferfishMaterial.HEAVY || kind() == PufferfishMaterial.RADIANT)
                     && isInWater() && canFight(attacker) && level().getDifficulty() != Difficulty.PEACEFUL
                     && level().getGameRules().getBoolean(net.minecraft.world.level.GameRules.RULE_DOMOBSPAWNING)
                     && reinforcementCooldown == 0 && reinforcementCalls < PufferfishMobConfig.value(PufferfishMobConfig.REINFORCEMENT_MAX_CALLS)
@@ -334,7 +336,7 @@ public final class MaterialPufferfish extends Pufferfish {
         super.tick();
         if (!level().isClientSide && isAlive() && tickCount % 20 == 0 && random.nextInt(1100) == 0) oxidize();
         if (!level().isClientSide && isAlive()) {
-            if (!isNoAi() && kind() == PufferfishMobConfig.Kind.HEAVY && isInWater() && getPuffState() > 0
+            if (!isNoAi() && kind() == PufferfishMaterial.HEAVY && isInWater() && getPuffState() > 0
                     && attackPhase() != RUSH && attackPhase() != WINDUP) setDeltaMovement(getDeltaMovement().add(0, -0.035, 0));
         }
     }
@@ -351,7 +353,7 @@ public final class MaterialPufferfish extends Pufferfish {
         getAttribute(Attributes.KNOCKBACK_RESISTANCE).setBaseValue(PufferfishMobConfig.value(
                 getPuffState() > 0 ? config.inflatedResistance() : config.resistance()));
         var armor = getAttribute(Attributes.ARMOR);
-        boolean exposed = kind() == PufferfishMobConfig.Kind.HEAVY && attackPhase() == RECOVERY;
+        boolean exposed = kind() == PufferfishMaterial.HEAVY && attackPhase() == RECOVERY;
         if (exposed && !armor.hasModifier(EXPOSED)) armor.addTransientModifier(new AttributeModifier(EXPOSED, -0.5, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
         if (!exposed) armor.removeModifier(EXPOSED);
     }
@@ -412,7 +414,7 @@ public final class MaterialPufferfish extends Pufferfish {
             case RADIANT -> "radiant_pufferfish";
             case VOID -> "void_pufferfish";
             case HEAVY -> "heavy_pufferfish";
-            case GOLDEN -> null;
+            case GOLDEN, NORMAL -> null;
         };
         if (message == null) return source;
         return new DamageSource(source.typeHolder(), this) {
@@ -433,9 +435,9 @@ public final class MaterialPufferfish extends Pufferfish {
                 return true;
             }
             applyAttackEffect(target);
-            if (kind() == PufferfishMobConfig.Kind.AMETHYST && getPuffState() > 0 && level() instanceof ServerLevel server) {
+            if (kind() == PufferfishMaterial.AMETHYST && getPuffState() > 0 && level() instanceof ServerLevel server) {
                 org.glavo.mcmod.pufferfish.AmethystResonance.trigger(server, blockPosition(), this);
-            } else if (kind() == PufferfishMobConfig.Kind.SCULK && level() instanceof ServerLevel server) {
+            } else if (kind() == PufferfishMaterial.SCULK && level() instanceof ServerLevel server) {
                 org.glavo.mcmod.pufferfish.SculkPufferfishBehavior.sonarPulse(
                         server, blockPosition(), this, org.glavo.mcmod.pufferfish.SculkPufferfishBehavior.DEFAULT_SONAR_RADIUS);
                 org.glavo.mcmod.pufferfish.SculkPufferfishBehavior.maybeInflictDarkness(target, this);

@@ -21,10 +21,7 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.animal.Cat;
-import net.minecraft.world.entity.animal.Pufferfish;
-import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.phys.AABB;
@@ -73,12 +70,7 @@ public final class SculkPufferfishBehavior {
         var box = new AABB(center, center).inflate(radius);
         int marked = 0;
         for (var entity : level.getEntitiesOfClass(LivingEntity.class, box,
-                candidate -> candidate instanceof Enemy
-                        && candidate.isAlive()
-                        && !candidate.isSpectator()
-                        && !(candidate instanceof Cat)
-                        && !(candidate instanceof Pufferfish)
-                        && candidate != source)) {
+                candidate -> candidate != source && PufferfishTargetPredicates.isHostileMob(candidate, source))) {
             if (entity.distanceToSqr(center) > radiusSq) continue;
             entity.addEffect(new MobEffectInstance(MobEffects.GLOWING, SONAR_GLOW_TICKS), source);
             marked++;
@@ -92,11 +84,7 @@ public final class SculkPufferfishBehavior {
         double radiusSq = radius * radius;
         var box = new AABB(center, center).inflate(radius);
         for (var entity : level.getEntitiesOfClass(LivingEntity.class, box,
-                candidate -> candidate instanceof Enemy
-                        && candidate.isAlive()
-                        && !candidate.isSpectator()
-                        && !(candidate instanceof Cat)
-                        && !(candidate instanceof Pufferfish))) {
+                candidate -> PufferfishTargetPredicates.isHostileMob(candidate, null))) {
             if (entity.distanceToSqr(center) <= radiusSq) return true;
         }
         return false;
@@ -109,18 +97,7 @@ public final class SculkPufferfishBehavior {
             @Nullable var head = PufferfishVariant.of(entity.getItemBySlot(EquipmentSlot.HEAD));
             if (head != null && head.material() == PufferfishMaterial.SCULK) return true;
         }
-        int sculkArmor = 0;
-        for (var type : PufferfishArmor.TYPES) {
-            var stack = entity.getItemBySlot(type.getSlot());
-            if (stack.getItem() instanceof ArmorItem armor && armor.getType() == type) {
-                @Nullable var variant = PufferfishVariant.of(stack);
-                if (variant != null && variant.material() == PufferfishMaterial.SCULK) {
-                    sculkArmor++;
-                    if (sculkArmor >= 2) return true;
-                }
-            }
-        }
-        return false;
+        return PufferfishArmor.countEquipped(entity, PufferfishMaterial.SCULK) >= 2;
     }
 
     /// Blocks Darkness applications for entities protected by sculk headgear or at least two sculk armor pieces.
@@ -153,7 +130,7 @@ public final class SculkPufferfishBehavior {
         List<SoulCandidate> candidates = new ArrayList<>();
 
         for (var fish : server.getEntitiesOfClass(MaterialPufferfish.class, box,
-                entity -> entity.isAlive() && entity.kind() == PufferfishMobConfig.Kind.SCULK)) {
+                entity -> entity.isAlive() && entity.kind() == PufferfishMaterial.SCULK)) {
             double distSq = fish.distanceToSqr(deathPos);
             if (distSq > radiusSq) continue;
             candidates.add(new SoulCandidate(distSq, fish.getBoundingBox().getCenter(), amount -> {

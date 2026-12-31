@@ -25,10 +25,8 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.animal.Cat;
 import net.minecraft.world.entity.animal.IronGolem;
 import net.minecraft.world.entity.animal.Pufferfish;
-import net.minecraft.world.entity.decoration.LeashFenceKnotEntity;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -46,6 +44,7 @@ import org.glavo.mcmod.pufferfish.PufferfishHeadgear;
 import org.glavo.mcmod.pufferfish.PufferfishItems;
 import org.glavo.mcmod.pufferfish.PufferfishPlease;
 import org.glavo.mcmod.pufferfish.PufferfishPumpBlockEntity;
+import org.glavo.mcmod.pufferfish.PufferfishTargetPredicates;
 import org.glavo.mcmod.pufferfish.entity.PufferfishBalloon;
 import org.glavo.mcmod.pufferfish.entity.PufferfishChariot;
 import org.jetbrains.annotations.NotNullByDefault;
@@ -279,8 +278,7 @@ public final class PufferfishGeneEffects {
         }
         if (genes.hasTrait(PufferfishTrait.VENOMOUS)) {
             for (var enemy : level.getEntitiesOfClass(LivingEntity.class, new AABB(center, center).inflate(5.0),
-                    entity -> entity instanceof Enemy && entity.isAlive() && !entity.isSpectator()
-                            && !(entity instanceof Cat) && !(entity instanceof Pufferfish)
+                    entity -> PufferfishTargetPredicates.isHostileMob(entity, null)
                             && !(entity instanceof TamableAnimal pet && pet.isTame())
                             && entity.distanceToSqr(center) <= 25.0)) {
                 enemy.addEffect(new MobEffectInstance(MobEffects.POISON, 60, 0));
@@ -524,17 +522,7 @@ public final class PufferfishGeneEffects {
         var damageSource = source == null ? server.damageSources().generic() : server.damageSources().indirectMagic(source, source);
         double radiusSq = radius * radius;
         for (var target : server.getEntitiesOfClass(LivingEntity.class, box,
-                entity -> entity.isAlive() && !entity.isSpectator()
-                        && !(entity instanceof Cat)
-                        && (!(entity instanceof Pufferfish)
-                                || (source != null && org.glavo.mcmod.pufferfish.duel.PufferfishDuels.areOpponents(source, entity)))
-                        && entity != source
-                        && !(source != null && source.isAlliedTo(entity))
-                        && !(entity instanceof TamableAnimal pet && pet.isTame() && source != null && source.getUUID().equals(pet.getOwnerUUID()))
-                        && !(source instanceof Pufferfish fish
-                                && org.glavo.mcmod.pufferfish.walking.PufferfishWalking.protects(fish, entity))
-                        && !(source instanceof LeashFenceKnotEntity
-                                && (entity instanceof Player || entity instanceof TamableAnimal pet && pet.isTame())))) {
+                entity -> PufferfishTargetPredicates.canAreaHarm(entity, source))) {
             if (target.distanceToSqr(center) > radiusSq) continue;
             target.hurt(damageSource, damage);
             var dir = target.position().subtract(center).multiply(1.0, 0.0, 1.0);

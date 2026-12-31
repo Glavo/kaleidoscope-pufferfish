@@ -34,6 +34,7 @@ public final class PufferfishMobThornsGameTests {
                 case COPPER, IRON, GOLDEN, STURDY, REDSTONE, AMETHYST -> 1;
                 case DIAMOND, SCULK, NETHERITE -> 2;
                 case RADIANT, HEAVY, VOID -> 3;
+                case NORMAL -> 0;
             };
             int reflected = 0;
             for (int trial = 0; trial < 64; trial++) {

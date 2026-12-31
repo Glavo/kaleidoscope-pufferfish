@@ -30,7 +30,6 @@ import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.animal.Cat;
 import net.minecraft.world.entity.animal.Pufferfish;
 import net.minecraft.world.entity.item.ItemEntity;
-import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.ItemStack;
@@ -137,11 +136,7 @@ public final class VoidPufferfishBehavior {
 
     /// Counts only worn skin armor, never a fish worn in the helmet slot.
     private static boolean armored(Player player) {
-        int count = 0;
-        for (var stack : player.getArmorSlots()) {
-            if (stack.getItem() instanceof ArmorItem && PufferfishItems.isVoid(stack) && ++count == 2) return true;
-        }
-        return false;
+        return PufferfishArmor.countEquipped(player, PufferfishMaterial.VOID) >= 2;
     }
 
     /// Tests whether a living wearer has an active rescue source.
@@ -160,7 +155,7 @@ public final class VoidPufferfishBehavior {
 
     /// Checks the actual vehicle loadout at the moment of rescue.
     private static boolean vehicle(Entity entity) {
-        return entity instanceof PufferfishBoat boat && boat.skinBoatName().equals("void_pufferfish_skin_boat")
+        return entity instanceof PufferfishBoat boat && boat.material() == PufferfishMaterial.VOID
                 || entity instanceof PufferfishBalloon balloon && activeFish(balloon.balloonFishReadOnly())
                 || entity instanceof PufferfishChariot chariot && chariot.hasVoidWheel();
     }
@@ -183,7 +178,7 @@ public final class VoidPufferfishBehavior {
                 || entity.isSpectator() || !entity.isAlive()) return;
         // Skip expensive safe-foothold sampling for ordinary unarmored cats and non-void boats.
         if (entity instanceof Cat cat && !PufferfishItems.isVoid(cat.getBodyArmorItem())) return;
-        if (entity instanceof PufferfishBoat boat && !boat.skinBoatName().equals("void_pufferfish_skin_boat")) return;
+        if (entity instanceof PufferfishBoat boat && boat.material() != PufferfishMaterial.VOID) return;
         if (level.getGameTime() % 20 == 0 && entity.onGround() && !entity.isPassenger()
                 && safe(level, entity, entity.position())) {
             ANCHORS.put(entity, new Anchor(level.dimension(), entity.position()));
@@ -304,9 +299,8 @@ public final class VoidPufferfishBehavior {
 
     /// Restricts area damage to living hostile mobs outside the owner's team.
     private static boolean hostile(LivingEntity target, @Nullable Entity owner) {
-        return target instanceof Enemy && target.isAlive() && target != owner && !target.isSpectator()
-                && !(target instanceof Cat || target instanceof Pufferfish || target instanceof TamableAnimal pet && pet.isTame())
-                && (owner == null || !owner.isAlliedTo(target));
+        return PufferfishTargetPredicates.isHostileMob(target, owner)
+                && !(target instanceof TamableAnimal pet && pet.isTame());
     }
 
     /// Ticks clouds only in their originating world and expires them even if their chunk unloads.

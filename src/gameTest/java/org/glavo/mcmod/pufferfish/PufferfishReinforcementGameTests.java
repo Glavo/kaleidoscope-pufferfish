@@ -66,7 +66,7 @@ public final class PufferfishReinforcementGameTests {
         private final double chance = PufferfishMobConfig.REINFORCEMENT_CHANCE.get();
         private final int maxCalls = PufferfishMobConfig.REINFORCEMENT_MAX_CALLS.get();
         private final int limit = PufferfishMobConfig.REINFORCEMENT_NEARBY_LIMIT.get();
-        private final java.util.Map<PufferfishMobConfig.Kind, Integer> weights = new java.util.EnumMap<>(PufferfishMobConfig.Kind.class);
+        private final java.util.Map<PufferfishMaterial, Integer> weights = new java.util.EnumMap<>(PufferfishMaterial.class);
 
         Config(GameTestHelper helper) {
             level = helper.getLevel();
@@ -76,7 +76,7 @@ public final class PufferfishReinforcementGameTests {
             PufferfishMobConfig.REINFORCEMENT_CHANCE.set(1.0);
         }
 
-        void select(PufferfishMobConfig.Kind selected) {
+        void select(PufferfishMaterial selected) {
             PufferfishMobConfig.REINFORCEMENT_WEIGHTS.forEach((kind, weight) -> weight.set(kind == selected ? 1 : 0));
         }
 
@@ -120,7 +120,7 @@ public final class PufferfishReinforcementGameTests {
         pool(helper);
         var attacker = attacker(helper);
         try (var config = new Config(helper)) {
-            config.select(PufferfishMobConfig.Kind.IRON);
+            config.select(PufferfishMaterial.IRON);
             PufferfishMobConfig.REINFORCEMENT_MAX_CALLS.set(2);
             var caller = caller(helper, "radiant");
             try {
@@ -162,7 +162,7 @@ public final class PufferfishReinforcementGameTests {
         var rules = helper.getLevel().getGameRules();
         boolean spawning = rules.getBoolean(GameRules.RULE_DOMOBSPAWNING);
         try (var config = new Config(helper)) {
-            config.select(PufferfishMobConfig.Kind.IRON);
+            config.select(PufferfishMaterial.IRON);
             var caller = caller(helper, "heavy");
             try {
                 rules.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, helper.getLevel().getServer());

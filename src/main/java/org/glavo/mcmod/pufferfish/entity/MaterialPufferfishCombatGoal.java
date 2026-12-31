@@ -12,7 +12,7 @@ import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-import org.glavo.mcmod.pufferfish.PufferfishMobConfig.Kind;
+import org.glavo.mcmod.pufferfish.PufferfishMaterial;
 
 /// Water-only pursuit with committed rush directions, visible windups and recovery windows.
 public final class MaterialPufferfishCombatGoal extends Goal {
@@ -70,12 +70,12 @@ public final class MaterialPufferfishCombatGoal extends Goal {
             case MaterialPufferfish.IDLE -> {
                 fish.getNavigation().moveTo(target, 1);
                 if (!fish.readyToAttack() || decisionDelay > 0) return;
-                if (fish.kind() == Kind.RADIANT && pulseCooldown == 0 && fish.distanceToSqr(target) <= 9) {
+                if (fish.kind() == PufferfishMaterial.RADIANT && pulseCooldown == 0 && fish.distanceToSqr(target) <= 9) {
                     fish.setAttackPhase(MaterialPufferfish.PULSE);
                     remaining = 20;
                     fish.playSound(SoundEvents.AMETHYST_BLOCK_CHIME, 1, 1.5F);
                 } else if (fish.distanceToSqr(target) <= (usesShortRush() ? 6.25 : 25)) {
-                    comboRemaining = fish.kind() == Kind.NETHERITE && fish.getRandom().nextInt(3) == 0 ? 1 : 0;
+                    comboRemaining = fish.kind() == PufferfishMaterial.NETHERITE && fish.getRandom().nextInt(3) == 0 ? 1 : 0;
                     windup(switch (fish.kind()) { case COPPER, IRON, STURDY, REDSTONE -> 8; case HEAVY -> 20; case NETHERITE -> 10; default -> 12; });
                 }
             }
@@ -86,7 +86,7 @@ public final class MaterialPufferfishCombatGoal extends Goal {
                     rushDirection = target.getBoundingBox().getCenter().subtract(fish.getBoundingBox().getCenter()).normalize();
                     fish.setAttackPhase(MaterialPufferfish.RUSH);
                     remaining = usesShortRush() ? 6 : 10;
-                    fish.playSound(SoundEvents.PLAYER_ATTACK_SWEEP, 0.8F, fish.kind() == Kind.HEAVY ? 0.6F : 1.2F);
+                    fish.playSound(SoundEvents.PLAYER_ATTACK_SWEEP, 0.8F, fish.kind() == PufferfishMaterial.HEAVY ? 0.6F : 1.2F);
                 }
             }
             case MaterialPufferfish.RUSH -> rush();
@@ -127,7 +127,7 @@ public final class MaterialPufferfishCombatGoal extends Goal {
         remaining = ticks;
         fish.setPuffState(2);
         holdPosition();
-        fish.playSound(SoundEvents.PUFFER_FISH_BLOW_UP, 1, fish.kind() == Kind.HEAVY ? 0.7F : 1);
+        fish.playSound(SoundEvents.PUFFER_FISH_BLOW_UP, 1, fish.kind() == PufferfishMaterial.HEAVY ? 0.7F : 1);
     }
 
     /// Low-tier material fish use shorter, slower rushes than diamond and elite variants.
@@ -149,7 +149,7 @@ public final class MaterialPufferfishCombatGoal extends Goal {
             var bounds = target.getBoundingBox().inflate(fish.getBbWidth() / 2 + 0.1);
             var contact = bounds.contains(start) ? java.util.Optional.of(start) : bounds.clip(start, end);
             if (contact.isPresent() && start.distanceToSqr(contact.get()) <= wallDistance
-                    && fish.strike(target, usesShortRush() ? 0.3 : fish.kind() == Kind.HEAVY ? 1.4 : 1,
+                    && fish.strike(target, usesShortRush() ? 0.3 : fish.kind() == PufferfishMaterial.HEAVY ? 1.4 : 1,
                             comboRemaining > 0 ? 6 : fish.attackInterval())) {
                 finishRush(true);
                 return;
@@ -169,12 +169,12 @@ public final class MaterialPufferfishCombatGoal extends Goal {
             comboRemaining--;
             fish.setAttackPhase(MaterialPufferfish.COMBO_GAP);
             remaining = 6;
-        } else recover(fish.kind() == Kind.HEAVY && !hit);
+        } else recover(fish.kind() == PufferfishMaterial.HEAVY && !hit);
     }
 
     private void recover(boolean exposed) {
         fish.setAttackPhase(exposed ? MaterialPufferfish.RECOVERY : MaterialPufferfish.REST);
-        remaining = fish.kind() == Kind.HEAVY ? 30 : fish.kind() == Kind.DIAMOND ? 20 : 12;
+        remaining = fish.kind() == PufferfishMaterial.HEAVY ? 30 : fish.kind() == PufferfishMaterial.DIAMOND ? 20 : 12;
         fish.setPuffState(exposed ? 0 : 1);
     }
 }

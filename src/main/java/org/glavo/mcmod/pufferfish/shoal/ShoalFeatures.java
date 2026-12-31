@@ -121,7 +121,7 @@ public final class ShoalFeatures {
     /// Rejects steep sites and protects nearby navigation routes before placing any timber.
     private static @Nullable BlockPos woodSite(RandomState terrain, ChunkPos chunk) {
         int x = chunk.getMiddleBlockX(), z = chunk.getMiddleBlockZ();
-        if (!ShoalTerrain.region(terrain, x, z).equals("emerald_kelp_forest")) return null;
+        if (!ShoalTerrain.region(terrain, x, z).equals(ShoalBiomes.EMERALD_KELP_FOREST)) return null;
         int low = Integer.MAX_VALUE, high = Integer.MIN_VALUE;
         for (int px = x - 7; px <= x + 7; px++) for (int pz = z - 7; pz <= z + 7; pz++) {
             if (ShoalTerrain.reserved(px, pz) || inLift(px, pz)) return null;
@@ -195,8 +195,8 @@ public final class ShoalFeatures {
         int x = cx + shape.nextInt(3) - 1, z = cz + shape.nextInt(3) - 1;
         if (ShoalTerrain.reserved(x, z)) return null;
         String region = ShoalTerrain.region(terrain, x, z);
-        boolean bone = region.equals("ossuary");
-        if (!bone && !region.equals("crushing_abyss") || shape.nextInt(bone ? 2 : 3) != 0) return null;
+        boolean bone = region.equals(ShoalBiomes.OSSUARY);
+        if (!bone && !region.equals(ShoalBiomes.CRUSHING_ABYSS) || shape.nextInt(bone ? 2 : 3) != 0) return null;
         int bed = ShoalTerrain.floor(terrain, x, z);
         if (bed > 96) return null;
         for (int dx = -14; dx <= 14; dx++) for (int dz = -14; dz <= 14; dz++) {

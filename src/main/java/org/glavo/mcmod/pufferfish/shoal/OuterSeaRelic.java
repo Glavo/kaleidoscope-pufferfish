@@ -29,8 +29,8 @@ record OuterSeaRelic(BlockPos center, boolean mirror, Rotation rotation, boolean
         if (random.nextInt(8) != 0) return null;
         int x = chunk.getMiddleBlockX(), z = chunk.getMiddleBlockZ();
         String region = ShoalTerrain.region(terrain, x, z);
-        boolean mirror = region.equals("mirror_sea");
-        if (!mirror && !region.equals("silent_trench")) return null;
+        boolean mirror = region.equals(ShoalBiomes.MIRROR_SEA);
+        if (!mirror && !region.equals(ShoalBiomes.SILENT_TRENCH)) return null;
         if (ShoalTerrain.site(x, z).nearPool(x, z)) return null;
         int low = Integer.MAX_VALUE, high = Integer.MIN_VALUE;
         for (int dx = -7; dx <= 7; dx++) for (int dz = -7; dz <= 7; dz++) {

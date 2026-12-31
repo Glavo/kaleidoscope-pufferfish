@@ -10,10 +10,13 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.animal.AbstractFish;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.common.ModConfigSpec;
+import org.jetbrains.annotations.NotNullByDefault;
+import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.Unmodifiable;
 
 /// Living fish attributes are independent of item weapon balance.
+@NotNullByDefault
 public final class PufferfishMobConfig {
-    public enum Kind { COPPER, IRON, GOLDEN, DIAMOND, STURDY, REDSTONE, AMETHYST, SCULK, NETHERITE, HEAVY, RADIANT, VOID }
 
     public static final ModConfigSpec SPEC;
     public static final ModConfigSpec.DoubleValue ZOMBIE_HEADGEAR_CHANCE;
@@ -32,24 +35,26 @@ public final class PufferfishMobConfig {
     public static final ModConfigSpec.IntValue REINFORCEMENT_MAX_CALLS;
     public static final ModConfigSpec.IntValue REINFORCEMENT_NEARBY_LIMIT;
     public static final ModConfigSpec.IntValue REINFORCEMENT_RADIUS;
-    public static final Map<Kind, ModConfigSpec.IntValue> REINFORCEMENT_WEIGHTS;
-    private static final Map<Kind, Settings> SETTINGS = new EnumMap<>(Kind.class);
+    /// Per-material spawn weights when elites call for reinforcements.
+    public static final @Unmodifiable Map<PufferfishMaterial, ModConfigSpec.IntValue> REINFORCEMENT_WEIGHTS;
+    /// Attribute and capture settings keyed by living pufferfish material.
+    private static final Map<PufferfishMaterial, Settings> SETTINGS = new EnumMap<>(PufferfishMaterial.class);
 
     static {
         var builder = new ModConfigSpec.Builder();
         builder.comment("Living pufferfish balance. Reload the world after editing; existing fish update when loaded.");
-        add(builder, Kind.COPPER, 16, 4, 2, 1, 0, 0.3, 24, 1);
-        add(builder, Kind.IRON, 20, 5, 4, 0.85, 0, 0.3, 30, 1);
-        add(builder, Kind.GOLDEN, 30, 3, 2, 1, 0, 0.3, 30, 1);
-        add(builder, Kind.DIAMOND, 40, 8, 8, 1, 0, 0.5, 30, 0.5);
-        add(builder, Kind.STURDY, 20, 8, 8, 0.85, 0, 0.3, 30, 1);
-        add(builder, Kind.REDSTONE, 22, 5, 4, 0.9, 0, 0.3, 26, 1);
-        add(builder, Kind.AMETHYST, 28, 6, 6, 0.95, 0, 0.4, 28, 0.75);
-        add(builder, Kind.SCULK, 45, 9, 8, 0.95, 0.25, 0.5, 26, 0.5);
-        add(builder, Kind.NETHERITE, 60, 10, 12, 0.9, 0, 0.75, 26, 0.25);
-        add(builder, Kind.HEAVY, 80, 12, 16, 0.5, 0.75, 1, 50, 0.25);
-        add(builder, Kind.RADIANT, 60, 8, 8, 0.9, 0, 0.5, 30, 0.25);
-        add(builder, Kind.VOID, 80, 12, 12, 1.05, 0, 0.5, 26, 0.50);
+        add(builder, PufferfishMaterial.COPPER, 16, 4, 2, 1, 0, 0.3, 24, 1);
+        add(builder, PufferfishMaterial.IRON, 20, 5, 4, 0.85, 0, 0.3, 30, 1);
+        add(builder, PufferfishMaterial.GOLDEN, 30, 3, 2, 1, 0, 0.3, 30, 1);
+        add(builder, PufferfishMaterial.DIAMOND, 40, 8, 8, 1, 0, 0.5, 30, 0.5);
+        add(builder, PufferfishMaterial.STURDY, 20, 8, 8, 0.85, 0, 0.3, 30, 1);
+        add(builder, PufferfishMaterial.REDSTONE, 22, 5, 4, 0.9, 0, 0.3, 26, 1);
+        add(builder, PufferfishMaterial.AMETHYST, 28, 6, 6, 0.95, 0, 0.4, 28, 0.75);
+        add(builder, PufferfishMaterial.SCULK, 45, 9, 8, 0.95, 0.25, 0.5, 26, 0.5);
+        add(builder, PufferfishMaterial.NETHERITE, 60, 10, 12, 0.9, 0, 0.75, 26, 0.25);
+        add(builder, PufferfishMaterial.HEAVY, 80, 12, 16, 0.5, 0.75, 1, 50, 0.25);
+        add(builder, PufferfishMaterial.RADIANT, 60, 8, 8, 0.9, 0, 0.5, 30, 0.25);
+        add(builder, PufferfishMaterial.VOID, 80, 12, 12, 1.05, 0, 0.5, 26, 0.50);
         builder.push("reinforcements");
         REINFORCEMENT_CHANCE = builder.comment("Chance per successful hit against a living heavy or radiant fish; 0 disables reinforcements.")
                 .defineInRange("chance", 0.25, 0, 1);
@@ -61,12 +66,12 @@ public final class PufferfishMobConfig {
         REINFORCEMENT_RADIUS = builder.comment("Horizontal search radius in blocks; spawn positions must be at least two blocks from the caller.")
                 .defineInRange("radius", 8, 2, 32);
         builder.push("weights");
-        var weights = new EnumMap<Kind, ModConfigSpec.IntValue>(Kind.class);
-        weights.put(Kind.COPPER, builder.defineInRange("copper", 40, 0, 10000));
-        weights.put(Kind.IRON, builder.defineInRange("iron", 30, 0, 10000));
-        weights.put(Kind.GOLDEN, builder.defineInRange("golden", 15, 0, 10000));
-        weights.put(Kind.DIAMOND, builder.defineInRange("diamond", 12, 0, 10000));
-        weights.put(Kind.NETHERITE, builder.defineInRange("netherite", 3, 0, 10000));
+        var weights = new EnumMap<PufferfishMaterial, ModConfigSpec.IntValue>(PufferfishMaterial.class);
+        weights.put(PufferfishMaterial.COPPER, builder.defineInRange("copper", 40, 0, 10000));
+        weights.put(PufferfishMaterial.IRON, builder.defineInRange("iron", 30, 0, 10000));
+        weights.put(PufferfishMaterial.GOLDEN, builder.defineInRange("golden", 15, 0, 10000));
+        weights.put(PufferfishMaterial.DIAMOND, builder.defineInRange("diamond", 12, 0, 10000));
+        weights.put(PufferfishMaterial.NETHERITE, builder.defineInRange("netherite", 3, 0, 10000));
         REINFORCEMENT_WEIGHTS = java.util.Collections.unmodifiableMap(weights);
         builder.pop(2);
         builder.push("zombieHeadgear");
@@ -104,10 +109,11 @@ public final class PufferfishMobConfig {
 
     private PufferfishMobConfig() {}
 
-    private static void add(ModConfigSpec.Builder builder, Kind kind, double health, double damage, double armor,
+    /// Defines one non-normal material fish balance section in the mod config spec.
+    private static void add(ModConfigSpec.Builder builder, PufferfishMaterial material, double health, double damage, double armor,
             double speed, double resistance, double inflatedResistance, int cooldown, double capture) {
-        builder.push(kind.name().toLowerCase(java.util.Locale.ROOT));
-        SETTINGS.put(kind, new Settings(
+        builder.push(material.name().toLowerCase(java.util.Locale.ROOT));
+        SETTINGS.put(material, new Settings(
                 builder.worldRestart().defineInRange("health", health, 1, 1024),
                 builder.worldRestart().defineInRange("attackDamage", damage, 0, 1024),
                 builder.worldRestart().defineInRange("armor", armor, 0, 30),
@@ -121,22 +127,15 @@ public final class PufferfishMobConfig {
         builder.pop();
     }
 
-    public static Kind kind(ItemStack fish) {
-        if (fish.is(PufferfishItems.IRON.get())) return Kind.IRON;
-        if (fish.is(PufferfishItems.GOLDEN.get())) return Kind.GOLDEN;
-        if (fish.is(PufferfishItems.DIAMOND.get())) return Kind.DIAMOND;
-        if (fish.is(PufferfishItems.STURDY.get())) return Kind.STURDY;
-        if (fish.is(PufferfishItems.REDSTONE.get())) return Kind.REDSTONE;
-        if (fish.is(PufferfishItems.AMETHYST.get())) return Kind.AMETHYST;
-        if (fish.is(PufferfishItems.SCULK.get())) return Kind.SCULK;
-        if (fish.is(PufferfishItems.NETHERITE.get())) return Kind.NETHERITE;
-        if (fish.is(PufferfishItems.HEAVY.get())) return Kind.HEAVY;
-        if (fish.is(PufferfishItems.RADIANT.get())) return Kind.RADIANT;
-        if (fish.is(PufferfishItems.VOID.get())) return Kind.VOID;
-        return Kind.COPPER;
+    /// Resolves the living mob config material for a fish item, falling back to copper for normal or unknown items.
+    public static PufferfishMaterial material(ItemStack fish) {
+        @Nullable var variant = PufferfishVariant.of(fish);
+        if (variant == null || variant.material() == PufferfishMaterial.NORMAL) return PufferfishMaterial.COPPER;
+        return variant.material();
     }
 
-    public static Settings settings(ItemStack fish) { return SETTINGS.get(kind(fish)); }
+    /// Returns the living mob settings associated with the given fish item.
+    public static Settings settings(ItemStack fish) { return SETTINGS.get(material(fish)); }
 
     public static <T> T value(ModConfigSpec.ConfigValue<T> value) { return SPEC.isLoaded() ? value.get() : value.getDefault(); }
 

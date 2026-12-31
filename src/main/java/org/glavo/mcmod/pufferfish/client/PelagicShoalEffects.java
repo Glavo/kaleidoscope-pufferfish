@@ -419,14 +419,14 @@ public final class PelagicShoalEffects extends DimensionSpecialEffects {
     /// Visibility in blocks for each basin, with a modest bonus for assisted diving.
     public static float visibility(String biome, boolean assisted) {
         int base = switch (biome) {
-            case "luminous_shoals" -> 136;
-            case "mirror_sea" -> 144;
-            case "starlight_pelagia" -> 128;
-            case "emerald_kelp_forest" -> 84;
-            case "obsidian_vents" -> 76;
-            case "ossuary" -> 88;
-            case "crushing_abyss" -> 60;
-            case "silent_trench" -> 52;
+            case org.glavo.mcmod.pufferfish.shoal.ShoalBiomes.LUMINOUS_SHOALS -> 136;
+            case org.glavo.mcmod.pufferfish.shoal.ShoalBiomes.MIRROR_SEA -> 144;
+            case org.glavo.mcmod.pufferfish.shoal.ShoalBiomes.STARLIGHT_PELAGIA -> 128;
+            case org.glavo.mcmod.pufferfish.shoal.ShoalBiomes.EMERALD_KELP_FOREST -> 84;
+            case org.glavo.mcmod.pufferfish.shoal.ShoalBiomes.OBSIDIAN_VENTS -> 76;
+            case org.glavo.mcmod.pufferfish.shoal.ShoalBiomes.OSSUARY -> 88;
+            case org.glavo.mcmod.pufferfish.shoal.ShoalBiomes.CRUSHING_ABYSS -> 60;
+            case org.glavo.mcmod.pufferfish.shoal.ShoalBiomes.SILENT_TRENCH -> 52;
             default -> 96;
         };
         return assisted ? base * 1.2F : base;

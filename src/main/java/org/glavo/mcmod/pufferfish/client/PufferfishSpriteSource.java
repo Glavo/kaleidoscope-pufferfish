@@ -10,8 +10,10 @@ import net.minecraft.client.renderer.texture.atlas.SpriteSourceType;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.world.item.DyeColor;
+import org.glavo.mcmod.pufferfish.PufferfishMaterial;
 import org.glavo.mcmod.pufferfish.PufferfishPlease;
 import org.glavo.mcmod.pufferfish.PufferfishBlocks;
+import org.glavo.mcmod.pufferfish.PufferfishVariant;
 
 public final class PufferfishSpriteSource implements SpriteSource {
     public static final SpriteSourceType TYPE = new SpriteSourceType(MapCodec.unit(PufferfishSpriteSource::new));
@@ -87,30 +89,12 @@ public final class PufferfishSpriteSource implements SpriteSource {
             if (replacement.isPresent()) output.add(id, replacement.get());
             else output.add(id, loader -> PufferfishBaoziTexture.create(id, raw));
         }
-        addSkin(manager, output, null);
-        for (var skin : PufferfishBlocks.COPPER_SKINS) {
-            addSkin(manager, output, skin.getId().getPath(), null);
-        }
-        addSkin(manager, output, "golden_pufferfish_skin", null);
-        addSkin(manager, output, "netherite_pufferfish_skin", null);
-        addSkin(manager, output, "radiant_pufferfish_skin", null);
-        addSkin(manager, output, "heavy_pufferfish_skin", null);
-        for (var material : new String[] {"iron", "diamond", "sturdy", "redstone", "amethyst", "sculk", "void"}) {
-            addSkin(manager, output, material + "_pufferfish_skin", null);
-        }
-        for (DyeColor color : DyeColor.values()) {
-            addSkin(manager, output, color);
-        }
-        for (var material : new String[] {"exposed_copper", "weathered_copper", "oxidized_copper"}) {
-            addItem(manager, output, material + "_pufferfish", 0);
-        }
-        addItem(manager, output, "copper_pufferfish", 0);
-        addItem(manager, output, "netherite_pufferfish", PufferfishTextures.NETHERITE_COLOR);
-        addItem(manager, output, "golden_pufferfish", 0);
-        addItem(manager, output, "heavy_pufferfish", 0);
-        addItem(manager, output, "radiant_pufferfish", 0);
-        for (var material : new String[] {"iron", "diamond", "sturdy", "redstone", "amethyst", "sculk", "void"}) {
-            addItem(manager, output, material + "_pufferfish", 0);
+        for (var variant : PufferfishVariant.ALL) {
+            addSkin(manager, output, variant.skinName(), variant.color());
+            if (variant.material() != PufferfishMaterial.NORMAL && !variant.waxed()) {
+                addItem(manager, output, variant.fishName(),
+                        variant.material() == PufferfishMaterial.NETHERITE ? PufferfishTextures.NETHERITE_COLOR : 0);
+            }
         }
     }
 
@@ -152,7 +136,7 @@ public final class PufferfishSpriteSource implements SpriteSource {
                     .ifPresent(resource -> output.add(id, loader -> loader.loadSprite(id, resource, (name, size, image, metadata) -> {
                         if (itemName.equals("heavy_pufferfish")) HeavyPufferfishVisuals.recolor(image, false);
                         else if (itemName.equals("golden_pufferfish")) GoldenPufferfishTexture.recolor(image);
-                        else if (itemName.endsWith("copper_pufferfish") || itemName.equals("iron_pufferfish") || itemName.equals("diamond_pufferfish") || itemName.equals("sturdy_pufferfish") || itemName.equals("redstone_pufferfish") || itemName.equals("amethyst_pufferfish") || itemName.equals("sculk_pufferfish") || itemName.equals("void_pufferfish") || itemName.equals("radiant_pufferfish")) {
+                        else if (PufferfishSkinTexture.usesMaterialRecolor(itemName)) {
                             MaterialPufferfishTexture.recolor(image, itemName.substring(0, itemName.length() - "_pufferfish".length()), false);
                         }
                         else PufferfishTextures.recolor(image, color);
@@ -164,11 +148,7 @@ public final class PufferfishSpriteSource implements SpriteSource {
     }
 
     /// Adds a skin sprite from a resource-pack replacement or the entity's unfolded skin.
-    private static void addSkin(ResourceManager manager, Output output, DyeColor color) {
-        addSkin(manager, output, PufferfishBlocks.skinName(color), color);
-    }
-
-    private static void addSkin(ResourceManager manager, Output output, String skinName, DyeColor color) {
+    private static void addSkin(ResourceManager manager, Output output, String skinName, @org.jetbrains.annotations.Nullable DyeColor color) {
         var id = PufferfishPlease.id("block/" + skinName);
         var replacement = manager.getResource(TEXTURE_ID_CONVERTER.idToFile(id));
         if (replacement.isPresent()) {
@@ -186,10 +166,17 @@ public final class PufferfishSpriteSource implements SpriteSource {
         return TYPE;
     }
 
+    /// Materials whose bucket sprites use dedicated full-bucket recoloring.
+    private static final java.util.Set<String> FULL_BUCKET_RECOLOR_MATERIALS = java.util.EnumSet.of(
+            PufferfishMaterial.STURDY, PufferfishMaterial.REDSTONE, PufferfishMaterial.AMETHYST,
+            PufferfishMaterial.SCULK, PufferfishMaterial.VOID).stream()
+            .map(material -> material.name().toLowerCase(java.util.Locale.ROOT))
+            .collect(java.util.stream.Collectors.toUnmodifiableSet());
+
     /// Recolors the fish portion of a vanilla bucket sprite while leaving bucket iron and water intact.
     private static void recolorBucket(com.mojang.blaze3d.platform.NativeImage image, String name) {
         String material = name.replace("waxed_", "").replace("_pufferfish", "");
-        if (material.equals("sturdy") || material.equals("redstone") || material.equals("amethyst") || material.equals("sculk") || material.equals("void")) {
+        if (FULL_BUCKET_RECOLOR_MATERIALS.contains(material)) {
             MaterialPufferfishTexture.recolorBucket(image, material);
             return;
         }
