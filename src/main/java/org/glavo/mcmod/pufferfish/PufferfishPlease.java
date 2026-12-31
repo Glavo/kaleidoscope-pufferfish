@@ -177,6 +177,8 @@ public class PufferfishPlease {
                     PufferfishBoats.VARIANTS.values().forEach(variant -> output.accept(variant.item()));
                     output.accept(PufferfishChariots.ITEM);
                     output.accept(PufferfishBalloons.ITEM);
+                    output.accept(org.glavo.mcmod.pufferfish.duel.PufferfishDuelRegistry.DUEL_FLAG);
+                    output.accept(org.glavo.mcmod.pufferfish.duel.PufferfishDuelRegistry.DUEL_BELL_ITEM);
 
                     PufferfishLamps.VARIANTS.values().forEach(variant -> output.accept(variant.block().get()));
                     if (ModList.get().isLoaded("create")) {
@@ -234,6 +236,7 @@ public class PufferfishPlease {
         PufferfishBoats.register(bus);
         PufferfishChariots.register(bus);
         PufferfishBalloons.register(bus);
+        org.glavo.mcmod.pufferfish.duel.PufferfishDuelRegistry.register(bus);
         org.glavo.mcmod.pufferfish.weather.PufferfishWeather.register(bus);
         PufferfishLamps.register(bus);
         PufferfishBlocks.register(bus);

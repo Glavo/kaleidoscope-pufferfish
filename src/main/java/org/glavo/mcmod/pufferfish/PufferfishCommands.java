@@ -125,7 +125,98 @@ public final class PufferfishCommands {
                                 .executes(context -> geneRemoveTrait(context.getSource(),
                                         EntityArgument.getEntities(context, "targets"),
                                         StringArgumentType.getString(context, "trait")))))));
+        root.then(Commands.literal("duel")
+                .then(Commands.literal("start")
+                        .then(Commands.argument("red", EntityArgument.entity())
+                                .then(Commands.argument("blue", EntityArgument.entity())
+                                        .executes(context -> duelStart(context.getSource(),
+                                                EntityArgument.getEntity(context, "red"),
+                                                EntityArgument.getEntity(context, "blue"),
+                                                org.glavo.mcmod.pufferfish.duel.PufferfishDuelMode.COMBAT))
+                                        .then(Commands.argument("mode", StringArgumentType.word())
+                                                .suggests((context, builder) -> {
+                                                    for (var mode : org.glavo.mcmod.pufferfish.duel.PufferfishDuelMode.values()) {
+                                                        if (mode.getSerializedName().startsWith(builder.getRemaining())) {
+                                                            builder.suggest(mode.getSerializedName(), mode.displayName());
+                                                        }
+                                                    }
+                                                    return builder.buildFuture();
+                                                })
+                                                .executes(context -> {
+                                                    String modeName = StringArgumentType.getString(context, "mode");
+                                                    var mode = org.glavo.mcmod.pufferfish.duel.PufferfishDuelMode.byName(modeName);
+                                                    if (mode == null) {
+                                                        throw new DynamicCommandExceptionType(id ->
+                                                                Component.translatable("commands.pufferfish_please.duel.unknown_mode", id))
+                                                                .create(modeName);
+                                                    }
+                                                    return duelStart(context.getSource(),
+                                                            EntityArgument.getEntity(context, "red"),
+                                                            EntityArgument.getEntity(context, "blue"),
+                                                            mode);
+                                                })))))
+                .then(Commands.literal("stop")
+                        .then(Commands.argument("target", EntityArgument.entity())
+                                .executes(context -> duelStop(context.getSource(), EntityArgument.getEntity(context, "target")))))
+                .then(Commands.literal("record")
+                        .then(Commands.literal("query")
+                                .then(Commands.argument("target", EntityArgument.entity())
+                                        .executes(context -> duelRecordQuery(context.getSource(),
+                                                EntityArgument.getEntity(context, "target")))))
+                        .then(Commands.literal("clear")
+                                .then(Commands.argument("targets", EntityArgument.entities())
+                                        .executes(context -> duelRecordClear(context.getSource(),
+                                                EntityArgument.getEntities(context, "targets")))))));
         event.getDispatcher().register(root);
+    }
+
+    /// Starts a non-lethal duel between two distinct living pufferfish entities.
+    private static int duelStart(CommandSourceStack source, Entity redEntity, Entity blueEntity,
+                                 org.glavo.mcmod.pufferfish.duel.PufferfishDuelMode mode) throws CommandSyntaxException {
+        if (!(redEntity instanceof Pufferfish red)) throw UNSUPPORTED_ENTITY.create(redEntity.getDisplayName());
+        if (!(blueEntity instanceof Pufferfish blue)) throw UNSUPPORTED_ENTITY.create(blueEntity.getDisplayName());
+        if (!org.glavo.mcmod.pufferfish.duel.PufferfishDuels.startDuel(source.getLevel(), red, blue, mode, false, null)) {
+            throw new com.mojang.brigadier.exceptions.SimpleCommandExceptionType(
+                    Component.translatable("message.pufferfish_please.duel_invalid_fighter")).create();
+        }
+        source.sendSuccess(() -> Component.translatable("commands.pufferfish_please.duel.started",
+                red.getDisplayName(), blue.getDisplayName(), mode.displayName()), true);
+        return 1;
+    }
+
+    /// Stops any active duel involving the specified pufferfish entity.
+    private static int duelStop(CommandSourceStack source, Entity entity) throws CommandSyntaxException {
+        if (!(entity instanceof Pufferfish fish)) throw UNSUPPORTED_ENTITY.create(entity.getDisplayName());
+        boolean stopped = org.glavo.mcmod.pufferfish.duel.PufferfishDuels.stopDuel(source.getLevel(), fish, true);
+        source.sendSuccess(() -> Component.translatable(stopped
+                ? "commands.pufferfish_please.duel.stopped"
+                : "commands.pufferfish_please.duel.not_dueling", fish.getDisplayName()), true);
+        return stopped ? 1 : 0;
+    }
+
+    /// Queries the persistent duel win/loss/streak record on a live or held pufferfish.
+    private static int duelRecordQuery(CommandSourceStack source, Entity entity) throws CommandSyntaxException {
+        var target = Target.read(entity);
+        var record = org.glavo.mcmod.pufferfish.duel.PufferfishDuelRecord.of(target.fish);
+        source.sendSuccess(() -> Component.translatable("commands.pufferfish_please.duel.record_query",
+                target.description(), record.wins(), record.losses(), record.streak(), record.bestStreak()), false);
+        return record.wins();
+    }
+
+    /// Clears duel records across all selected pufferfish targets.
+    private static int duelRecordClear(CommandSourceStack source, Collection<? extends Entity> entities)
+            throws CommandSyntaxException {
+        var edits = new ArrayList<Target>();
+        for (var entity : entities) {
+            var target = Target.read(entity);
+            if (target.item.getCount() != 1) throw STACKED_ITEM.create(entity.getDisplayName());
+            org.glavo.mcmod.pufferfish.duel.PufferfishDuelRecord.set(target.fish,
+                    org.glavo.mcmod.pufferfish.duel.PufferfishDuelRecord.EMPTY);
+            edits.add(target);
+        }
+        edits.forEach(Target::apply);
+        source.sendSuccess(() -> Component.translatable("commands.pufferfish_please.duel.record_clear", edits.size()), true);
+        return edits.size();
     }
 
     /// Suggests all registered functional pufferfish gene trait IDs.

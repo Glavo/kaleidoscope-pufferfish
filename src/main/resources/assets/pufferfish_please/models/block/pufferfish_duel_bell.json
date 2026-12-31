@@ -1,0 +1,33 @@
+{
+  "textures": {
+    "bell": "pufferfish_please:block/pufferfish_duel_bell",
+    "base": "minecraft:block/prismarine_bricks",
+    "particle": "pufferfish_please:block/pufferfish_duel_bell"
+  },
+  "elements": [
+    {
+      "from": [2, 0, 2],
+      "to": [14, 3, 14],
+      "faces": {
+        "north": {"texture": "#base"},
+        "east": {"texture": "#base"},
+        "south": {"texture": "#base"},
+        "west": {"texture": "#base"},
+        "up": {"texture": "#base"},
+        "down": {"texture": "#base"}
+      }
+    },
+    {
+      "from": [3, 3, 3],
+      "to": [13, 14, 13],
+      "faces": {
+        "north": {"texture": "#bell"},
+        "east": {"texture": "#bell"},
+        "south": {"texture": "#bell"},
+        "west": {"texture": "#bell"},
+        "up": {"texture": "#bell"},
+        "down": {"texture": "#base"}
+      }
+    }
+  ]
+}

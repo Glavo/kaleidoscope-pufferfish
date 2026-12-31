@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "GCG",
+    "CPC",
+    "BBB"
+  ],
+  "key": {
+    "B": { "item": "minecraft:prismarine_bricks" },
+    "C": { "item": "minecraft:copper_ingot" },
+    "G": { "item": "minecraft:gold_ingot" },
+    "P": { "tag": "pufferfish_please:pufferfish_skins" }
+  },
+  "result": { "id": "pufferfish_please:pufferfish_duel_bell", "count": 1 }
+}

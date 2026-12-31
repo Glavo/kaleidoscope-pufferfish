@@ -45,6 +45,8 @@ public final class PufferfishTooltips {
         @Nullable var name = PufferfishCultivation.visibleName(stack);
         if (name != null) event.getToolTip().add(Component.translatable("tooltip.pufferfish_please.level", name)
                 .withStyle(ChatFormatting.GRAY));
+        var duelRecord = org.glavo.mcmod.pufferfish.duel.PufferfishDuelRecord.of(stack);
+        if (!duelRecord.isEmpty()) event.getToolTip().add(duelRecord.displayText());
         appendGeneLines(stack, event.getToolTip(), event.getFlags().hasShiftDown());
     }
 

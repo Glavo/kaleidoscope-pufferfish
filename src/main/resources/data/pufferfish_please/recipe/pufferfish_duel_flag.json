@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "PGD",
+    "S G",
+    "S  "
+  ],
+  "key": {
+    "P": { "tag": "pufferfish_please:pufferfish_skins" },
+    "G": { "item": "minecraft:gold_nugget" },
+    "D": [
+      { "item": "minecraft:red_dye" },
+      { "item": "minecraft:blue_dye" }
+    ],
+    "S": { "item": "minecraft:stick" }
+  },
+  "result": { "id": "pufferfish_please:pufferfish_duel_flag", "count": 1 }
+}

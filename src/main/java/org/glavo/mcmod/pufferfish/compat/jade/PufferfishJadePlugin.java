@@ -34,6 +34,8 @@ public final class PufferfishJadePlugin implements IWailaPlugin {
     private static final MapCodec<Component> DISPLAY = ComponentSerialization.CODEC.fieldOf(ID.toString());
     private static final MapCodec<Component> GENE_DISPLAY = ComponentSerialization.CODEC.fieldOf(PufferfishPlease.id("genes").toString());
     private static final MapCodec<Component> WALK_DISPLAY = ComponentSerialization.CODEC.fieldOf(PufferfishPlease.id("walking").toString());
+    private static final MapCodec<Component> DUEL_DISPLAY = ComponentSerialization.CODEC.fieldOf(PufferfishPlease.id("duel").toString());
+    private static final MapCodec<Component> DUEL_RECORD_DISPLAY = ComponentSerialization.CODEC.fieldOf(PufferfishPlease.id("duel_record").toString());
     private static final LevelProvider<EntityAccessor> ENTITY = new LevelProvider<>(
             accessor -> PufferfishData.stored((Pufferfish) accessor.getEntity()));
     private static final LevelProvider<BlockAccessor> BLOCK = new LevelProvider<>(
@@ -85,9 +87,15 @@ public final class PufferfishJadePlugin implements IWailaPlugin {
                     accessor.writeData(GENE_DISPLAY, net.minecraft.network.chat.ComponentUtils.formatList(parts, Component.literal(" · ")));
                 }
             }
+            var duelRecord = org.glavo.mcmod.pufferfish.duel.PufferfishDuelRecord.of(stack);
+            if (!duelRecord.isEmpty()) {
+                accessor.writeData(DUEL_RECORD_DISPLAY, duelRecord.displayText());
+            }
             if (accessor instanceof EntityAccessor entityAccessor && entityAccessor.getEntity() instanceof Pufferfish liveFish) {
                 var walkKey = org.glavo.mcmod.pufferfish.walking.PufferfishWalking.jadeStatusKey(liveFish);
                 if (walkKey != null) accessor.writeData(WALK_DISPLAY, Component.translatable(walkKey));
+                var duelKey = org.glavo.mcmod.pufferfish.duel.PufferfishDuels.jadeStatusKey(liveFish);
+                if (duelKey != null) accessor.writeData(DUEL_DISPLAY, Component.translatable(duelKey));
             }
         }
 
@@ -95,7 +103,9 @@ public final class PufferfishJadePlugin implements IWailaPlugin {
         public void appendTooltip(ITooltip tooltip, T accessor, IPluginConfig config) {
             accessor.readData(DISPLAY).ifPresent(name -> tooltip.add(Component.translatable("tooltip.pufferfish_please.level", name)));
             accessor.readData(GENE_DISPLAY).ifPresent(summary -> tooltip.add(Component.translatable("tooltip.pufferfish_please.genes_inline", summary)));
+            accessor.readData(DUEL_RECORD_DISPLAY).ifPresent(tooltip::add);
             accessor.readData(WALK_DISPLAY).ifPresent(tooltip::add);
+            accessor.readData(DUEL_DISPLAY).ifPresent(tooltip::add);
         }
     }
 }
