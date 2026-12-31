@@ -64,9 +64,9 @@ public final class PufferfishUmbrellaPose {
         return swing < 0.43F ? Mth.lerp(smooth, -0.14F, 1) : smooth;
     }
 
-    /// Inventory and ground displays use only the persistent lock.
+    /// Inventory and ground displays use only the saved canopy position.
     static float progress(ItemStack stack, boolean held) {
-        float saved = PufferfishUmbrellaState.of(stack).lockedOpen() ? 1 : 0;
+        float saved = PufferfishUmbrellaState.of(stack).open() ? 1 : 0;
         return held ? OPEN.getOrDefault(stack, saved) : saved;
     }
 

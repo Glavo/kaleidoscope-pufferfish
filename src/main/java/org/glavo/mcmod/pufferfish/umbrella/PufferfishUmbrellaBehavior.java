@@ -218,7 +218,7 @@ public final class PufferfishUmbrellaBehavior {
                 bolt.setVisualOnly(true);
                 level.addFreshEntity(bolt);
             }
-            new PufferfishUmbrellaState(PufferfishUmbrellaState.of(stack).lockedOpen(), PufferfishUmbrellaState.CHARGE).store(stack);
+            new PufferfishUmbrellaState(PufferfishUmbrellaState.of(stack).open(), PufferfishUmbrellaState.CHARGE).store(stack);
             player.displayClientMessage(Component.translatable("message.pufferfish_please.umbrella.charge"), true);
         } else if (variant.oxidation() < 3 && level.random.nextDouble() < 0.01 * PufferfishWeather.oxidationMultiplier(level, pos)) {
             player.setItemInHand(hand, PufferfishUmbrellaItem.copper(stack, variant.copperIndex() + 1));

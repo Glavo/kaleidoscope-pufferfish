@@ -21,6 +21,14 @@ public final class PufferfishUmbrellaConfig {
     public static final ModConfigSpec.DoubleValue LUNGE_BONUS;
     /// Ticks between lunges.
     public static final ModConfigSpec.IntValue LUNGE_COOLDOWN;
+    /// Continuous use ticks before a canopy starts spinning.
+    public static final ModConfigSpec.IntValue SPIN_HOLD_TICKS;
+    /// Maximum interval between charged strikes for light and phantom styles.
+    public static final ModConfigSpec.IntValue COMBO_WINDOW;
+    /// Maximum interval between charged strikes for the slower heavy style.
+    public static final ModConfigSpec.IntValue HEAVY_COMBO_WINDOW;
+    /// Scales physical steps without increasing teleport distances.
+    public static final ModConfigSpec.DoubleValue FOOTWORK;
     /// Opening gust duration in ticks.
     public static final ModConfigSpec.IntValue PARRY_WINDOW;
     /// Minimum ticks between gusts.
@@ -37,6 +45,10 @@ public final class PufferfishUmbrellaConfig {
         GLIDE_SPEED = builder.defineInRange("glideSpeedMultiplier", 1.0, 0.1, 4.0);
         LUNGE_BONUS = builder.defineInRange("lungeDamageBonus", 0.25, 0.0, 3.0);
         LUNGE_COOLDOWN = builder.defineInRange("lungeCooldownTicks", 20, 1, 1200);
+        SPIN_HOLD_TICKS = builder.defineInRange("spinHoldTicks", 6, 1, 15);
+        COMBO_WINDOW = builder.defineInRange("comboWindowTicks", 32, 1, 200);
+        HEAVY_COMBO_WINDOW = builder.defineInRange("heavyComboWindowTicks", 42, 1, 200);
+        FOOTWORK = builder.defineInRange("footworkMultiplier", 1.0, 0.0, 2.0);
         PARRY_WINDOW = builder.defineInRange("parryWindowTicks", 6, 1, 25);
         PARRY_COOLDOWN = builder.defineInRange("parryCooldownTicks", 25, 1, 1200);
         LIGHTNING_CHANCE = builder.defineInRange("lightningChance", 0.05, 0.0, 1.0);

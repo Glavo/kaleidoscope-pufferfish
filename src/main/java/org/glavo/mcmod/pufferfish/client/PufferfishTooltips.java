@@ -41,7 +41,7 @@ public final class PufferfishTooltips {
             var state = PufferfishUmbrellaState.of(stack);
             var lines = event.getToolTip();
             String prefix = "tooltip.pufferfish_please.umbrella.";
-            lines.add(Component.translatable(prefix + (state.lockedOpen() ? "open" : "closed"),
+            lines.add(Component.translatable(prefix + (state.open() ? "open" : "closed"),
                     PufferfishUmbrellaItem.tier(stack)).withStyle(ChatFormatting.AQUA));
             if (state.lightningChargeTicks() > 0) {
                 lines.add(Component.translatable(prefix + "charged", (state.lightningChargeTicks() + 19) / 20)

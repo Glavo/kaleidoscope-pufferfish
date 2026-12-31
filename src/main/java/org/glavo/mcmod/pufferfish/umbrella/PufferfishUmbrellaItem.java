@@ -3,6 +3,9 @@
 
 package org.glavo.mcmod.pufferfish.umbrella;
 
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
 import net.minecraft.core.Holder;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -30,10 +33,16 @@ import org.glavo.mcmod.pufferfish.PufferfishMaterial;
 import org.glavo.mcmod.pufferfish.PufferfishPlease;
 import org.glavo.mcmod.pufferfish.PufferfishVariant;
 import org.jetbrains.annotations.NotNullByDefault;
+import org.jetbrains.annotations.Nullable;
 
 /// Folding spear that can stay open without occupying the holder's use action.
 @NotNullByDefault
 public final class PufferfishUmbrellaItem extends Item {
+    /// Only active presses have an entry. The integrated server never touches client prediction.
+    private static final Map<UUID, Boolean> SERVER_OPENED_ON_PRESS = new HashMap<>();
+    /// The local client's current press, absent after cancellation or release.
+    private static @Nullable Boolean clientOpenedOnPress;
+
     /// Skin identity including dye and copper finish.
     public final PufferfishVariant variant;
 
@@ -58,10 +67,21 @@ public final class PufferfishUmbrellaItem extends Item {
         return material.protect(properties);
     }
 
-    /// Checks temporary use by identity so an identical second umbrella stays closed.
+    /// Reads the persistent position, independent of which hand is in use.
     public static boolean isEffectivelyOpen(LivingEntity holder, ItemStack stack) {
         return stack.getItem() instanceof PufferfishUmbrellaItem && PufferfishUmbrellaConfig.enabled()
-                && (PufferfishUmbrellaState.of(stack).lockedOpen() || holder.isUsingItem() && holder.getUseItem() == stack);
+                && PufferfishUmbrellaState.of(stack).open();
+    }
+
+    /// Only the actively held canopy spins, even if both hands contain identical umbrellas.
+    public static boolean isSpinning(LivingEntity holder, ItemStack stack) {
+        return holder.isUsingItem() && holder.getUseItem() == stack && isEffectivelyOpen(holder, stack)
+                && holder.getTicksUsingItem() >= PufferfishUmbrellaConfig.value(PufferfishUmbrellaConfig.SPIN_HOLD_TICKS);
+    }
+
+    /// Returns the handling profile of this skin.
+    public PufferfishUmbrellaStyle style() {
+        return PufferfishUmbrellaStyle.of(variant.material());
     }
 
     /// Reads the inherited skin tier.
@@ -69,11 +89,11 @@ public final class PufferfishUmbrellaItem extends Item {
         return stack.getOrDefault(PufferfishPlease.SKIN_LEVEL.get(), PufferfishLevel.LEVEL_0).number();
     }
 
-    /// Only a locked canopy permits ordinary main-hand attacks while open.
+    /// Exchanges thrust reach for a shorter sweeping attack while open.
     public static void attributes(ItemAttributeModifierEvent event) {
         var stack = event.getItemStack();
         if (!(stack.getItem() instanceof PufferfishUmbrellaItem item) || !PufferfishUmbrellaConfig.enabled()) return;
-        boolean open = PufferfishUmbrellaState.of(stack).lockedOpen();
+        boolean open = PufferfishUmbrellaState.of(stack).open();
         double damage = switch (item.variant.material()) {
             case NORMAL, COPPER -> 5.0;
             case GOLDEN -> 5.5;
@@ -90,7 +110,7 @@ public final class PufferfishUmbrellaItem extends Item {
             case HEAVY -> 0.85;
             default -> 1.45;
         };
-        double total = (damage + tier(stack) * 0.15) * (open ? 0.55 : 1.0);
+        double total = (damage + tier(stack) * 0.15) * (open ? (item.style() == PufferfishUmbrellaStyle.TITAN ? 0.60 : 0.55) : 1.0);
         event.addModifier(Attributes.ATTACK_DAMAGE, new AttributeModifier(BASE_ATTACK_DAMAGE_ID,
                 total - 1, AttributeModifier.Operation.ADD_VALUE), EquipmentSlotGroup.MAINHAND);
         event.addModifier(Attributes.ATTACK_SPEED, new AttributeModifier(BASE_ATTACK_SPEED_ID,
@@ -101,28 +121,22 @@ public final class PufferfishUmbrellaItem extends Item {
                 EquipmentSlotGroup.MAINHAND);
     }
 
-    /// Hold for temporary shelter, sneak to toggle, or tap a locked canopy to parry without slowing down.
+    /// Opens immediately and lets vanilla own the press until release or interruption.
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         var stack = player.getItemInHand(hand);
         if (!PufferfishUmbrellaConfig.enabled() || player.isSpectator()) return InteractionResultHolder.pass(stack);
         if (player.isUsingItem()) return InteractionResultHolder.fail(stack);
         var state = PufferfishUmbrellaState.of(stack);
-        if (player.isShiftKeyDown()) {
-            boolean opening = !state.lockedOpen();
-            new PufferfishUmbrellaState(opening, state.lightningChargeTicks()).store(stack);
-            if (opening) PufferfishUmbrellaCombat.open(player, stack);
-            else PufferfishUmbrellaCombat.close(player, stack);
-            sound(level, player, opening);
-        } else if (state.lockedOpen()) {
-            if (PufferfishUmbrellaCombat.open(player, stack)) sound(level, player, true);
-        } else {
-            player.startUsingItem(hand);
-            if (!player.isUsingItem() || player.getUsedItemHand() != hand) return InteractionResultHolder.fail(stack);
+        player.startUsingItem(hand);
+        if (!player.isUsingItem() || player.getUsedItemHand() != hand) return InteractionResultHolder.fail(stack);
+        if (level.isClientSide()) clientOpenedOnPress = !state.open();
+        else SERVER_OPENED_ON_PRESS.put(player.getUUID(), !state.open());
+        if (!state.open()) {
+            new PufferfishUmbrellaState(true, state.lightningChargeTicks()).store(stack);
             PufferfishUmbrellaCombat.open(player, stack);
             sound(level, player, true);
         }
-        // SUCCESS would play the same swing as a spear attack during a toggle.
         return InteractionResultHolder.consume(stack);
     }
 
@@ -152,7 +166,7 @@ public final class PufferfishUmbrellaItem extends Item {
         if (level.isClientSide()) return;
         var state = PufferfishUmbrellaState.of(stack);
         if (state.lightningChargeTicks() > 0) {
-            new PufferfishUmbrellaState(state.lockedOpen(), state.lightningChargeTicks() - 1).store(stack);
+            new PufferfishUmbrellaState(state.open(), state.lightningChargeTicks() - 1).store(stack);
         }
     }
 
@@ -168,11 +182,37 @@ public final class PufferfishUmbrellaItem extends Item {
         return 72000;
     }
 
-    /// Only unlocked canopies fold on release.
+    /// A tap folds only a canopy that was open before this press began.
     @Override
     public void releaseUsing(ItemStack stack, Level level, LivingEntity holder, int remaining) {
-        if (holder instanceof Player player) PufferfishUmbrellaCombat.close(player, stack);
-        if (!PufferfishUmbrellaState.of(stack).lockedOpen()) sound(level, holder, false);
+        if (!(holder instanceof Player player) || !isEffectivelyOpen(holder, stack)) return;
+        @Nullable Boolean opened = level.isClientSide() ? clientOpenedOnPress : SERVER_OPENED_ON_PRESS.remove(player.getUUID());
+        if (level.isClientSide()) clientOpenedOnPress = null;
+        if (opened == null) return;
+        int held = getUseDuration(stack, holder) - remaining;
+        if (!opened && held < PufferfishUmbrellaConfig.value(PufferfishUmbrellaConfig.SPIN_HOLD_TICKS)) {
+            new PufferfishUmbrellaState(false, PufferfishUmbrellaState.of(stack).lightningChargeTicks()).store(stack);
+            PufferfishUmbrellaCombat.close(player, stack);
+            sound(level, player, false);
+        }
+    }
+
+    /// Interrupted use never counts as a tap or charged release.
+    @Override
+    public void onStopUsing(ItemStack stack, LivingEntity entity, int count) {
+        if (entity.level().isClientSide()) {
+            if (entity instanceof Player player && player.isLocalPlayer()) clientOpenedOnPress = null;
+        } else SERVER_OPENED_ON_PRESS.remove(entity.getUUID());
+    }
+
+    /// Discards interrupted presses on logout.
+    static void forget(Player player) {
+        SERVER_OPENED_ON_PRESS.remove(player.getUUID());
+    }
+
+    /// Clears transient state when the logical server stops.
+    static void clearPresses() {
+        SERVER_OPENED_ON_PRESS.clear();
     }
 
     /// Broadcasts a fabric snap and opening flutter.

@@ -414,10 +414,10 @@ public final class AuditFixesGameTests {
         // Radiant armor + normal umbrella gust & slam must NOT fire armor thorns Wither/Glowing.
         player.setItemSlot(EquipmentSlot.CHEST, PufferfishArmor.VARIANTS.get("radiant_pufferfish_skin_chestplate").toStack());
         var umbrella = PufferfishUmbrellas.VARIANTS.get(PufferfishVariant.NORMAL).toStack();
-        new PufferfishUmbrellaState(true, 0).store(umbrella);
         player.setItemInHand(InteractionHand.OFF_HAND, umbrella);
         var zombie = helper.spawn(EntityType.ZOMBIE, new BlockPos(8, 3, 10));
         umbrella.use(level, player, InteractionHand.OFF_HAND);
+        player.releaseUsingItem();
         helper.assertTrue(zombie.getHealth() < zombie.getMaxHealth() && !zombie.hasEffect(MobEffects.WITHER),
                 "Umbrella gust triggered radiant armor thorns cascade");
         zombie.setHealth(zombie.getMaxHealth());

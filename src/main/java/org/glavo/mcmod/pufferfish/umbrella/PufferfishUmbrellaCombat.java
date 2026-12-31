@@ -65,6 +65,7 @@ public final class PufferfishUmbrellaCombat {
 
     /// Clears active lunge cooldowns and opening gusts on server stop.
     public static void clearAll() {
+        PufferfishUmbrellaItem.clearPresses();
         LUNGES.clear();
         GUSTS.clear();
         NEXT_GUST.clear();
@@ -72,6 +73,14 @@ public final class PufferfishUmbrellaCombat {
 
     /// Installs melee and defensive hooks.
     static void register() {
+        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent event) -> {
+            var player = event.getEntity();
+            if (player.level().isClientSide()) return;
+            PufferfishUmbrellaItem.forget(player);
+            LUNGES.remove(player);
+            NEXT_GUST.remove(player);
+            GUSTS.remove(player);
+        });
         NeoForge.EVENT_BUS.addListener(PufferfishUmbrellaCombat::damage);
         NeoForge.EVENT_BUS.addListener(PufferfishUmbrellaCombat::hit);
         NeoForge.EVENT_BUS.addListener(PufferfishUmbrellaCombat::impact);

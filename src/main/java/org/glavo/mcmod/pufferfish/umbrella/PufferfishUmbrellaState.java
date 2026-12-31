@@ -12,21 +12,21 @@ import net.minecraft.world.item.ItemStack;
 import org.glavo.mcmod.pufferfish.PufferfishPlease;
 import org.jetbrains.annotations.NotNullByDefault;
 
-/// Persistent lock and copper charge. Temporary use belongs to the holder.
+/// Persistent canopy position and remaining copper charge.
 @NotNullByDefault
-public record PufferfishUmbrellaState(boolean lockedOpen, int lightningChargeTicks) {
-    /// Unlocked and discharged stacks omit the component.
+public record PufferfishUmbrellaState(boolean open, int lightningChargeTicks) {
+    /// Folded and discharged stacks omit the component.
     public static final PufferfishUmbrellaState CLOSED = new PufferfishUmbrellaState(false, 0);
     /// Maximum lifetime in ticks.
     public static final int CHARGE = 200;
     /// Bounded save format.
     public static final Codec<PufferfishUmbrellaState> CODEC = RecordCodecBuilder.create(builder -> builder.group(
-            Codec.BOOL.fieldOf("locked_open").forGetter(PufferfishUmbrellaState::lockedOpen),
+            Codec.BOOL.fieldOf("open").forGetter(PufferfishUmbrellaState::open),
             Codec.intRange(0, CHARGE).fieldOf("lightning_charge_ticks").forGetter(PufferfishUmbrellaState::lightningChargeTicks)
     ).apply(builder, PufferfishUmbrellaState::new));
     /// Inventory synchronization.
     public static final StreamCodec<ByteBuf, PufferfishUmbrellaState> STREAM_CODEC = StreamCodec.composite(
-            ByteBufCodecs.BOOL, PufferfishUmbrellaState::lockedOpen,
+            ByteBufCodecs.BOOL, PufferfishUmbrellaState::open,
             ByteBufCodecs.VAR_INT, PufferfishUmbrellaState::lightningChargeTicks, PufferfishUmbrellaState::new);
 
     /// Rejects invalid network and programmatic durations.

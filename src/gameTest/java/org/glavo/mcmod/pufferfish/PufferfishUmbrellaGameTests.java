@@ -85,7 +85,7 @@ public final class PufferfishUmbrellaGameTests {
         helper.succeed();
     }
 
-    /// Supplies a locked offhand canopy.
+    /// Supplies an open offhand canopy.
     private static ItemStack equip(Player player, PufferfishVariant variant) {
         var stack = PufferfishUmbrellas.VARIANTS.get(variant).toStack();
         new PufferfishUmbrellaState(true, 0).store(stack);
@@ -222,8 +222,8 @@ public final class PufferfishUmbrellaGameTests {
         var back = helper.spawn(EntityType.ZOMBIE, new BlockPos(5, 3, 3));
         var cat = helper.spawn(EntityType.CAT, new BlockPos(5, 3, 6));
         float health = cat.getHealth();
+        PufferfishUmbrellaState.CLOSED.store(stack);
         stack.use(helper.getLevel(), player, InteractionHand.OFF_HAND);
-        helper.assertTrue(!player.isUsingItem(), "Shaking a locked canopy occupied the use action");
         helper.assertTrue(front.getDeltaMovement().z > 0 && front.getHealth() < front.getMaxHealth()
                 && back.getHealth() == back.getMaxHealth() && cat.getHealth() == health && cat.getActiveEffects().isEmpty(),
                 "Incorrect gust targets");
@@ -283,7 +283,7 @@ public final class PufferfishUmbrellaGameTests {
         new PufferfishUmbrellaState(true, 1).store(copper);
         copper.inventoryTick(helper.getLevel(), player, 0, false);
         helper.assertTrue(PufferfishUmbrellaState.of(copper).equals(new PufferfishUmbrellaState(true, 0)),
-                "Charge did not expire independently of lock");
+                "Charge did not expire independently of canopy position");
         helper.succeed();
     }
 
@@ -299,6 +299,7 @@ public final class PufferfishUmbrellaGameTests {
         var echo = helper.spawn(EntityType.ZOMBIE, new BlockPos(5, 3, 4));
         var cat = helper.spawn(EntityType.CAT, new BlockPos(4, 3, 6));
         float hp = cat.getHealth();
+        PufferfishUmbrellaState.CLOSED.store(stack);
         stack.use(helper.getLevel(), player, InteractionHand.OFF_HAND);
         helper.assertTrue(echo.getHealth() < echo.getMaxHealth() && cat.getHealth() == hp, "Invalid crystal shockwave");
         helper.succeed();
@@ -313,25 +314,40 @@ public final class PufferfishUmbrellaGameTests {
         return total.sum();
     }
 
-    /// Temporary use and the persistent lock are independent, even in the off hand.
-    @GameTest(template = "empty")
+    /// Tapping toggles, while a six-tick hold always leaves the active canopy open.
+    @GameTest(template = "chariot_arena")
     public static void umbrellaControls(GameTestHelper helper) {
         var player = helper.makeMockPlayer(GameType.SURVIVAL);
-        var stack = PufferfishUmbrellas.VARIANTS.get(PufferfishVariant.NORMAL).toStack();
-        player.setItemInHand(InteractionHand.OFF_HAND, stack);
-        helper.assertTrue(reach(stack) == 1.25, "Missing spear reach");
-        stack.use(helper.getLevel(), player, InteractionHand.OFF_HAND);
-        helper.assertTrue(PufferfishUmbrellaItem.isEffectivelyOpen(player, stack)
-                && !PufferfishUmbrellaItem.isEffectivelyOpen(player, stack.copy()), "Incorrect temporary use");
-        player.releaseUsingItem();
-        helper.assertTrue(!PufferfishUmbrellaItem.isEffectivelyOpen(player, stack), "Release did not close umbrella");
-        player.setShiftKeyDown(true);
-        stack.use(helper.getLevel(), player, InteractionHand.OFF_HAND);
-        helper.assertTrue(reach(stack) == 0 && PufferfishUmbrellaState.of(stack).lockedOpen()
-                && PufferfishUmbrellaItem.isEffectivelyOpen(player, stack), "Offhand lock failed");
-        stack.use(helper.getLevel(), player, InteractionHand.OFF_HAND);
-        helper.assertTrue(!player.isUsingItem(), "Toggling left a stuck use action");
-        helper.assertTrue(!stack.has(PufferfishPlease.UMBRELLA_STATE) && reach(stack) == 1.25, "Lock did not clear");
+        player.setPos(helper.absolutePos(new BlockPos(5, 3, 5)).getCenter());
+        player.setNoGravity(true);
+        for (var hand : InteractionHand.values()) {
+            var stack = PufferfishUmbrellas.VARIANTS.get(PufferfishVariant.NORMAL).toStack();
+            player.setItemInHand(hand, stack);
+            helper.assertTrue(reach(stack) == 1.25, "Missing spear reach");
+            stack.use(helper.getLevel(), player, hand);
+            helper.assertTrue(player.isUsingItem() && PufferfishUmbrellaState.of(stack).open()
+                    && reach(stack) == 0, "Opening was not immediate");
+            player.releaseUsingItem();
+            helper.assertTrue(!player.isUsingItem() && PufferfishUmbrellaState.of(stack).open(), "First tap folded");
+            player.setShiftKeyDown(true);
+            stack.use(helper.getLevel(), player, hand);
+            for (int i = 0; i < 5; i++) player.tick();
+            helper.assertTrue(!PufferfishUmbrellaItem.isSpinning(player, stack), "Spin began too early");
+            player.releaseUsingItem();
+            helper.assertTrue(!stack.has(PufferfishPlease.UMBRELLA_STATE) && reach(stack) == 1.25, "Tap did not fold");
+            for (int press = 0; press < 2; press++) {
+                player.setShiftKeyDown(press == 0);
+                stack.use(helper.getLevel(), player, hand);
+                for (int i = 0; i < 6; i++) player.tick();
+                helper.assertTrue(PufferfishUmbrellaItem.isSpinning(player, stack)
+                        && !PufferfishUmbrellaItem.isSpinning(player, stack.copy()), "Wrong spinning hand");
+                player.releaseUsingItem();
+                helper.assertTrue(!player.isUsingItem() && PufferfishUmbrellaState.of(stack).open(), "Hold folded");
+            }
+            stack.use(helper.getLevel(), player, hand);
+            player.stopUsingItem();
+            helper.assertTrue(PufferfishUmbrellaState.of(stack).open(), "Interruption folded");
+        }
         helper.succeed();
     }
 }
