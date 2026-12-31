@@ -90,6 +90,7 @@ public class PufferfishPleaseClient {
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, org.glavo.mcmod.pufferfish.client.PufferfishFlailArmAnimation::renderHand);
         NeoForge.EVENT_BUS.addListener(org.glavo.mcmod.pufferfish.client.PufferfishFlailTether::beginFrame);
         NeoForge.EVENT_BUS.addListener(org.glavo.mcmod.pufferfish.client.PufferfishFlailInput::attack);
+        org.glavo.mcmod.pufferfish.client.PufferfishUmbrellaInput.register();
         NeoForge.EVENT_BUS.addListener(org.glavo.mcmod.pufferfish.client.PufferfishChariotInput::tick);
         NeoForge.EVENT_BUS.addListener(org.glavo.mcmod.pufferfish.client.PufferfishBalloonInput::tick);
         NeoForge.EVENT_BUS.addListener(org.glavo.mcmod.pufferfish.client.PufferfishFlailTether::captureWorld);

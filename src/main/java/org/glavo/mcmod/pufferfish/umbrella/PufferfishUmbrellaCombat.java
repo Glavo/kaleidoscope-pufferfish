@@ -45,6 +45,8 @@ import net.minecraft.world.phys.EntityHitResult;
 public final class PufferfishUmbrellaCombat {
     /// Shared across hands so swapping stacks cannot skip a recovery period.
     private static final Map<Player, Long> LUNGES = new WeakHashMap<>();
+    /// Folding ends the sweep without resetting its cooldown.
+    private static final Map<Player, Long> NEXT_GUST = new WeakHashMap<>();
     /// Each player can have only one opening gust.
     private static final Map<Player, Gust> GUSTS = new WeakHashMap<>();
     /// Marker for reflected projectiles used by friendly-fire checks.
@@ -61,6 +63,7 @@ public final class PufferfishUmbrellaCombat {
     public static void clearAll() {
         LUNGES.clear();
         GUSTS.clear();
+        NEXT_GUST.clear();
     }
 
     /// Installs melee and defensive hooks.
@@ -156,12 +159,12 @@ public final class PufferfishUmbrellaCombat {
         target.hurtMarked = true;
     }
 
-    /// Starts a six-tick sweep immediately, including for a locked canopy.
-    static void open(Player player, ItemStack stack) {
-        if (!(player.level() instanceof ServerLevel level)) return;
+    /// Begins a sweep only if the server accepted this parry.
+    static boolean open(Player player, ItemStack stack) {
+        if (!(player.level() instanceof ServerLevel level)) return false;
         long now = level.getGameTime();
-        @Nullable var previous = GUSTS.get(player);
-        if (previous != null && now - previous.started < value(PARRY_COOLDOWN)) return;
+        if (now < NEXT_GUST.getOrDefault(player, 0L)) return false;
+        NEXT_GUST.put(player, now + value(PARRY_COOLDOWN));
         GUSTS.put(player, new Gust(stack, now, new HashSet<>()));
         var point = player.getEyePosition().add(player.getLookAngle());
         level.sendParticles(ParticleTypes.GUST, point.x, point.y, point.z, 3, 0.4, 0.2, 0.4, 0.05);
@@ -173,6 +176,14 @@ public final class PufferfishUmbrellaCombat {
             }
         }
         sweep(player, level);
+        return true;
+    }
+
+    /// Prevents a quick reopen from reviving the previous parry window.
+    static void close(Player player, ItemStack stack) {
+        if (player.level().isClientSide()) return;
+        @Nullable var gust = GUSTS.get(player);
+        if (gust != null && gust.stack == stack) GUSTS.remove(player);
     }
 
     /// Identifies the conductive canopy currently being shaken.
@@ -189,9 +200,13 @@ public final class PufferfishUmbrellaCombat {
     /// Sweeps newly arrived targets once per opening and never hits allies.
     static void sweep(Player player, ServerLevel level) {
         @Nullable var gust = GUSTS.get(player);
-        if (gust == null || level.getGameTime() - gust.started >= value(PARRY_WINDOW)
+        if (gust == null) return;
+        if (level.getGameTime() - gust.started >= value(PARRY_WINDOW)
                 || player.getMainHandItem() != gust.stack && player.getOffhandItem() != gust.stack
-                || !PufferfishUmbrellaItem.isEffectivelyOpen(player, gust.stack)) return;
+                || !PufferfishUmbrellaItem.isEffectivelyOpen(player, gust.stack)) {
+            GUSTS.remove(player);
+            return;
+        }
         boolean success = false;
         for (var entity : level.getEntities(player, player.getBoundingBox().inflate(2.8),
                 e -> (e instanceof Projectile || e instanceof LivingEntity) && !gust.affected.contains(e.getId())

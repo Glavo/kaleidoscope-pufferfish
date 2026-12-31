@@ -101,19 +101,29 @@ public final class PufferfishUmbrellaItem extends Item {
                 EquipmentSlotGroup.MAINHAND);
     }
 
-    /// Sneaking toggles the lock. Ordinary use holds the canopy open.
+    /// Hold for temporary shelter, sneak to toggle, or tap a locked canopy to parry without slowing down.
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         var stack = player.getItemInHand(hand);
-        if (!PufferfishUmbrellaConfig.enabled()) return InteractionResultHolder.pass(stack);
+        if (!PufferfishUmbrellaConfig.enabled() || player.isSpectator()) return InteractionResultHolder.pass(stack);
+        if (player.isUsingItem()) return InteractionResultHolder.fail(stack);
         var state = PufferfishUmbrellaState.of(stack);
-        boolean toggle = player.isShiftKeyDown();
-        boolean opening = !toggle || !state.lockedOpen();
-        if (toggle) new PufferfishUmbrellaState(opening, state.lightningChargeTicks()).store(stack);
-        else player.startUsingItem(hand);
-        if (opening) PufferfishUmbrellaCombat.open(player, stack);
-        sound(level, player, opening);
-        return toggle ? InteractionResultHolder.sidedSuccess(stack, level.isClientSide()) : InteractionResultHolder.consume(stack);
+        if (player.isShiftKeyDown()) {
+            boolean opening = !state.lockedOpen();
+            new PufferfishUmbrellaState(opening, state.lightningChargeTicks()).store(stack);
+            if (opening) PufferfishUmbrellaCombat.open(player, stack);
+            else PufferfishUmbrellaCombat.close(player, stack);
+            sound(level, player, opening);
+        } else if (state.lockedOpen()) {
+            if (PufferfishUmbrellaCombat.open(player, stack)) sound(level, player, true);
+        } else {
+            player.startUsingItem(hand);
+            if (!player.isUsingItem() || player.getUsedItemHand() != hand) return InteractionResultHolder.fail(stack);
+            PufferfishUmbrellaCombat.open(player, stack);
+            sound(level, player, true);
+        }
+        // SUCCESS would play the same swing as a spear attack during a toggle.
+        return InteractionResultHolder.consume(stack);
     }
 
     /// Changes the copper finish without losing wear, enchantments or canopy state.
@@ -161,6 +171,7 @@ public final class PufferfishUmbrellaItem extends Item {
     /// Only unlocked canopies fold on release.
     @Override
     public void releaseUsing(ItemStack stack, Level level, LivingEntity holder, int remaining) {
+        if (holder instanceof Player player) PufferfishUmbrellaCombat.close(player, stack);
         if (!PufferfishUmbrellaState.of(stack).lockedOpen()) sound(level, holder, false);
     }
 

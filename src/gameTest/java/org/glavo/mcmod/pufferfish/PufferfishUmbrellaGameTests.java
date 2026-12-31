@@ -193,6 +193,7 @@ public final class PufferfishUmbrellaGameTests {
         var cat = helper.spawn(EntityType.CAT, new BlockPos(5, 3, 6));
         float health = cat.getHealth();
         stack.use(helper.getLevel(), player, InteractionHand.OFF_HAND);
+        helper.assertTrue(!player.isUsingItem(), "Shaking a locked canopy occupied the use action");
         helper.assertTrue(front.getDeltaMovement().z > 0 && front.getHealth() < front.getMaxHealth()
                 && back.getHealth() == back.getMaxHealth() && cat.getHealth() == health && cat.getActiveEffects().isEmpty(),
                 "Incorrect gust targets");
@@ -299,6 +300,7 @@ public final class PufferfishUmbrellaGameTests {
         helper.assertTrue(reach(stack) == 0 && PufferfishUmbrellaState.of(stack).lockedOpen()
                 && PufferfishUmbrellaItem.isEffectivelyOpen(player, stack), "Offhand lock failed");
         stack.use(helper.getLevel(), player, InteractionHand.OFF_HAND);
+        helper.assertTrue(!player.isUsingItem(), "Toggling left a stuck use action");
         helper.assertTrue(!stack.has(PufferfishPlease.UMBRELLA_STATE) && reach(stack) == 1.25, "Lock did not clear");
         helper.succeed();
     }
