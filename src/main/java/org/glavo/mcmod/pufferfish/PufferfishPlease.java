@@ -5,11 +5,9 @@ package org.glavo.mcmod.pufferfish;
 
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
-import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -17,25 +15,31 @@ import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.item.crafting.SimpleCraftingRecipeSerializer;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
-import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.ModList;
-import org.glavo.mcmod.pufferfish.compat.create.CreateIntegration;
+import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.attachment.AttachmentType;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.common.crafting.IngredientType;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import net.neoforged.neoforge.registries.NeoForgeRegistries;
-import org.glavo.mcmod.pufferfish.entity.ThrownPufferfish;
+import org.glavo.mcmod.pufferfish.compat.create.CreateIntegration;
+import org.glavo.mcmod.pufferfish.duel.PufferfishDuelManager;
+import org.glavo.mcmod.pufferfish.duel.PufferfishDuelRegistry;
+import org.glavo.mcmod.pufferfish.duel.PufferfishDuels;
 import org.glavo.mcmod.pufferfish.entity.PufferfishFlailHead;
+import org.glavo.mcmod.pufferfish.entity.ThrownPufferfish;
+import org.glavo.mcmod.pufferfish.genetics.PufferfishGenetics;
 import org.glavo.mcmod.pufferfish.shoal.PelagicShoal;
-import org.glavo.mcmod.pufferfish.shoal.SovereignBlocks;
-import org.glavo.mcmod.pufferfish.shoal.TidalBlocks;
+import org.glavo.mcmod.pufferfish.shoal.ShoalGate;
+import org.glavo.mcmod.pufferfish.umbrella.PufferfishUmbrellaCombat;
 import org.glavo.mcmod.pufferfish.umbrella.PufferfishUmbrellaConfig;
 import org.glavo.mcmod.pufferfish.umbrella.PufferfishUmbrellaRecipe;
 import org.glavo.mcmod.pufferfish.umbrella.PufferfishUmbrellaState;
 import org.glavo.mcmod.pufferfish.umbrella.PufferfishUmbrellas;
+import org.glavo.mcmod.pufferfish.walking.PufferfishWalking;
+import org.glavo.mcmod.pufferfish.weather.PufferfishWeather;
 
 @Mod(PufferfishPlease.MODID)
 public class PufferfishPlease {
@@ -52,7 +56,6 @@ public class PufferfishPlease {
     public static final DeferredHolder<RecipeSerializer<?>, FishProcessingRecipe.Serializer> FISH_PROCESSING_RECIPE =
             RECIPES.register("fish_processing", FishProcessingRecipe.Serializer::new);
     private static final DeferredRegister<IngredientType<?>> INGREDIENTS = DeferredRegister.create(NeoForgeRegistries.INGREDIENT_TYPES, MODID);
-    private static final DeferredRegister<CreativeModeTab> TABS = DeferredRegister.create(Registries.CREATIVE_MODE_TAB, MODID);
 
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<DyeColor>> COLOR = COMPONENTS.register("color",
             () -> DataComponentType.<DyeColor>builder().persistent(DyeColor.CODEC).networkSynchronized(DyeColor.STREAM_CODEC).build());
@@ -150,75 +153,6 @@ public class PufferfishPlease {
     public static final DeferredHolder<RecipeSerializer<?>, PufferfishUpgradeRecipe.Serializer> HEAVY_UPGRADE =
             RECIPES.register("heavy_pufferfish_upgrade", () -> new PufferfishUpgradeRecipe.Serializer(Items.HEAVY_CORE, PufferfishItems.HEAVY));
 
-    static {
-        TABS.register("pufferfish", () -> CreativeModeTab.builder()
-                .title(Component.translatable("itemGroup.pufferfish_please"))
-                .icon(() -> new ItemStack(Items.PUFFERFISH))
-                .displayItems((parameters, output) -> {
-                    PufferfishVariant.ALL.stream().filter(variant -> variant != PufferfishVariant.NORMAL)
-                            .forEach(variant -> output.accept(variant.fish()));
-                    for (var color : PufferfishVariant.DYED.keySet()) {
-                        output.accept(PufferfishColors.dye(new ItemStack(Items.PUFFERFISH_BUCKET), color));
-                    }
-                    PufferfishMobs.VARIANTS.values().forEach(variant -> output.accept(variant.bucket()));
-                    PufferfishMobs.VARIANTS.values().forEach(variant -> output.accept(variant.egg()));
-                    for (var color : PufferfishVariant.DYED.keySet()) {
-                        output.accept(PufferfishMobs.dyedEgg(color));
-                    }
-
-                    output.accept(PufferfishItems.SASHIMI);
-                    output.accept(PufferfishItems.RAW_BAOZI);
-                    output.accept(PufferfishItems.BAOZI);
-                    output.accept(PufferfishItems.BRAISED);
-                    output.accept(PufferfishItems.BRAISED_RICE_BOWL);
-                    output.accept(PufferfishItems.ZOSUI);
-                    if (ModList.get().isLoaded("kaleidoscope_cookery")) {
-                        output.accept(org.glavo.mcmod.pufferfish.compat.cookery.CookeryFoodIntegration.STARGAZY_PIE_ITEM);
-                        if (ModList.get().isLoaded("kaleidoscope_chinesefood")) {
-                            output.accept(PufferfishItems.SKIN_BROTH);
-                            output.accept(org.glavo.mcmod.pufferfish.compat.cookery.CookeryFoodIntegration.ASPIC_ITEM);
-                        }
-                    }
-                    output.accept(PufferfishItems.PUMP);
-                    output.accept(PufferfishBlocks.PROCESSING_TABLE);
-                    output.accept(PufferfishItems.UPGRADE_TEMPLATE);
-                    output.accept(PufferfishItems.ANCIENT_PEARL);
-
-                    output.accept(PufferfishItems.FLAIL);
-                    for (var color : PufferfishVariant.DYED.keySet()) {
-                        var flail = new ItemStack(PufferfishItems.FLAIL.get());
-                        flail.set(COLOR.get(), color);
-                        output.accept(flail);
-                    }
-                    PufferfishItems.FLAIL_VARIANTS.stream().skip(1).forEach(output::accept);
-
-                    PufferfishVariant.ALL.forEach(variant -> output.accept(variant.skin()));
-                    PufferfishShields.VARIANTS.values().forEach(output::accept);
-                    PufferfishUmbrellas.VARIANTS.values().forEach(output::accept);
-                    PufferfishArmor.VARIANTS.values().forEach(output::accept);
-                    PufferfishCatArmor.VARIANTS.values().forEach(output::accept);
-                    PufferfishBoats.VARIANTS.values().forEach(variant -> output.accept(variant.item()));
-                    output.accept(PufferfishChariots.ITEM);
-                    output.accept(PufferfishBalloons.ITEM);
-                    output.accept(org.glavo.mcmod.pufferfish.duel.PufferfishDuelRegistry.DUEL_FLAG);
-                    output.accept(org.glavo.mcmod.pufferfish.duel.PufferfishDuelRegistry.DUEL_BELL_ITEM);
-
-                    PufferfishLamps.VARIANTS.values().forEach(variant -> output.accept(variant.block().get()));
-                    if (ModList.get().isLoaded("create")) {
-                        output.accept(CreateIntegration.ENGINE_ITEM.get());
-                    }
-                    output.accept(PufferfishBlocks.CONDUIT);
-                    output.accept(PufferfishBlocks.ANCIENT_CONDUIT);
-                    output.accept(PufferfishBlocks.ANCIENT_PRISMARINE);
-                    output.accept(PufferfishBlocks.SUSPICIOUS_ANCIENT_PRISMARINE);
-                    output.accept(TidalBlocks.TIDE_FAN_CORAL);
-                    output.accept(TidalBlocks.GILL_PLATE);
-                    output.accept(TidalBlocks.TIDAL_GILL_BRICKS);
-                    output.accept(SovereignBlocks.TROPHY);
-                    output.accept(SovereignBlocks.PATTERN);
-                }).build());
-    }
-
     public PufferfishPlease(IEventBus bus, ModContainer container) {
         container.registerConfig(net.neoforged.fml.config.ModConfig.Type.SERVER, PufferfishMobConfig.SPEC,
                 MODID + "-mobs.toml");
@@ -262,8 +196,8 @@ public class PufferfishPlease {
         PufferfishBoats.register(bus);
         PufferfishChariots.register(bus);
         PufferfishBalloons.register(bus);
-        org.glavo.mcmod.pufferfish.duel.PufferfishDuelRegistry.register(bus);
-        org.glavo.mcmod.pufferfish.weather.PufferfishWeather.register(bus);
+        PufferfishDuelRegistry.register(bus);
+        PufferfishWeather.register(bus);
         PufferfishLamps.register(bus);
         PufferfishBlocks.register(bus);
         org.glavo.mcmod.pufferfish.worldgen.PufferfishRuins.register(bus);
@@ -274,8 +208,7 @@ public class PufferfishPlease {
         RECIPES.register(bus);
         RECIPE_TYPES.register(bus);
         INGREDIENTS.register(bus);
-        TABS.register(bus);
-        bus.addListener(PufferfishPlease::addCreativeTabContents);
+        PufferfishCreativeTab.register(bus);
         bus.addListener(FlailAttackPayload::register);
         bus.addListener(ChariotInputPayload::register);
         bus.addListener(BalloonInputPayload::register);
@@ -287,47 +220,32 @@ public class PufferfishPlease {
         NeoForge.EVENT_BUS.addListener(PufferfishColors::colorDrops);
         NeoForge.EVENT_BUS.addListener(PufferfishMobs::naturalTraits);
         NeoForge.EVENT_BUS.addListener(PufferfishSize::joinLevel);
-        NeoForge.EVENT_BUS.addListener(org.glavo.mcmod.pufferfish.genetics.PufferfishBreeding::joinLevel);
-        NeoForge.EVENT_BUS.addListener(org.glavo.mcmod.pufferfish.genetics.PufferfishBreeding::tickEntity);
-        NeoForge.EVENT_BUS.addListener(org.glavo.mcmod.pufferfish.walking.PufferfishWalking::interact);
-        NeoForge.EVENT_BUS.addListener(org.glavo.mcmod.pufferfish.walking.PufferfishWalking::onJoinLevel);
-        NeoForge.EVENT_BUS.addListener(org.glavo.mcmod.pufferfish.walking.PufferfishWalking::beforeLeash);
-        NeoForge.EVENT_BUS.addListener(org.glavo.mcmod.pufferfish.walking.PufferfishWalking::tickEntity);
-        NeoForge.EVENT_BUS.addListener(org.glavo.mcmod.pufferfish.walking.PufferfishWalking::onIncomingDamage);
-        NeoForge.EVENT_BUS.addListener(org.glavo.mcmod.pufferfish.duel.PufferfishDuels::onJoinLevel);
-        NeoForge.EVENT_BUS.addListener(org.glavo.mcmod.pufferfish.duel.PufferfishDuels::onLevelTick);
-        NeoForge.EVENT_BUS.addListener(org.glavo.mcmod.pufferfish.duel.PufferfishDuels::onEntityTick);
-        NeoForge.EVENT_BUS.addListener(org.glavo.mcmod.pufferfish.duel.PufferfishDuels::onIncomingDamage);
-        NeoForge.EVENT_BUS.addListener(org.glavo.mcmod.pufferfish.duel.PufferfishDuels::onEffectApplicable);
-        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, org.glavo.mcmod.pufferfish.duel.PufferfishDuels::onDamagePre);
-        NeoForge.EVENT_BUS.addListener(org.glavo.mcmod.pufferfish.duel.PufferfishDuels::onDamagePost);
+        PufferfishGenetics.register();
+        PufferfishWalking.register();
+        PufferfishDuels.register();
+        PufferfishCombat.register();
+        VoidPufferfishBehavior.register();
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.level.LevelEvent.Unload event) -> {
             if (event.getLevel() instanceof net.minecraft.server.level.ServerLevel server) {
-                org.glavo.mcmod.pufferfish.duel.PufferfishDuelManager.clearLevel(server);
+                PufferfishDuelManager.clearLevel(server);
                 VoidPufferfishBehavior.clearLevel(server);
                 RedstonePufferfishBehavior.clearLevel(server);
                 AmethystResonance.clearLevel(server);
-                org.glavo.mcmod.pufferfish.shoal.ShoalGate.clearLevel(server);
+                ShoalGate.clearLevel(server);
             }
         });
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.server.ServerStoppingEvent event) -> {
-            org.glavo.mcmod.pufferfish.duel.PufferfishDuelManager.clearAll();
+            PufferfishDuelManager.clearAll();
             VoidPufferfishBehavior.clearAll();
             RedstonePufferfishBehavior.clearAll();
             AmethystResonance.clearAll();
-            org.glavo.mcmod.pufferfish.umbrella.PufferfishUmbrellaCombat.clearAll();
-            org.glavo.mcmod.pufferfish.genetics.PufferfishGeneEffects.clearAll();
-            org.glavo.mcmod.pufferfish.shoal.ShoalGate.clearAll();
+            PufferfishUmbrellaCombat.clearAll();
+            PufferfishGenetics.clearAll();
+            ShoalGate.clearAll();
         });
-        NeoForge.EVENT_BUS.addListener(org.glavo.mcmod.pufferfish.genetics.PufferfishGeneEffects::attributes);
-        NeoForge.EVENT_BUS.addListener(org.glavo.mcmod.pufferfish.genetics.PufferfishGeneEffects::tickPlayer);
-        NeoForge.EVENT_BUS.addListener(org.glavo.mcmod.pufferfish.genetics.PufferfishGeneEffects::tickMob);
-        NeoForge.EVENT_BUS.addListener(org.glavo.mcmod.pufferfish.genetics.PufferfishGeneEffects::blockEffects);
-        NeoForge.EVENT_BUS.addListener(org.glavo.mcmod.pufferfish.genetics.PufferfishGeneEffects::onFoodFinished);
-        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, org.glavo.mcmod.pufferfish.genetics.PufferfishGeneEffects::luckyMobDropXp);
         NeoForge.EVENT_BUS.addListener(PufferfishHealth::joinLevel);
         NeoForge.EVENT_BUS.addListener(PufferfishZombieHeadgear::prepare);
-        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, PufferfishZombieHeadgear::equip);
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, PufferfishZombieHeadgear::equip);
         NeoForge.EVENT_BUS.addListener(PufferfishFriendlyFire::damage);
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, PufferfishFriendlyFire::attack);
         NeoForge.EVENT_BUS.addListener(PufferfishFriendlyFire::lightning);
@@ -335,9 +253,6 @@ public class PufferfishPlease {
         NeoForge.EVENT_BUS.addListener(PufferfishMobThorns::retaliate);
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, PufferfishThrowing::use);
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, PufferfishPlacement::use);
-        NeoForge.EVENT_BUS.addListener(PufferfishCombat::attributes);
-        NeoForge.EVENT_BUS.addListener(PufferfishCombat::meleeHit);
-        VoidPufferfishBehavior.register();
         NeoForge.EVENT_BUS.addListener(PufferfishDurability::beforeAttack);
         NeoForge.EVENT_BUS.addListener(PufferfishDurability::beforeDamage);
         NeoForge.EVENT_BUS.addListener(PufferfishDurability::repair);
@@ -365,13 +280,6 @@ public class PufferfishPlease {
         NeoForge.EVENT_BUS.addListener(AmethystResonance::tick);
         NeoForge.EVENT_BUS.addListener(SculkPufferfishBehavior::blockDarkness);
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, SculkPufferfishBehavior::devourSoul);
-    }
-
-    /// Appends all material pufferfish spawn eggs to the vanilla Spawn Eggs creative tab.
-    private static void addCreativeTabContents(net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent event) {
-        if (event.getTabKey() == net.minecraft.world.item.CreativeModeTabs.SPAWN_EGGS) {
-            PufferfishMobs.VARIANTS.values().forEach(variant -> event.accept(variant.egg()));
-        }
     }
 
     public static ResourceLocation id(String path) {

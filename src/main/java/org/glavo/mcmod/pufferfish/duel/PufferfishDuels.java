@@ -26,6 +26,18 @@ public final class PufferfishDuels {
     /// Static duel facade.
     private PufferfishDuels() {}
 
+    /// Registers duel lifecycle, tick, damage, and effect listeners on the game event bus.
+    public static void register() {
+        var bus = net.neoforged.neoforge.common.NeoForge.EVENT_BUS;
+        bus.addListener(PufferfishDuels::onJoinLevel);
+        bus.addListener(PufferfishDuels::onLevelTick);
+        bus.addListener(PufferfishDuels::onEntityTick);
+        bus.addListener(PufferfishDuels::onIncomingDamage);
+        bus.addListener(PufferfishDuels::onEffectApplicable);
+        bus.addListener(net.neoforged.bus.api.EventPriority.LOWEST, PufferfishDuels::onDamagePre);
+        bus.addListener(PufferfishDuels::onDamagePost);
+    }
+
     /// Reads the transient duel state attachment on a pufferfish, or DEFAULT when absent.
     public static PufferfishDuelState state(Pufferfish fish) {
         @Nullable var current = fish.getExistingDataOrNull(org.glavo.mcmod.pufferfish.PufferfishPlease.DUEL_STATE);

@@ -89,6 +89,15 @@ public final class PufferfishWalking {
     /// Static walking system utility class.
     private PufferfishWalking() {}
 
+    /// Registers leash walking lifecycle, physics, and guard listeners on the game event bus.
+    public static void register() {
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(PufferfishWalking::interact);
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(PufferfishWalking::onJoinLevel);
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(PufferfishWalking::beforeLeash);
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(PufferfishWalking::tickEntity);
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(PufferfishWalking::onIncomingDamage);
+    }
+
     /// Reads the walking state attachment on a pufferfish, or DEFAULT when absent.
     public static State state(Pufferfish fish) {
         @Nullable var current = fish.getExistingDataOrNull(PufferfishPlease.WALKING_STATE);

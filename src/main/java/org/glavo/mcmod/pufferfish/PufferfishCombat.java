@@ -39,6 +39,13 @@ public final class PufferfishCombat {
     /// Prevents construction of this combat utility.
     private PufferfishCombat() {}
 
+    /// Registers melee weapon attribute and post-hit combat listeners on the game event bus.
+    public static void register() {
+        var bus = net.neoforged.neoforge.common.NeoForge.EVENT_BUS;
+        bus.addListener(PufferfishCombat::attributes);
+        bus.addListener(PufferfishCombat::meleeHit);
+    }
+
     /// Returns fish throwing or short flail cast damage with the flat Density bonus.
     public static float damage(ItemStack stack) {
         return throwingBaseDamage(stack) + densityBonus(stack);
