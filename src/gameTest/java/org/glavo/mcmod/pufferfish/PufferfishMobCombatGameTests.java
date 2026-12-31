@@ -82,6 +82,7 @@ public final class PufferfishMobCombatGameTests {
                     case SCULK -> "sculk_pufferfish";
                     case NETHERITE -> "netherite_pufferfish";
                     case RADIANT -> "radiant_pufferfish";
+                    case VOID -> "void_pufferfish";
                     case HEAVY -> "heavy_pufferfish";
                     case GOLDEN -> null;
                 };
@@ -279,6 +280,7 @@ public final class PufferfishMobCombatGameTests {
                 case NETHERITE -> new double[]{60, 10, 12};
                 case HEAVY -> new double[]{80, 12, 16};
                 case RADIANT -> new double[]{60, 8, 8};
+                case VOID -> new double[]{80, 12, 12};
             };
             double resistance = fish.kind() == PufferfishMobConfig.Kind.HEAVY ? 0.75
                     : fish.kind() == PufferfishMobConfig.Kind.SCULK ? 0.25 : 0;
@@ -310,7 +312,7 @@ public final class PufferfishMobCombatGameTests {
             double inflated = switch (fish.kind()) {
                 case COPPER, IRON, GOLDEN, STURDY, REDSTONE -> 0.3;
                 case AMETHYST -> 0.4;
-                case DIAMOND, SCULK, RADIANT -> 0.5;
+                case DIAMOND, SCULK, RADIANT, VOID -> 0.5;
                 case NETHERITE -> 0.75;
                 case HEAVY -> 1.0;
             };
@@ -355,6 +357,7 @@ public final class PufferfishMobCombatGameTests {
                 case DIAMOND -> 20;
                 case SCULK -> 22.5F;
                 case NETHERITE, RADIANT -> 15;
+                case VOID -> 40;
                 case HEAVY -> 20;
                 default -> fish.getMaxHealth();
             };

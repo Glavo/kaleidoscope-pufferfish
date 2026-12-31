@@ -50,7 +50,7 @@ public final class PufferfishLamps {
                 },
                 BlockBehaviour.Properties.of().strength(0.3F).noOcclusion().lightLevel(state -> light).sound(SoundType.LANTERN));
         var properties = new Item.Properties();
-        if (variant.material().fireResistant()) properties.fireResistant();
+        variant.material().protect(properties);
         ITEMS.register(name, () -> variant.bind(new net.minecraft.world.item.BlockItem(block.get(), properties)));
         variants.put(name, new Variant(block, variant::fish));
     }

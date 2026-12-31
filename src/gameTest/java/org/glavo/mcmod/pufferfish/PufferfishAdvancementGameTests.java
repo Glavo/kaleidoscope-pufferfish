@@ -286,7 +286,8 @@ public final class PufferfishAdvancementGameTests {
             helper.assertTrue(fish.isRemoved() && player.getMainHandItem().is(variant.bucket().get()), "Material fish was not captured");
             helper.assertTrue(hasAdvancement(player, "root") && hasAdvancement(player, "pufferfish_trainer") && hasAdvancement(player, "experienced_pufferfish_trainer"),
                     "Material capture did not grant all lower ranks: " + variant.entity().getId());
-            boolean elite = variant.fish() == PufferfishItems.HEAVY || variant.fish() == PufferfishItems.RADIANT;
+            boolean elite = variant.fish() == PufferfishItems.HEAVY || variant.fish() == PufferfishItems.RADIANT
+                    || variant.fish() == PufferfishItems.VOID;
             helper.assertTrue(hasAdvancement(player, "legendary_pufferfish_trainer") == elite, "Incorrect legendary rank: " + variant.entity().getId());
             helper.assertTrue(advancement(player, "legendary_pufferfish_trainer").value().display().orElseThrow().getType() == AdvancementType.CHALLENGE,
                     "Legendary trainer is not a challenge");
@@ -343,6 +344,7 @@ public final class PufferfishAdvancementGameTests {
         helper.assertTrue(hasAdvancement(player, "pufferfish_blessing") && hasAdvancement(player, "pufferfish_curse"), "Effects did not grant their advancements");
         for (var entry : java.util.Map.of(
                 "radiant_promise", "radiant_pufferfish",
+                "void_ascension", "void_pufferfish",
                 "heavy_pufferfish", "heavy_pufferfish",
                 "upgrade_template", "pufferfish_upgrade_smithing_template",
                 "pufferfish_conduit", "pufferfish_conduit",

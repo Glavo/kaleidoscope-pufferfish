@@ -217,7 +217,8 @@ public final class PufferfishMobGameTests {
                     || entry.getValue().fish() == PufferfishItems.STURDY
                     || entry.getValue().fish() == PufferfishItems.REDSTONE
                     || entry.getValue().fish() == PufferfishItems.AMETHYST
-                    || entry.getValue().fish() == PufferfishItems.SCULK;
+                    || entry.getValue().fish() == PufferfishItems.SCULK
+                    || entry.getValue().fish() == PufferfishItems.VOID;
             helper.assertTrue(spawns.stream().anyMatch(spawn -> spawn.type == entry.getValue().entity().get()) != craftedOnly,
                     "Unexpected ocean spawn membership for " + entry.getKey());
         }

@@ -32,6 +32,7 @@ public record PufferfishPoison(int amplifier, float lethalChance, float meleeCha
             case NETHERITE -> new PufferfishPoison(1, 0.75F, 0.6F);
             case HEAVY -> new PufferfishPoison(1, 1, 1);
             case RADIANT -> null;
+            case VOID -> new PufferfishPoison(1, 0.60F, 0.75F);
         };
         if (base == null) return null;
         int venomous = org.glavo.mcmod.pufferfish.genetics.PufferfishGenes.traitGrade(stack,

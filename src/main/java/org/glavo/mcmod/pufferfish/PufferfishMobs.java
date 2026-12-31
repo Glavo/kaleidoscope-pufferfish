@@ -68,6 +68,7 @@ public final class PufferfishMobs {
         add(variants, PufferfishItems.NETHERITE, 0x594F52, 0xE5DED1, 64, 1024);
         add(variants, PufferfishItems.HEAVY, 0x73787F, 0xE5F0FA, 256, 4096);
         add(variants, PufferfishItems.RADIANT, 0x9A92AE, 0xFFBE20, 256, 4096);
+        add(variants, PufferfishItems.VOID, 0x0B0812, 0xCC00FA, 0);
         VARIANTS = Collections.unmodifiableMap(variants);
     }
 
@@ -82,13 +83,19 @@ public final class PufferfishMobs {
         var entity = ENTITIES.register(name, () -> {
             var builder = EntityType.Builder.<MaterialPufferfish>of((type, level) -> new MaterialPufferfish(type, level, fish.get()), MobCategory.WATER_AMBIENT)
                     .sized(0.7F, 0.7F).eyeHeight(0.455F).clientTrackingRange(4);
-            if (name.startsWith("netherite_") || name.startsWith("radiant_") || name.startsWith("heavy_")) builder.fireImmune();
+            if (fish == PufferfishItems.VOID || name.startsWith("netherite_") || name.startsWith("radiant_") || name.startsWith("heavy_")) builder.fireImmune();
             return builder.build(PufferfishPlease.id(name).toString());
         });
         var bucket = ITEMS.register(name + "_bucket", () -> PufferfishVariant.of(new ItemStack(fish.get())).bind(new MobBucketItem(entity.get(), Fluids.WATER, SoundEvents.BUCKET_EMPTY_FISH,
-                new Item.Properties().stacksTo(1))));
-        var egg = ITEMS.register(name + "_spawn_egg", () -> PufferfishVariant.of(new ItemStack(fish.get())).bind(new DeferredSpawnEggItem(entity, shell, spots, new Item.Properties())));
+                mobProperties(fish).stacksTo(1))));
+        var egg = ITEMS.register(name + "_spawn_egg", () -> PufferfishVariant.of(new ItemStack(fish.get())).bind(new DeferredSpawnEggItem(entity, shell, spots, mobProperties(fish))));
         variants.put(name, new Variant(fish, entity, bucket, egg, rarity, conduitRarity));
+    }
+
+    /// Keeps void eggs and buckets fireproof without altering other containers.
+    private static Item.Properties mobProperties(DeferredItem<? extends Item> fish) {
+        var properties = new Item.Properties();
+        return fish == PufferfishItems.VOID ? PufferfishMaterial.VOID.protect(properties) : properties;
     }
 
     /// Resolves a material fish item; buckets and other derivatives are not accepted.
@@ -124,6 +131,7 @@ public final class PufferfishMobs {
     private static void placements(RegisterSpawnPlacementsEvent event) {
         VARIANTS.values().forEach(variant -> event.register(variant.entity().get(), SpawnPlacementTypes.IN_WATER,
                 Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, (type, level, reason, pos, random) ->
+                        (reason != MobSpawnType.NATURAL || variant.rarity() > 0) &&
                         (reason == MobSpawnType.NATURAL && level.getLevel().dimension() == PelagicShoal.LEVEL
                                 ? level.getBlockState(pos).is(Blocks.WATER) && level.isWaterAt(pos.below())
                                         && level.getBlockState(pos.above()).is(Blocks.WATER)
@@ -197,7 +205,7 @@ public final class PufferfishMobs {
     private static double naturalWeight(MobSpawnSettings.SpawnerData entry) {
         if (entry.type == EntityType.PUFFERFISH) return entry.getWeight().asInt();
         @Nullable var variant = variant(entry.type);
-        return variant == null ? 0 : entry.getWeight().asInt() / (double) variant.rarity();
+        return variant == null || variant.rarity() <= 0 ? 0 : entry.getWeight().asInt() / (double) variant.rarity();
     }
 
     public static void feed(PlayerInteractEvent.EntityInteract event) {

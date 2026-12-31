@@ -253,6 +253,7 @@ public final class PufferfishCombat {
             case SCULK -> PufferfishCombatConfig.SCULK_DAMAGE;
             case NETHERITE -> PufferfishCombatConfig.NETHERITE_DAMAGE;
             case RADIANT -> PufferfishCombatConfig.RADIANT_DAMAGE;
+            case VOID -> PufferfishCombatConfig.VOID_DAMAGE;
             default -> PufferfishCombatConfig.NORMAL_DAMAGE;
         };
         return PufferfishCombatConfig.value(damage).floatValue();

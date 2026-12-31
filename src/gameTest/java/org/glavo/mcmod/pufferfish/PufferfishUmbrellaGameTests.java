@@ -59,7 +59,7 @@ public final class PufferfishUmbrellaGameTests {
     public static void umbrellaRecipes(GameTestHelper helper) {
         var level = helper.getLevel();
         var enchantments = level.registryAccess().registryOrThrow(Registries.ENCHANTMENT);
-        helper.assertTrue(PufferfishUmbrellas.VARIANTS.size() == 35, "Missing umbrellas");
+        helper.assertTrue(PufferfishUmbrellas.VARIANTS.size() == PufferfishVariant.ALL.size(), "Missing umbrellas");
         for (var variant : PufferfishVariant.ALL) {
             var tier = new ItemStack(variant.skin());
             tier.set(PufferfishPlease.SKIN_LEVEL.get(), PufferfishLevel.LEVEL_10);

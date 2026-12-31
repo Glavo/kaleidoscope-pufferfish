@@ -59,7 +59,11 @@ public final class MaterialPufferfishTexture {
         recolorPatterned(image, material, false, true);
     }
 
-    /// Shades redstone, amethyst, and sculk fish using tileable 8x8 vein/facet/star masks.
+    /// Branching seams tile across scaled entity, bucket and inventory sprites.
+    private static final String VOID_RIFTS = "..*....." + "..+....." + "...+...+" + "....*++."
+            + "...+...." + "++*....." + ".+......" + "..+.....";
+
+    /// Shades patterned fish using tileable 8x8 masks.
     private static void recolorPatterned(NativeImage image, String material, boolean entity, boolean bucket) {
         int size = entity ? 32 : 16;
         for (int y = 0; y < image.getHeight(); y++) {
@@ -93,6 +97,16 @@ public final class MaterialPufferfishTexture {
                         if (blue >= 115 && red >= 210) yield brightness >= 245 ? 0xE5CCF7 : 0xB996D9;
                         yield mark == 'h' ? 0xF7E8FF : mark == 'm' ? 0xC99BFF : mark == 'd' ? 0x5B368F
                                 : face ? 0xA678E8 : brightness > 200 ? 0xB88BF5 : 0x7E52C4;
+                    }
+                    case "void" -> {
+                        if (!bucket && isEye(u, v, entity)) yield brightness < 120 ? 0xE57DFF : 0xFFF0FF;
+                        if (brightness < 65) yield 0x0B0812;
+                        if (blue >= 115 && red >= 210) yield brightness >= 245 ? 0x432361 : 0x32194A;
+                        char seam = VOID_RIFTS.charAt((v & 7) * 8 + (u & 7));
+                        if (seam == '*') yield 0xE57DFF;
+                        if (seam == '+') yield 0xCC00FA;
+                        if (blue > red + 10) yield 0x65349B;
+                        yield mark == 'd' ? 0x0B0812 : brightness > 185 ? 0x1C102B : 0x130D20;
                     }
                     case "sculk" -> {
                         if (!bucket && isEye(u, v, entity)) yield brightness < 120 ? 0x041217 : 0x68FFF2;
@@ -164,7 +178,7 @@ public final class MaterialPufferfishTexture {
             recolorSturdy(image, entity, false);
             return;
         }
-        if (material.equals("redstone") || material.equals("amethyst") || material.equals("sculk")) {
+        if (material.equals("redstone") || material.equals("amethyst") || material.equals("sculk") || material.equals("void")) {
             recolorPatterned(image, material, entity, false);
             return;
         }

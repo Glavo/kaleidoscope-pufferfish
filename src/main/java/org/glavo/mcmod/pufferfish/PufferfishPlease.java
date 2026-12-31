@@ -138,6 +138,9 @@ public class PufferfishPlease {
     /// The smithing upgrade from netherite to radiant pufferfish.
     public static final DeferredHolder<RecipeSerializer<?>, PufferfishUpgradeRecipe.Serializer> RADIANT_UPGRADE =
             RECIPES.register("radiant_pufferfish_upgrade", () -> new PufferfishUpgradeRecipe.Serializer(Items.NETHER_STAR, PufferfishItems.RADIANT));
+    /// Consumes a dragon egg to forge the unique void relic.
+    public static final DeferredHolder<RecipeSerializer<?>, PufferfishUpgradeRecipe.Serializer> VOID_UPGRADE =
+            RECIPES.register("void_pufferfish_upgrade", () -> new PufferfishUpgradeRecipe.Serializer(Items.DRAGON_EGG, PufferfishItems.VOID));
 
     /// The smithing upgrade from netherite to heavy pufferfish.
     public static final DeferredHolder<RecipeSerializer<?>, PufferfishUpgradeRecipe.Serializer> HEAVY_UPGRADE =

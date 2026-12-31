@@ -39,7 +39,7 @@ public final class PufferfishBoats {
                 .build(PufferfishPlease.id(name).toString()));
         var item = ITEMS.register(name, () -> {
             var properties = new Item.Properties().stacksTo(1);
-            if (variant.material().fireResistant()) properties.fireResistant();
+            variant.material().protect(properties);
             return variant.bind(new PufferfishBoatItem(entity, properties));
         });
         variants.put(name, new Variant(entity, item));

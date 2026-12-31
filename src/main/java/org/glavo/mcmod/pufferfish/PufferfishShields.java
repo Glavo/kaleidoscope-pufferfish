@@ -35,7 +35,7 @@ public final class PufferfishShields {
         variants.put(variant.skinName() + "_shield", ITEMS.register(variant.skinName() + "_shield",
                 () -> {
                     var properties = new Item.Properties().durability(336);
-                    if (variant.material().fireResistant()) properties.fireResistant();
+                    variant.material().protect(properties);
                     return variant.bind(new ShieldItem(properties) {
                         @Override
                         public String getDescriptionId(ItemStack stack) { return getDescriptionId(); }

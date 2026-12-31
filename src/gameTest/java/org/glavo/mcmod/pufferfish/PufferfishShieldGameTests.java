@@ -57,7 +57,7 @@ public final class PufferfishShieldGameTests {
                 String name = item.getId().getPath();
                 int duration = 120;
                 int amplifier = name.startsWith("oxidized_copper_") || name.startsWith("weathered_copper_")
-                        || name.startsWith("sculk_") || name.startsWith("netherite_") || name.startsWith("heavy_") ? 1 : 0;
+                        || name.startsWith("sculk_") || name.startsWith("netherite_") || name.startsWith("heavy_") || name.startsWith("void_") ? 1 : 0;
                 helper.assertTrue(name.startsWith("waxed_") ? poison == null
                         : poison != null && poison.getDuration() == duration && poison.getAmplifier() == amplifier,
                         "Shield applied an incorrect effect after a successful block");
@@ -138,7 +138,7 @@ public final class PufferfishShieldGameTests {
                 helper.assertTrue(shield.getDamageValue() == 87 && skin.getCount() == 1
                         && recipe.getRemainingItems(input).stream().allMatch(ItemStack::isEmpty), "Recipe mutated inputs or duplicated materials");
                 helper.assertTrue(unbreaking.value().isSupportedItem(output), "Covered shield lost Unbreaking support");
-                boolean metal = entry.getKey().startsWith("netherite_") || entry.getKey().startsWith("radiant_") || entry.getKey().startsWith("heavy_");
+                boolean metal = entry.getKey().startsWith("netherite_") || entry.getKey().startsWith("radiant_") || entry.getKey().startsWith("void_") || entry.getKey().startsWith("heavy_");
                 helper.assertTrue(output.has(DataComponents.FIRE_RESISTANT) == metal, "Skin covering lost its material's fire resistance");
             }
             for (var invalid : List.of(

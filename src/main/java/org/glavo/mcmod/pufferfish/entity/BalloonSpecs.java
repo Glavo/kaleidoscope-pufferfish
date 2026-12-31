@@ -79,6 +79,8 @@ public record BalloonSpecs(
     private static final Profile SCULK = new Profile(0.30, 0.19, 175, 460.0, false, false, false, false, false);
     /// Profile for netherite thermal-lift envelopes immune to fire.
     private static final Profile NETHERITE = new Profile(0.31, 0.20, 175, 560.0, false, false, true, false, false);
+    /// Dragon egg relic profile.
+    private static final Profile VOID = new Profile(0.36, 0.24, 240, 600.0, false, false, false, false, false);
     /// Profile for radiant starlight envelopes reaching the sky ceiling.
     private static final Profile RADIANT = new Profile(0.35, 0.23, 230, 560.0, false, false, false, true, false);
     /// Profile for the heavy bathyscaphe easter egg: grounded in air, agile underwater.
@@ -128,6 +130,7 @@ public record BalloonSpecs(
             case NETHERITE -> NETHERITE;
             case HEAVY -> HEAVY;
             case RADIANT -> RADIANT;
+            case VOID -> VOID;
         };
         int stage = PufferfishDurability.deflationStage(stack);
         float effectiveness = deflationFactor(stage);
@@ -156,7 +159,7 @@ public record BalloonSpecs(
         float sizeScale = PufferfishSize.balloonVisualScale(stack);
         float height = Mth.clamp(2.2F + 2.4F * sizeScale, 4.2F, 6.6F);
         boolean fireResistant = variant.material().fireResistant();
-        boolean windStable = profile.sturdy() || profile.netherite() || profile.radiant() || profile.heavy()
+        boolean windStable = profile == VOID || profile.sturdy() || profile.netherite() || profile.radiant() || profile.heavy()
                 || body == org.glavo.mcmod.pufferfish.genetics.PufferfishBodyGene.COLOSSAL;
         boolean unwaxedCopper = variant.material() == PufferfishMaterial.COPPER && !variant.waxed();
 

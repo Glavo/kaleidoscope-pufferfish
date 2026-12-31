@@ -14,6 +14,10 @@ public final class PufferfishCombatConfig {
     /// Base damage shared by netherite fish melee attacks and projectiles.
     public static final ModConfigSpec.DoubleValue NETHERITE_DAMAGE;
     public static final ModConfigSpec.DoubleValue RADIANT_DAMAGE;
+    /// Direct hit damage before void effects.
+    public static final ModConfigSpec.DoubleValue VOID_DAMAGE;
+    /// Minimum ticks between rescues of the same entity.
+    public static final ModConfigSpec.IntValue VOID_RESCUE_COOLDOWN;
     public static final ModConfigSpec.DoubleValue COPPER_DAMAGE;
     public static final ModConfigSpec.DoubleValue IRON_DAMAGE;
     public static final ModConfigSpec.DoubleValue DIAMOND_DAMAGE;
@@ -68,6 +72,10 @@ public final class PufferfishCombatConfig {
                 .worldRestart().defineInRange("netheriteDamage", 6.0, 0.0, 1024.0);
         RADIANT_DAMAGE = builder.comment("Radiant pufferfish base melee and throwing damage, also used by its flail before charge scaling.")
                 .worldRestart().defineInRange("radiantDamage", 8.0, 0.0, 1024.0);
+        VOID_DAMAGE = builder.comment("Base void fish damage before rift effects.")
+                .worldRestart().defineInRange("voidDamage", 6.0, 0.0, 1024.0);
+        VOID_RESCUE_COOLDOWN = builder.comment("Minimum ticks between void rescues.")
+                .defineInRange("voidRescueCooldownTicks", 600, 0, 72000);
         COPPER_DAMAGE = builder.comment("Copper pufferfish melee and throwing damage; defaults to stone pickaxe damage.")
                 .worldRestart().defineInRange("copperDamage", 3.0, 0.0, 1024.0);
         IRON_DAMAGE = builder.comment("Iron pufferfish melee and throwing damage; defaults to iron pickaxe damage.")

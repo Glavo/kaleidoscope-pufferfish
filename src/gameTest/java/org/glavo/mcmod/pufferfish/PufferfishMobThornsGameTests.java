@@ -33,7 +33,7 @@ public final class PufferfishMobThornsGameTests {
             int strength = switch (fish.kind()) {
                 case COPPER, IRON, GOLDEN, STURDY, REDSTONE, AMETHYST -> 1;
                 case DIAMOND, SCULK, NETHERITE -> 2;
-                case RADIANT, HEAVY -> 3;
+                case RADIANT, HEAVY, VOID -> 3;
             };
             int reflected = 0;
             for (int trial = 0; trial < 64; trial++) {

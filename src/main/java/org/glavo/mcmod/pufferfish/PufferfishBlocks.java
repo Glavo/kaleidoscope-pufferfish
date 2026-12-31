@@ -88,6 +88,8 @@ public final class PufferfishBlocks {
     public static final DeferredBlock<PufferfishSkinBlock> NETHERITE_SKIN = registerSkin(PufferfishVariant.NETHERITE, MapColor.COLOR_BLACK);
     public static final DeferredBlock<PufferfishSkinBlock> HEAVY_SKIN = registerSkin(PufferfishVariant.HEAVY, MapColor.COLOR_LIGHT_BLUE);
     public static final DeferredBlock<PufferfishSkinBlock> RADIANT_SKIN = registerSkin(PufferfishVariant.RADIANT, MapColor.QUARTZ);
+    /// Obsidian-purple skin obtained through normal processing.
+    public static final DeferredBlock<PufferfishSkinBlock> VOID_SKIN = registerSkin(PufferfishVariant.VOID, MapColor.COLOR_PURPLE);
 
     static {
         ITEMS.register("fish_processing_table", () -> new net.minecraft.world.item.BlockItem(PROCESSING_TABLE.get(), new Item.Properties()) {
@@ -135,7 +137,7 @@ public final class PufferfishBlocks {
         var block = BLOCKS.registerBlock(variant.skinName(), PufferfishSkinBlock::new, properties);
         ITEMS.register(variant.skinName(), () -> {
             var itemProperties = new Item.Properties();
-            if (variant.material().fireResistant()) itemProperties.fireResistant();
+            variant.material().protect(itemProperties);
             return variant.bind(new net.minecraft.world.item.BlockItem(block.get(), itemProperties));
         });
         return block;

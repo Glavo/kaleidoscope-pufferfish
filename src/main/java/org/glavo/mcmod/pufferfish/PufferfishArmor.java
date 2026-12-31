@@ -59,7 +59,7 @@ public final class PufferfishArmor {
             variants.put(itemName, ITEMS.register(itemName, () -> {
                 int durability = kind == PufferfishMaterial.HEAVY ? (type.getDurability(37) * 3 + 1) / 2 : type.getDurability(5);
                 var properties = new Item.Properties().durability(durability);
-                if (kind.fireResistant()) properties.fireResistant();
+                kind.protect(properties);
                 return variant.bind(new ArmorItem(material, type, properties) {
                     /// Heavy armor slows the wearer; other variants retain their material attributes.
                     private final ItemAttributeModifiers modifiers = kind == PufferfishMaterial.HEAVY
@@ -72,7 +72,14 @@ public final class PufferfishArmor {
                     @Override
                     public ItemAttributeModifiers getDefaultAttributeModifiers() { return modifiers; }
 
-                    /// Skin boots support walking on powder snow like vanilla leather boots.
+                    /// Only the void hood protects against Enderman eye contact.
+                @Override
+                public boolean isEnderMask(ItemStack stack, net.minecraft.world.entity.player.Player player,
+                                           net.minecraft.world.entity.monster.EnderMan enderman) {
+                    return kind == PufferfishMaterial.VOID && type == Type.HELMET || super.isEnderMask(stack, player, enderman);
+                }
+
+                /// Skin boots support walking on powder snow like vanilla leather boots.
                     @Override
                     public boolean canWalkOnPowderedSnow(ItemStack stack, LivingEntity wearer) {
                         return type == Type.BOOTS;

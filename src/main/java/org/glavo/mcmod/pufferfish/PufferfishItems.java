@@ -89,6 +89,30 @@ public final class PufferfishItems {
         }
     }));
 
+    /// The dragon egg upgrade retains the complete fish component set.
+    public static final DeferredItem<Item> VOID = ITEMS.register("void_pufferfish", () -> PufferfishVariant.VOID.bind(new Item(
+            new Item.Properties().rarity(Rarity.EPIC).fireResistant().attributes(ItemAttributeModifiers.builder()
+                    .add(Attributes.ARMOR, new AttributeModifier(PufferfishPlease.id("void_head_armor"),
+                            3, AttributeModifier.Operation.ADD_VALUE), EquipmentSlotGroup.HEAD)
+                    .add(Attributes.ARMOR_TOUGHNESS, new AttributeModifier(PufferfishPlease.id("void_head_toughness"),
+                            3, AttributeModifier.Operation.ADD_VALUE), EquipmentSlotGroup.HEAD)
+                    .add(Attributes.KNOCKBACK_RESISTANCE, new AttributeModifier(PufferfishPlease.id("void_head_knockback_resistance"),
+                            0.15, AttributeModifier.Operation.ADD_VALUE), EquipmentSlotGroup.HEAD)
+                    .build())) {
+            /// Allows the relic to be worn as headgear.
+            @Override
+            public EquipmentSlot getEquipmentSlot(ItemStack stack) {
+                return EquipmentSlot.HEAD;
+            }
+
+            /// Protects direct eye contact without a pumpkin overlay.
+            @Override
+            public boolean isEnderMask(ItemStack stack, net.minecraft.world.entity.player.Player player,
+                                       net.minecraft.world.entity.monster.EnderMan enderman) {
+                return true;
+            }
+        }));
+
     /// Edible pufferfish sashimi with two nutrition points and no status effects.
     public static final DeferredItem<Item> SASHIMI = ITEMS.register("pufferfish_sashimi", () -> new Item(
             new Item.Properties().food(new FoodProperties.Builder().nutrition(2).saturationModifier(0.1F).build())));
@@ -132,6 +156,9 @@ public final class PufferfishItems {
             () -> new PufferfishFlailItem(new Item.Properties().stacksTo(1).rarity(Rarity.EPIC).fireResistant(), () -> PufferfishItems.HEAVY.get()));
     public static final DeferredItem<PufferfishFlailItem> RADIANT_FLAIL = ITEMS.register("radiant_pufferfish_flail",
             () -> new PufferfishFlailItem(new Item.Properties().stacksTo(1).rarity(Rarity.EPIC).fireResistant(), () -> PufferfishItems.RADIANT.get()));
+    /// Flail forged from the void relic.
+    public static final DeferredItem<PufferfishFlailItem> VOID_FLAIL = ITEMS.register("void_pufferfish_flail",
+            () -> new PufferfishFlailItem(PufferfishMaterial.VOID.protect(new Item.Properties().stacksTo(1)), VOID));
     public static final java.util.List<DeferredItem<PufferfishFlailItem>> FLAIL_VARIANTS = registerFlails();
     public static final DeferredItem<PufferfishPumpItem> PUMP = ITEMS.register("pufferfish_pump",
             () -> new PufferfishPumpItem(new Item.Properties().stacksTo(1)));
@@ -180,6 +207,7 @@ public final class PufferfishItems {
         flails.add(NETHERITE_FLAIL);
         flails.add(HEAVY_FLAIL);
         flails.add(RADIANT_FLAIL);
+        flails.add(VOID_FLAIL);
         return java.util.List.copyOf(flails);
     }
 
@@ -202,7 +230,7 @@ public final class PufferfishItems {
         var variant = PufferfishVariant.of(stack);
         return switch (variant.material()) {
             case COPPER -> CopperPufferfish.material(stack);
-            case IRON, GOLDEN, DIAMOND, STURDY, REDSTONE, AMETHYST, SCULK, RADIANT -> variant.fishName().replace("_pufferfish", "");
+            case IRON, GOLDEN, DIAMOND, STURDY, REDSTONE, AMETHYST, SCULK, RADIANT, VOID -> variant.fishName().replace("_pufferfish", "");
             default -> null;
         };
     }
@@ -210,6 +238,11 @@ public final class PufferfishItems {
     public static boolean isRadiant(ItemStack stack) {
         var variant = PufferfishVariant.of(stack);
         return variant != null && variant.material() == PufferfishMaterial.RADIANT;
+    }
+
+    /// Recognizes the relic and all bound derivatives, including flails.
+    public static boolean isVoid(ItemStack stack) {
+        return PufferfishVariant.of(stack) == PufferfishVariant.VOID;
     }
 
     /// Returns whether the stack contains a heavy pufferfish.
@@ -241,7 +274,7 @@ public final class PufferfishItems {
 
     /// Returns whether the stack is a fish or flail with netherite combat properties.
     public static boolean hasNetheriteCombat(ItemStack stack) {
-        return isNetherite(stack) || stack.is(RADIANT.get()) || hasHeavyCombat(stack) || stack.is(NETHERITE_FLAIL.get()) || stack.is(RADIANT_FLAIL.get());
+        return isNetherite(stack) || stack.is(VOID.get()) || stack.is(VOID_FLAIL.get()) || stack.is(RADIANT.get()) || hasHeavyCombat(stack) || stack.is(NETHERITE_FLAIL.get()) || stack.is(RADIANT_FLAIL.get());
     }
 
     /// Returns whether the stack supports pufferfish melee damage and poison.

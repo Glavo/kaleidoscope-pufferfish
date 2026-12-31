@@ -29,7 +29,7 @@ val dyeColors = listOf(
 )
 val copperVariants = listOf("copper", "exposed_copper", "weathered_copper", "oxidized_copper",
     "waxed_copper", "waxed_exposed_copper", "waxed_weathered_copper", "waxed_oxidized_copper")
-val materialFishVariants = copperVariants + listOf("iron", "golden", "diamond", "sturdy", "redstone", "amethyst", "sculk", "netherite", "heavy", "radiant")
+val materialFishVariants = copperVariants + listOf("iron", "golden", "diamond", "sturdy", "redstone", "amethyst", "sculk", "netherite", "heavy", "radiant", "void")
 val allSkinVariants = listOf("") + dyeColors + materialFishVariants
 // Oxidized and waxed copper shields are not registered.
 val shieldVariants = allSkinVariants.filter { it !in copperVariants.drop(1) }
@@ -241,7 +241,7 @@ val generateModMetadata = tasks.register<ProcessResources>("generateModMetadata"
 val generateItemModels = tasks.register<Sync>("generateItemModels") {
     val modelNames = dyeColors.flatMap { color ->
         listOf("${color}_pufferfish", "${color}_pufferfish_bucket")
-    } + listOf("netherite_pufferfish", "radiant_pufferfish", "golden_pufferfish", "pufferfish_sashimi", "heavy_pufferfish",
+    } + listOf("netherite_pufferfish", "radiant_pufferfish", "void_pufferfish", "golden_pufferfish", "pufferfish_sashimi", "heavy_pufferfish",
         "braised_pufferfish", "braised_pufferfish_rice_bowl", "pufferfish_zosui",
         "raw_pufferfish_baozi", "pufferfish_baozi", "ancient_pufferfish_pearl",
         "copper_pufferfish", "iron_pufferfish", "diamond_pufferfish", "sturdy_pufferfish",
@@ -359,7 +359,7 @@ val generateMobResources = tasks.register("generateMobResources") {
         }
         write("data/$namespace/neoforge/biome_modifier/material_pufferfish.json", mapOf("type" to "neoforge:add_spawns",
             "biomes" to listOf("minecraft:warm_ocean", "minecraft:lukewarm_ocean", "minecraft:deep_lukewarm_ocean"),
-            "spawners" to variants.filter { it != "sturdy" && it != "redstone" && it != "amethyst" && it != "sculk" && !it.startsWith("waxed_") }.map {
+            "spawners" to variants.filter { it != "void" && it != "sturdy" && it != "redstone" && it != "amethyst" && it != "sculk" && !it.startsWith("waxed_") }.map {
                 mapOf("type" to "$namespace:${it}_pufferfish", "weight" to 1, "minCount" to 1, "maxCount" to 2)
             }))
         for (tag in listOf("not_scary_for_pufferfish", "sensitive_to_impaling", "aquatic")) {

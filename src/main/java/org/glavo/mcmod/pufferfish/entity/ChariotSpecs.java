@@ -102,6 +102,8 @@ public record ChariotSpecs(
     private static final WheelProfile NETHERITE = new WheelProfile(0.48, 0.54, 1.15, 460.0, 8.5, true, true, false, false, false, false);
     /// Profile for heavy wheels that sink in water, accelerate downhill, and trigger falling smashes.
     private static final WheelProfile HEAVY = new WheelProfile(0.34, 0.62, 0.75, 520.0, 11.0, true, true, true, false, true, false);
+    /// Dragon egg relic profile.
+    private static final WheelProfile VOID = new WheelProfile(0.54, 0.60, 1.35, 500.0, 9.5, true, true, false, false, false, false);
     /// Profile for radiant wheels with high speed, fire resistance, and wither/glowing ram effects.
     private static final WheelProfile RADIANT = new WheelProfile(0.52, 0.58, 1.30, 460.0, 9.0, false, true, false, false, false, true);
 
@@ -123,6 +125,7 @@ public record ChariotSpecs(
             case NETHERITE -> NETHERITE;
             case HEAVY -> HEAVY;
             case RADIANT -> RADIANT;
+            case VOID -> VOID;
         };
     }
 

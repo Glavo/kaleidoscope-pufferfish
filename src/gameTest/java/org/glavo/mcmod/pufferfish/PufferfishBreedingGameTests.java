@@ -210,6 +210,21 @@ public final class PufferfishBreedingGameTests {
                     "Rare breeding inside active conduit with gourmet food should produce matching rare fry");
             helper.assertTrue(PufferfishBreeding.state(p1).cooldownTicks() >= 14000,
                     "Rare breeding should apply extended cooldown");
+            var relic = PufferfishMobs.VARIANTS.get("void_pufferfish").entity().get();
+            var a = java.util.Objects.requireNonNull(relic.create(level));
+            var b = java.util.Objects.requireNonNull(relic.create(level));
+            var fish = PufferfishItems.VOID.toStack();
+            PufferfishGenes.set(fish, g);
+            for (var parent : java.util.List.of(a, b)) {
+                parent.setFish(fish.copy());
+                parent.setPos(center.getCenter());
+                PufferfishBreeding.setState(parent, new PufferfishBreeding.State(600, 0, 0, true));
+            }
+            @org.jetbrains.annotations.Nullable var fry = PufferfishBreeding.mate(level, a, b);
+            helper.assertTrue(fry != null && fry.getType() == EntityType.PUFFERFISH && PufferfishBreeding.isJuvenile(fry)
+                    && !PufferfishGenes.of(PufferfishData.stored(fry)).isDefault(),
+                    "An active conduit must pass on genes without duplicating the egg");
+            if (fry != null) fry.discard();
             p1.discard();
             p2.discard();
             rareFry.discard();

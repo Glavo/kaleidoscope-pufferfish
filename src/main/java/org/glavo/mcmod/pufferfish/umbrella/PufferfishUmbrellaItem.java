@@ -52,10 +52,10 @@ public final class PufferfishUmbrellaItem extends Item {
             case IRON, REDSTONE -> 460;
             case AMETHYST -> 680;
             case DIAMOND, STURDY, SCULK -> 1561;
-            case NETHERITE, RADIANT -> 2031;
+            case NETHERITE, RADIANT, VOID -> 2031;
             case HEAVY -> 2600;
         });
-        return material.fireResistant() ? properties.fireResistant() : properties;
+        return material.protect(properties);
     }
 
     /// Checks temporary use by identity so an identical second umbrella stays closed.
@@ -80,7 +80,7 @@ public final class PufferfishUmbrellaItem extends Item {
             case IRON, REDSTONE -> 6.0;
             case AMETHYST -> 6.5;
             case DIAMOND, STURDY, SCULK -> 7.5;
-            case NETHERITE, RADIANT -> 8.5;
+            case NETHERITE, RADIANT, VOID -> 8.5;
             case HEAVY -> 10.5;
         };
         double speed = switch (item.variant.material()) {

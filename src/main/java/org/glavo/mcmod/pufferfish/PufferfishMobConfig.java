@@ -13,7 +13,7 @@ import net.neoforged.neoforge.common.ModConfigSpec;
 
 /// Living fish attributes are independent of item weapon balance.
 public final class PufferfishMobConfig {
-    public enum Kind { COPPER, IRON, GOLDEN, DIAMOND, STURDY, REDSTONE, AMETHYST, SCULK, NETHERITE, HEAVY, RADIANT }
+    public enum Kind { COPPER, IRON, GOLDEN, DIAMOND, STURDY, REDSTONE, AMETHYST, SCULK, NETHERITE, HEAVY, RADIANT, VOID }
 
     public static final ModConfigSpec SPEC;
     public static final ModConfigSpec.DoubleValue ZOMBIE_HEADGEAR_CHANCE;
@@ -49,6 +49,7 @@ public final class PufferfishMobConfig {
         add(builder, Kind.NETHERITE, 60, 10, 12, 0.9, 0, 0.75, 26, 0.25);
         add(builder, Kind.HEAVY, 80, 12, 16, 0.5, 0.75, 1, 50, 0.25);
         add(builder, Kind.RADIANT, 60, 8, 8, 0.9, 0, 0.5, 30, 0.25);
+        add(builder, Kind.VOID, 80, 12, 12, 1.05, 0, 0.5, 26, 0.50);
         builder.push("reinforcements");
         REINFORCEMENT_CHANCE = builder.comment("Chance per successful hit against a living heavy or radiant fish; 0 disables reinforcements.")
                 .defineInRange("chance", 0.25, 0, 1);
@@ -131,6 +132,7 @@ public final class PufferfishMobConfig {
         if (fish.is(PufferfishItems.NETHERITE.get())) return Kind.NETHERITE;
         if (fish.is(PufferfishItems.HEAVY.get())) return Kind.HEAVY;
         if (fish.is(PufferfishItems.RADIANT.get())) return Kind.RADIANT;
+        if (fish.is(PufferfishItems.VOID.get())) return Kind.VOID;
         return Kind.COPPER;
     }
 

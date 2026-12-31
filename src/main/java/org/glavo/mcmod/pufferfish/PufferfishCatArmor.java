@@ -57,9 +57,10 @@ public final class PufferfishCatArmor {
                     case NETHERITE -> 480;
                     case HEAVY -> 888;
                     case RADIANT -> 640;
+                case VOID -> 450;
                 };
                 var properties = new Item.Properties().durability(durability);
-                if (kind.fireResistant()) properties.fireResistant();
+                kind.protect(properties);
                 return variant.bind(new PufferfishCatArmorItem(material, properties));
             }));
         }

@@ -81,7 +81,7 @@ public final class PufferfishBreeding {
     /// Returns whether the given material requires an active conduit and gourmet food to breed true.
     public static boolean isRareRestricted(PufferfishMaterial material) {
         return switch (material) {
-            case DIAMOND, STURDY, SCULK, NETHERITE, HEAVY, RADIANT -> true;
+            case DIAMOND, STURDY, SCULK, NETHERITE, HEAVY, RADIANT, VOID -> true;
             default -> false;
         };
     }
@@ -195,7 +195,10 @@ public final class PufferfishBreeding {
 
         boolean bredRareTrue = false;
         ItemStack babyStack;
-        if (matA == matB && isRareRestricted(matA)) {
+        if (matA == PufferfishMaterial.VOID || matB == PufferfishMaterial.VOID) {
+            // A dragon egg can pass on genes but never its material, even at an active conduit.
+            babyStack = new ItemStack(Items.PUFFERFISH);
+        } else if (matA == matB && isRareRestricted(matA)) {
             if (PufferfishGeneticsConfig.value(PufferfishGeneticsConfig.RARE_CONDUIT_BREEDING_ENABLED)
                     && gourmet && PufferfishConduitSpawning.isInRange(level, pos)) {
                 babyStack = new ItemStack(varA.fishItem());

@@ -1,0 +1,19 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_dragon_egg": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {"items": [{"items": "minecraft:dragon_egg"}]}
+    },
+    "has_template": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {"items": [{"items": "pufferfish_please:pufferfish_upgrade_smithing_template"}]}
+    },
+    "has_the_recipe": {
+      "trigger": "minecraft:recipe_unlocked",
+      "conditions": {"recipe": "pufferfish_please:void_pufferfish_upgrade"}
+    }
+  },
+  "requirements": [["has_template", "has_dragon_egg", "has_the_recipe"]],
+  "rewards": {"recipes": ["pufferfish_please:void_pufferfish_upgrade"]}
+}

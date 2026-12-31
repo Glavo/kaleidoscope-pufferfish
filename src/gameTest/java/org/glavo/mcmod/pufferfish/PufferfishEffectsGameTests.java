@@ -99,12 +99,13 @@ public final class PufferfishEffectsGameTests {
                 java.util.Map.entry("exposed_copper_pufferfish", 50),
                 java.util.Map.entry("diamond_pufferfish", 50),
                 java.util.Map.entry("sculk_pufferfish", 60),
+                java.util.Map.entry("void_pufferfish", 60),
                 java.util.Map.entry("weathered_copper_pufferfish", 75),
                 java.util.Map.entry("netherite_pufferfish", 75),
                 java.util.Map.entry("oxidized_copper_pufferfish", 100),
                 java.util.Map.entry("heavy_pufferfish", 100));
         var strong = java.util.Set.of("weathered_copper_pufferfish", "sculk_pufferfish",
-                "netherite_pufferfish", "oxidized_copper_pufferfish", "heavy_pufferfish");
+                "void_pufferfish", "netherite_pufferfish", "oxidized_copper_pufferfish", "heavy_pufferfish");
         var source = helper.makeMockPlayer(GameType.SURVIVAL);
         var target = EntityType.COW.create(helper.getLevel());
         for (var variant : PufferfishVariant.ALL) {
@@ -144,6 +145,7 @@ public final class PufferfishEffectsGameTests {
             if (variant.material() == PufferfishMaterial.RADIANT) continue;
             float chance = variant == PufferfishVariant.HEAVY || variant.copperIndex() == 3 ? 1
                     : variant.copperIndex() == 2 ? 0.8F
+                    : variant == PufferfishVariant.VOID ? 0.75F
                     : variant.material() == PufferfishMaterial.SCULK ? 0.7F : 0.6F;
             int applied = 0;
             for (int hit = 0; hit < 128; hit++) {

@@ -64,7 +64,8 @@ public final class PufferfishSpawnRarityGameTests {
             for (int roll = 0; roll <= 1; roll++) {
                 var random = new SpawnRoll(expected, roll);
                 boolean allowed = SpawnPlacements.checkSpawnRules(entry.getValue().entity().get(), helper.getLevel(), MobSpawnType.NATURAL, pos, random);
-                helper.assertTrue(random.calls == 1 && allowed == (roll == 0), "Natural spawn rarity check failed for " + entry.getKey());
+                helper.assertTrue(entry.getValue().fish() == PufferfishItems.VOID
+                        ? random.calls == 0 && !allowed : random.calls == 1 && allowed == (roll == 0), "Natural spawn rarity check failed for " + entry.getKey());
             }
         }
     }

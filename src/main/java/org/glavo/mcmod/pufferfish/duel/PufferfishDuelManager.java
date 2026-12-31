@@ -386,7 +386,7 @@ public final class PufferfishDuelManager {
         double material = 1.0;
         if (opponent instanceof MaterialPufferfish mat) {
             material = switch (mat.kind()) {
-                case HEAVY, RADIANT, NETHERITE -> 2.4;
+                case HEAVY, RADIANT, NETHERITE, VOID -> 2.4;
                 case SCULK, DIAMOND -> 1.9;
                 case AMETHYST, STURDY -> 1.5;
                 case IRON, REDSTONE -> 1.25;

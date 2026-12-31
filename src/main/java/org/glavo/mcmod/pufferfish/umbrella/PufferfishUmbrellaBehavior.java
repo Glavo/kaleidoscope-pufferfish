@@ -92,7 +92,7 @@ public final class PufferfishUmbrellaBehavior {
                 || !PufferfishUmbrellaItem.isEffectivelyOpen(player, stack)) return Double.POSITIVE_INFINITY;
         return switch (item.variant.material()) {
             case HEAVY -> 1.6;
-            case GOLDEN, RADIANT -> 0.12;
+            case GOLDEN, RADIANT, VOID -> 0.12;
             case DIAMOND, NETHERITE, AMETHYST, SCULK -> 0.14;
             default -> 0.16;
         };

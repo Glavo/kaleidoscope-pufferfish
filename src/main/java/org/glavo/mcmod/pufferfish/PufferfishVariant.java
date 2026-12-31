@@ -33,6 +33,8 @@ public record PufferfishVariant(String fishName, PufferfishMaterial material, @N
     public static final PufferfishVariant NETHERITE = material("netherite_pufferfish", PufferfishMaterial.NETHERITE);
     public static final PufferfishVariant HEAVY = material("heavy_pufferfish", PufferfishMaterial.HEAVY);
     public static final PufferfishVariant RADIANT = material("radiant_pufferfish", PufferfishMaterial.RADIANT);
+    /// Dragon-egg relic, never sampled by natural spawning.
+    public static final PufferfishVariant VOID = material("void_pufferfish", PufferfishMaterial.VOID);
     public static final List<PufferfishVariant> ALL;
     private static final Map<Item, PufferfishVariant> ITEMS = new IdentityHashMap<>();
 
@@ -55,7 +57,7 @@ public record PufferfishVariant(String fishName, PufferfishMaterial material, @N
         all.add(NORMAL);
         all.addAll(DYED.values());
         all.addAll(COPPER);
-        all.addAll(List.of(IRON, GOLDEN, DIAMOND, STURDY, REDSTONE, AMETHYST, SCULK, NETHERITE, HEAVY, RADIANT));
+        all.addAll(List.of(IRON, GOLDEN, DIAMOND, STURDY, REDSTONE, AMETHYST, SCULK, NETHERITE, HEAVY, RADIANT, VOID));
         ALL = List.copyOf(all);
     }
 
@@ -106,6 +108,7 @@ public record PufferfishVariant(String fishName, PufferfishMaterial material, @N
             case NETHERITE -> PufferfishItems.NETHERITE.get();
             case HEAVY -> PufferfishItems.HEAVY.get();
             case RADIANT -> PufferfishItems.RADIANT.get();
+            case VOID -> PufferfishItems.VOID.get();
         };
     }
 
@@ -128,6 +131,7 @@ public record PufferfishVariant(String fishName, PufferfishMaterial material, @N
             case NETHERITE -> PufferfishBlocks.NETHERITE_SKIN.get();
             case HEAVY -> PufferfishBlocks.HEAVY_SKIN.get();
             case RADIANT -> PufferfishBlocks.RADIANT_SKIN.get();
+            case VOID -> PufferfishBlocks.VOID_SKIN.get();
         };
     }
 }
