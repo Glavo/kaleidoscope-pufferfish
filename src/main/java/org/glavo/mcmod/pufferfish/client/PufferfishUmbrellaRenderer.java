@@ -131,7 +131,7 @@ public final class PufferfishUmbrellaRenderer extends BlockEntityWithoutLevelRen
             }
             PufferfishUmbrellaModel.render(pose, buffers, light, overlay, item.variant, stack.hasFoil(), frame.canopy(), frame.spinAngleDeg());
             if (item.variant.material() == PufferfishMaterial.RADIANT || item.variant.material() == PufferfishMaterial.VOID) {
-                pose.translate(0, 1.29 - 0.1 * frame.canopy(), 0);
+                pose.translate(0, 1.18, 0);
                 float scale = 0.16F + 0.28F * frame.canopy();
                 pose.scale(scale, scale, scale);
                 PufferfishVisualOverlays.renderCentered(stack, pose, buffers, overlay);

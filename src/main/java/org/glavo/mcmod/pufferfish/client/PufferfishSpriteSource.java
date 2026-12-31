@@ -15,9 +15,11 @@ import org.glavo.mcmod.pufferfish.PufferfishPlease;
 import org.glavo.mcmod.pufferfish.PufferfishBlocks;
 import org.glavo.mcmod.pufferfish.PufferfishVariant;
 
+/// Registers generated fish and equipment sprites with resource pack overrides.
 public final class PufferfishSpriteSource implements SpriteSource {
     public static final SpriteSourceType TYPE = new SpriteSourceType(MapCodec.unit(PufferfishSpriteSource::new));
 
+    /// Adds the appropriate sprite supplier for each variant to the block atlas.
     @Override
     public void run(ResourceManager manager, Output output) {
         for (var name : org.glavo.mcmod.pufferfish.PufferfishMobs.VARIANTS.keySet()) {
@@ -91,6 +93,10 @@ public final class PufferfishSpriteSource implements SpriteSource {
         }
         for (var variant : PufferfishVariant.ALL) {
             addSkin(manager, output, variant.skinName(), variant.color());
+            var paper = PufferfishUmbrellaPaper.id(variant);
+            var replacement = manager.getResource(TEXTURE_ID_CONVERTER.idToFile(paper));
+            if (replacement.isPresent()) output.add(paper, replacement.get());
+            else output.add(paper, loader -> PufferfishUmbrellaPaper.create(variant));
             if (variant.material() != PufferfishMaterial.NORMAL && !variant.waxed()) {
                 addItem(manager, output, variant.fishName(),
                         variant.material() == PufferfishMaterial.NETHERITE ? PufferfishTextures.NETHERITE_COLOR : 0);

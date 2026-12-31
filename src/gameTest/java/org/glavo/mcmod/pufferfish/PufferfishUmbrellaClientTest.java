@@ -68,6 +68,14 @@ public final class PufferfishUmbrellaClientTest {
                     || stack.getHoverName().getString().startsWith("item.")) {
                 throw new IllegalStateException("Missing umbrella assets for " + variant);
             }
+            var folded = new RenderCapture();
+            PufferfishUmbrellaModel.render(new PoseStack(), folded, LightTexture.FULL_BRIGHT,
+                    OverlayTexture.NO_OVERLAY, variant, false, 0);
+            var bounds = folded.bounds();
+            if (bounds.getXsize() > 0.12 || bounds.getZsize() > 0.12
+                    || bounds.minY > -0.3 || bounds.maxY < 1.15) {
+                throw new IllegalStateException("Unexpected folded bamboo profile: " + variant + ", " + bounds);
+            }
             double width = 0;
             for (int sample = 0; sample <= 2; sample++) {
                 float open = sample * 0.5F;
