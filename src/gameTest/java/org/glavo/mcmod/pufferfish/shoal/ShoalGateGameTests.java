@@ -94,7 +94,7 @@ public final class ShoalGateGameTests {
             guest.load(saved);
             put(level, blocks, south, Blocks.STONE);
             put(level, blocks, south.north(3), Blocks.AIR);
-            guest.setPos(new BlockPos(0, 131, -52).getBottomCenter());
+            guest.setPos(ShoalGate.RETURN.getBottomCenter());
             ShoalGate.checkTravel(guest);
             helper.assertTrue(guest.level().dimension() == PelagicShoal.LEVEL, "Cooldown allowed immediate reentry");
             guest.setPortalCooldown(0);
@@ -124,7 +124,7 @@ public final class ShoalGateGameTests {
     /// A traveler lands dry, facing the landmark, and starts with portal protection.
     private static void checkArrival(GameTestHelper helper, ServerPlayer player) {
         helper.assertTrue(player.level().dimension() == PelagicShoal.LEVEL, "The selected gate did not send the player");
-        helper.assertTrue(player.blockPosition().equals(new BlockPos(0, 131, -48)) && player.getDirection() == Direction.SOUTH
+        helper.assertTrue(player.blockPosition().equals(ShoalGate.LANDING) && player.getDirection() == Direction.SOUTH
                 && player.level().isEmptyBlock(player.blockPosition()) && player.isOnPortalCooldown(), "Wrong shore landing");
         player.hasChangedDimension();
     }

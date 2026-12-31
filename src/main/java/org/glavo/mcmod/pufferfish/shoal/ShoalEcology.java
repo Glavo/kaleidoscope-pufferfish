@@ -388,16 +388,17 @@ record ShoalEcology(WorldGenLevel level, ChunkPos chunk, RandomState terrain, Ra
 
     /// Crystal bouquets emerge through the surface of the sky basin, away from its central lift.
     private void garden(int x, int z) {
+        int surfaceY = SkyArchipelago.POOL_SURFACE;
         for (var side : Direction.Plane.HORIZONTAL) {
-            var surface = new BlockPos(x, 207, z).relative(side);
+            var surface = new BlockPos(x, surfaceY, z).relative(side);
             if (!local(surface) || ShoalFeatures.inLift(surface.getX(), surface.getZ()) || !level.getBlockState(surface).is(WATER)) continue;
             var pos = surface;
-            while (pos.getY() > 181 && level.getBlockState(pos.below()).is(WATER)) pos = pos.below();
-            if (pos.getY() <= 181 || !level.getBlockState(pos.below()).isFaceSturdy(level, pos.below(), Direction.UP)) continue;
-            int height = min(206 - pos.getY(), 1 + random.nextInt(6));
+            while (pos.getY() > surfaceY - 26 && level.getBlockState(pos.below()).is(WATER)) pos = pos.below();
+            if (pos.getY() <= surfaceY - 26 || !level.getBlockState(pos.below()).isFaceSturdy(level, pos.below(), Direction.UP)) continue;
+            int height = min(surfaceY - 1 - pos.getY(), 1 + random.nextInt(6));
             if (height < 0) continue;
             crystal(pos, height);
-            if (height + pos.getY() == 206 && random.nextInt(4) == 0 && level.isEmptyBlock(surface.above())) {
+            if (height + pos.getY() == surfaceY - 1 && random.nextInt(4) == 0 && level.isEmptyBlock(surface.above())) {
                 level.setBlock(surface, AMETHYST_BLOCK.defaultBlockState(), Block.UPDATE_CLIENTS);
                 level.setBlock(surface.above(), END_ROD.defaultBlockState(), Block.UPDATE_CLIENTS);
             }

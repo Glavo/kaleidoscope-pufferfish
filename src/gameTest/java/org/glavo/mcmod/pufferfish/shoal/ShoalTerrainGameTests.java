@@ -84,4 +84,30 @@ public final class ShoalTerrainGameTests {
         helper.assertTrue(reefs > 0 && tunnels > 0, "Missing emerged reefs or traversable flooded tunnels");
         helper.succeed();
     }
+
+    /// The arrival bay is framed by tall sea-stack mountains while keeping ocean gateways open.
+    @GameTest(template = "empty", timeoutTicks = 200)
+    public static void arrivalBayMountainsAndCitadelSkyRing(GameTestHelper helper) {
+        var sea = Objects.requireNonNull(helper.getLevel().getServer().getLevel(PelagicShoal.LEVEL));
+        var state = sea.getChunkSource().randomState();
+        int highest = 0;
+        for (int angleDeg = 0; angleDeg < 360; angleDeg += 5) {
+            double rad = Math.toRadians(angleDeg);
+            for (int dist = 140; dist <= 220; dist += 10) {
+                int x = 8 + (int) Math.round(Math.cos(rad) * dist);
+                int z = 8 + (int) Math.round(Math.sin(rad) * dist);
+                highest = Math.max(highest, ShoalTerrain.floor(state, x, z));
+            }
+        }
+        helper.assertTrue(highest >= 175, "Arrival bay mountains are too low: " + highest);
+        var citadel = SovereignCitadel.center(328, 56);
+        int ringBlocks = 0;
+        for (int x = citadel.getX() - 40; x <= citadel.getX() + 40; x += 2) {
+            for (int y = 130; y <= 146; y++) {
+                if (!sea.isEmptyBlock(new net.minecraft.core.BlockPos(x, y, citadel.getZ() + 38))) ringBlocks++;
+            }
+        }
+        helper.assertTrue(ringBlocks > 0, "Missing floating abyssal ring above Sovereign Citadel");
+        helper.succeed();
+    }
 }

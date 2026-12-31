@@ -65,20 +65,25 @@ public final class ShoalFeatures {
         features.arrivalSchools();
     }
 
-    /// Tropical fish flank the pier. Dyed pufferfish shelter farther out, clear of the diving lane.
+    /// Large migratory schools of golden pufferfish and tropical fish curve from the pier toward the guardian's gills.
     private void arrivalSchools() {
-        boolean pier = chunk.z == -2 && (chunk.x == -1 || chunk.x == 0);
-        if (!pier && !(chunk.z == 0 && (chunk.x == -1 || chunk.x == 1))) return;
-        int x = chunk.getMiddleBlockX(), z = pier ? -25 : 5;
-        school(level, new BlockPos(x, 125, z), pier, true);
+        boolean flankWest = chunk.x == -1 && (chunk.z == -2 || chunk.z == -1 || chunk.z == 0);
+        boolean flankEast = chunk.x == 0 && (chunk.z == -2 || chunk.z == -1 || chunk.z == 0) || (chunk.x == 1 && chunk.z == 0);
+        if (!flankWest && !flankEast) return;
+        int x = chunk.getMiddleBlockX();
+        int z = chunk.getMiddleBlockZ();
+        int y = chunk.z == -2 ? 123 : chunk.z == -1 ? 121 : 119;
+        boolean tropical = chunk.z == -2;
+        school(level, new BlockPos(x, y, z), tropical, true);
     }
 
-    /// Keeps only the small arrival schools persistent; outer reefs use ordinary ambient populations.
+    /// Keeps only the arrival schools persistent; outer reefs use ordinary ambient populations.
     static void school(WorldGenLevel level, BlockPos center, boolean tropical, boolean persistent) {
         int x = center.getX();
         @Nullable SpawnGroupData group = null;
-        for (int i = 0; i < (tropical ? 4 : 3); i++) {
-            var pos = center.offset(i - 1, -i % 2, i % 2 * 2);
+        int size = persistent ? (tropical ? 4 : 3) : (tropical ? 4 : 3);
+        for (int i = 0; i < size; i++) {
+            var pos = center.offset(i - 1, -i % 2, (i % 2) * 2);
             if (!level.getBlockState(pos).is(Blocks.WATER)) continue;
             @Nullable AbstractFish fish = tropical ? EntityType.TROPICAL_FISH.create(level.getLevel())
                     : EntityType.PUFFERFISH.create(level.getLevel());
@@ -87,7 +92,11 @@ public final class ShoalFeatures {
             group = EventHooks.finalizeMobSpawn(fish, level, level.getCurrentDifficultyAt(pos), MobSpawnType.STRUCTURE, group);
             if (fish.isSpawnCancelled()) continue;
             if (fish instanceof Pufferfish puffer) {
-                PufferfishColors.set(puffer, switch (i) {
+                PufferfishColors.set(puffer, persistent ? switch (Math.floorMod(x + i, 3)) {
+                    case 0 -> DyeColor.YELLOW;
+                    case 1 -> DyeColor.ORANGE;
+                    default -> x < 0 ? DyeColor.PINK : DyeColor.CYAN;
+                } : switch (i) {
                     case 0 -> x < 0 ? DyeColor.ORANGE : DyeColor.CYAN;
                     case 1 -> x < 0 ? DyeColor.PINK : DyeColor.LIGHT_BLUE;
                     default -> x < 0 ? DyeColor.YELLOW : DyeColor.LIME;

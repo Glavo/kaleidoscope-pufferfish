@@ -14,6 +14,9 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket;
+import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
+import net.minecraft.network.protocol.game.ClientboundSetTitlesAnimationPacket;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
@@ -46,10 +49,10 @@ import org.jetbrains.annotations.Nullable;
 /// Temporary shared temple passages and the permanent return arch on the shoal.
 @NotNullByDefault
 public final class ShoalGate {
-    /// Dry landing on the south side of the arch.
-    private static final BlockPos LANDING = new BlockPos(0, 131, -48);
-    /// Middle of the five-block-wide return opening.
-    private static final BlockPos RETURN = new BlockPos(0, 133, -52);
+    /// Dry landing on the elevated sea cliff overlooking Crown Reef.
+    public static final BlockPos LANDING = new BlockPos(0, 146, -48);
+    /// Middle of the five-block-wide return opening atop the arrival cliff.
+    public static final BlockPos RETURN = new BlockPos(0, 148, -52);
     /// Player-owned origin retained through saving and respawning.
     private static final String ORIGIN = "pufferfish_please:shoal_origin";
     /// Server-thread passages, indexed by level and moon gate center.
@@ -198,7 +201,7 @@ public final class ShoalGate {
                 else if (now % 4 == 0) for (var gate : passages.values()) gate.illuminate(level, now - gate.opened);
             }
             if (level.dimension() == PelagicShoal.LEVEL && now % 5 == 0 && level.hasChunkAt(RETURN)) {
-                level.sendParticles(ParticleTypes.END_ROD, .5, 133.5, -51.5, 9, 1.15, 1.1, .05, .015);
+                level.sendParticles(ParticleTypes.END_ROD, .5, RETURN.getY() + .5, RETURN.getZ() + .5, 9, 1.15, 1.1, .05, .015);
             }
         }
         for (var player : server.getPlayerList().getPlayers()) checkTravel(player);
@@ -328,7 +331,20 @@ public final class ShoalGate {
         var saved = data.getCompound(Player.PERSISTED_NBT_TAG);
         saved.put(ORIGIN, origin);
         data.put(Player.PERSISTED_NBT_TAG, saved);
+        playArrivalCeremony(player, shoal, shore);
         hint(player, "arrival");
+    }
+
+    /// Plays the deep-sea harmonic chord and displays a slow-fading title banner upon entering the Shoal.
+    private static void playArrivalCeremony(ServerPlayer player, ServerLevel shoal, BlockPos shore) {
+        shoal.playSound(null, shore, SoundEvents.CONDUIT_ACTIVATE, SoundSource.AMBIENT, 1.0F, 0.55F);
+        shoal.playSound(null, shore, SoundEvents.ELDER_GUARDIAN_AMBIENT, SoundSource.AMBIENT, 0.28F, 0.52F);
+        shoal.playSound(null, shore, SoundEvents.BELL_RESONATE, SoundSource.AMBIENT, 0.85F, 0.45F);
+        player.connection.send(new ClientboundSetTitlesAnimationPacket(15, 70, 30));
+        player.connection.send(new ClientboundSetTitleTextPacket(
+                Component.translatable("title.pufferfish_please.pelagic_shoal")));
+        player.connection.send(new ClientboundSetSubtitleTextPacket(
+                Component.translatable("subtitle.pufferfish_please.pelagic_shoal.arrival")));
     }
 
     /// Rechecks the original landing even if the temple has disappeared, with a final world-spawn fallback.

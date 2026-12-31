@@ -41,10 +41,10 @@ final class ShoalTerrain {
             return z + 48;
         }
 
-        /// Includes the outer lip of the island and a narrow surrounding air margin.
+        /// Includes the outer lip of the expanded sky basin and a narrow air margin.
         boolean nearPool(int bx, int bz) {
             int dx = bx - poolX(), dz = bz - poolZ();
-            return dx * dx + dz * dz <= 35 * 35;
+            return dx * dx + dz * dz <= 38 * 38;
         }
     }
 
@@ -123,16 +123,38 @@ final class ShoalTerrain {
             height = Mth.lerp(ramp(elevation, 0.31, 0.39), height, salt);
         }
         if (site.arrival()) {
-            // Preserve the original dry shore and line of sight across the shared basin.
+            // Preserve the dry cliff overlook and line of sight across the shared basin.
             double rim = 59 + 58 * ramp(distance, 30, 75) + 9 * rock;
             height = Mth.lerp(ramp(distance, 78, 119), rim, height);
+            if (!reserved(x, z) && !site.nearPool(x, z) && distance >= 126 && distance <= 238) {
+                height = Math.max(height, bayPeak(random, x - site.x, z - site.z, distance));
+            }
             double shore = Math.hypot(x * 0.75, z + 50);
-            height = Mth.lerp(ramp(shore, 9, 24), 130, height);
+            height = Mth.lerp(ramp(shore, 9, 24), 145, height);
         }
         height = Mth.lerp(ramp(distance, 19, 52), 60, height);
         boolean pier = site.arrival() && z < -32 && abs(x) < 32;
-        int cap = pier ? 130 : site.nearPool(x, z) || reserved(x, z) ? 125 : 136;
+        boolean mirror = !site.arrival() && elevation > 0.39 && !reserved(x, z);
+        int cap = pier ? 146 : site.nearPool(x, z) || reserved(x, z) ? 125 : mirror ? 128 : 220;
         return SovereignCitadel.floor(x, z, Mth.clamp((int) Math.round(height), 12, cap));
+    }
+
+    /// Raises dramatic eroded sea-stack ridges encircling the arrival bay while leaving wide ocean gateways.
+    private static double bayPeak(RandomState random, int dx, int dz, double distance) {
+        double angle = Math.atan2(dz, dx);
+        double ridge = random.getOrCreateNoise(Noises.RIDGE).getValue(dx * 1.9, 0, dz * 1.9);
+        double radial = ramp(distance, 128, 168) * (1.0 - ramp(distance, 200, 236));
+        double peak = 0;
+        // West cliff wall, northwest sentinel, southwest gate stack, south-southwest mountain and northeast ridge.
+        double[] centers = {-2.75, -2.05, 2.55, 1.85, -0.58};
+        double[] widths = {0.42, 0.32, 0.38, 0.48, 0.34};
+        double[] heights = {76, 62, 68, 84, 58};
+        for (int i = 0; i < centers.length; i++) {
+            double delta = Math.atan2(Math.sin(angle - centers[i]), Math.cos(angle - centers[i]));
+            double angular = 1.0 - ramp(abs(delta), widths[i] * 0.25, widths[i]);
+            peak = Math.max(peak, heights[i] * angular * radial * (0.78 + 0.32 * Math.max(0.0, ridge)));
+        }
+        return 126.0 + peak;
     }
 
     /// Chooses a coherent surface band with hard exposed walls and sediment on the gentler slopes.
@@ -195,7 +217,7 @@ final class ShoalTerrain {
         double grain = random.getOrCreateNoise(Noises.SURFACE).getValue(x * 5, 61, z * 5);
         int slope = protectedArea ? 0 : max(abs(bed - floor(random, x + 1, z)), abs(bed - floor(random, x, z + 1)));
         var surface = crust(region, bed, slope, detail, grain);
-        var blocks = new BlockState[256];
+        var blocks = new BlockState[PelagicShoal.WORLD_HEIGHT];
         blocks[0] = BEDROCK.defaultBlockState();
         Arrays.fill(blocks, 1, bed - 3, STONE.defaultBlockState());
         Arrays.fill(blocks, bed - 3, bed, foundation(surface).defaultBlockState());

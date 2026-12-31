@@ -95,6 +95,7 @@ final class ShoalGenerator extends ChunkGenerator {
         CrownReef.decorate(level, chunk.getPos());
         SovereignCitadel.decorate(level, chunk.getPos());
         SkyArchipelago.decorate(level, chunk.getPos());
+        ShoalMonuments.decorate(level, chunk.getPos());
     }
 
     /// Surface materials are already included in the base column.
@@ -113,7 +114,7 @@ final class ShoalGenerator extends ChunkGenerator {
     /// Height of the dimension in blocks.
     @Override
     public int getGenDepth() {
-        return 256;
+        return PelagicShoal.WORLD_HEIGHT;
     }
 
     /// First dry level of the lower ocean.

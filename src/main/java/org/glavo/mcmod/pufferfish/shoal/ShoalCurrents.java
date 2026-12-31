@@ -30,7 +30,7 @@ final class ShoalCurrents {
         boolean sky = abs(pos.getX() - site.poolX()) <= 10 && abs(pos.getZ() - site.poolZ()) <= 10;
         int x = sky ? site.poolX() : site.x();
         int z = sky ? site.poolZ() : site.z() - 10;
-        int low = sky ? 125 : 67, high = sky ? 206 : 126;
+        int low = sky ? 125 : 67, high = sky ? PelagicShoal.SKY_POOL_SURFACE - 1 : 126;
         int y = pos.getY();
         if (abs(pos.getX() - x) > 16 || abs(pos.getZ() - z) > 19 || y < low - 4 || y > high + 6) return;
         long time = level.getGameTime();

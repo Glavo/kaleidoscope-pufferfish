@@ -63,7 +63,7 @@ final class ShoalBiomes extends BiomeSource {
     @Override
     public Holder<Biome> getNoiseBiome(int x, int y, int z, Climate.Sampler sampler) {
         int bx = QuartPos.toBlock(x), by = QuartPos.toBlock(y), bz = QuartPos.toBlock(z);
-        if (by >= 176 && SkyArchipelago.contains(ShoalTerrain.site(bx, bz), bx, bz)) return regions.get("starlight_pelagia");
+        if (by >= 196 && SkyArchipelago.contains(ShoalTerrain.site(bx, bz), bx, bz)) return regions.get("starlight_pelagia");
         if (SovereignCitadel.reserved(bx, bz)) return regions.get("silent_trench");
         @Nullable RandomState state = random;
         if (state == null) return regions.get("luminous_shoals");

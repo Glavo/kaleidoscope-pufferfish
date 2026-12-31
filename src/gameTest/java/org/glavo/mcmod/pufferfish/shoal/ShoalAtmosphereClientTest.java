@@ -15,6 +15,8 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.DimensionSpecialEffectsManager;
 import org.glavo.mcmod.pufferfish.PufferfishPlease;
 import org.glavo.mcmod.pufferfish.client.PelagicShoalEffects;
+import org.glavo.mcmod.pufferfish.client.ShoalGrandeurEffects;
+import org.glavo.mcmod.pufferfish.weather.PufferfishWeatherType;
 import org.jetbrains.annotations.NotNullByDefault;
 
 /// Verifies the Shoal's atmosphere and baked textures after every client resource reload.
@@ -26,9 +28,22 @@ public final class ShoalAtmosphereClientTest {
     /// Rejects the overworld fallback, missing sprites and lost animation metadata.
     public static void verify(Minecraft minecraft) {
         var effects = DimensionSpecialEffectsManager.getForType(PelagicShoal.LEVEL.location());
-        if (!(effects instanceof PelagicShoalEffects) || effects.getCloudHeight() != 224 || effects.hasGround()
-                || effects.skyType() != DimensionSpecialEffects.SkyType.NORMAL) {
+        if (!(effects instanceof PelagicShoalEffects) || effects.getCloudHeight() != PelagicShoal.CLOUD_HEIGHT
+                || effects.hasGround() || effects.skyType() != DimensionSpecialEffects.SkyType.NORMAL) {
             throw new IllegalStateException("Missing Pelagic Shoal atmosphere");
+        }
+        var dawn = PelagicShoalEffects.skyPalette(0.25F, PufferfishWeatherType.NONE, 0.0F);
+        var nightSky = PelagicShoalEffects.skyPalette(0.5F, PufferfishWeatherType.NONE, 0.0F);
+        var starlight = PelagicShoalEffects.skyPalette(0.5F, PufferfishWeatherType.STARLIGHT_TIDE, 1.0F);
+        if (!(dawn.horizon().x > dawn.horizon().z && dawn.ringAlpha() > 0.2F
+                && starlight.auroraAlpha() > nightSky.auroraAlpha()
+                && nightSky.starAlpha() > dawn.starAlpha())) {
+            throw new IllegalStateException("Invalid Pelagic Shoal sky palette");
+        }
+        if (!(ShoalGrandeurEffects.shaftAlpha(108.0, 0.8F, 22.0F, 0.5F) > 0.0F
+                && ShoalGrandeurEffects.shaftAlpha(132.0, 0.8F, 22.0F, 0.5F) == 0.0F
+                && ShoalGrandeurEffects.shaftAlpha(60.0, 0.8F, 22.0F, 0.5F) == 0.0F)) {
+            throw new IllegalStateException("Invalid underwater light shaft visibility curve");
         }
         var night = effects.getBrightnessDependentFogColor(new Vec3(1, 1, 1), 0);
         if (!(night.z > night.y && night.y > night.x && night.x > 0)) {

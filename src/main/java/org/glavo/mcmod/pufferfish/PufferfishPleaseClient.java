@@ -46,6 +46,10 @@ public class PufferfishPleaseClient {
         var shoal = new PelagicShoalEffects();
         bus.addListener(shoal::register);
         NeoForge.EVENT_BUS.addListener(EventPriority.LOW, shoal::renderFog);
+        NeoForge.EVENT_BUS.addListener(org.glavo.mcmod.pufferfish.client.ShoalGrandeurEffects::loggingOut);
+        NeoForge.EVENT_BUS.addListener(org.glavo.mcmod.pufferfish.client.ShoalGrandeurEffects::tick);
+        NeoForge.EVENT_BUS.addListener(org.glavo.mcmod.pufferfish.client.ShoalGrandeurEffects::renderLevelStage);
+        NeoForge.EVENT_BUS.addListener(org.glavo.mcmod.pufferfish.client.ShoalGrandeurEffects::renderGui);
         org.glavo.mcmod.pufferfish.weather.WeatherSyncPayload.setClientHandler(
                 org.glavo.mcmod.pufferfish.client.ClientWeatherState::apply);
         org.glavo.mcmod.pufferfish.weather.PufferfishWeather.setClientStateLookups(

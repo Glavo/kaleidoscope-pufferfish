@@ -24,6 +24,30 @@ import org.jetbrains.annotations.NotNullByDefault;
 public final class PelagicShoal {
     /// The shared destination of all restored moon gates.
     public static final ResourceKey<Level> LEVEL = ResourceKey.create(Registries.DIMENSION, PufferfishPlease.id("pelagic_shoal"));
+    /// First dry level above the lower ocean.
+    public static final int SEA_LEVEL = 128;
+    /// Total vertical build height of the Pelagic Shoal.
+    public static final int WORLD_HEIGHT = 384;
+    /// Elevation of the high cloud deck above the main sky basin.
+    public static final float CLOUD_HEIGHT = 272.0F;
+    /// World X coordinate of the grand arrival halo center.
+    public static final int HALO_CENTER_X = 8;
+    /// World Y coordinate of the grand arrival halo center.
+    public static final int HALO_CENTER_Y = 114;
+    /// World Z coordinate of the grand arrival halo center.
+    public static final int HALO_CENTER_Z = 45;
+    /// Nominal radius of the grand arrival bronze halo in blocks.
+    public static final int HALO_RADIUS = 60;
+    /// World X center of the main sky basin waterfall impact zone.
+    public static final int WATERFALL_X = 56;
+    /// World Z center of the main sky basin waterfall impact zone.
+    public static final int WATERFALL_Z = 33;
+    /// World Y elevation of the main sky basin water surface.
+    public static final int SKY_POOL_SURFACE = 231;
+    /// World X center of the giant bubble plume flanking the Crown Reef.
+    public static final int PLUME_X = 42;
+    /// World Z center of the giant bubble plume flanking the Crown Reef.
+    public static final int PLUME_Z = 16;
 
     /// Registers the dimension codecs, interactions, and blocks before the registries freeze.
     public static void register(IEventBus bus) {

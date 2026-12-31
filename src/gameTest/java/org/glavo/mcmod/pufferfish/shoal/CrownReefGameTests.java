@@ -44,21 +44,21 @@ public final class CrownReefGameTests {
         helper.succeed();
     }
 
-    /// The split quay puts the player on a dry floor in front of an unobstructed return aperture.
+    /// The elevated cliff quay puts the player on a dry floor in front of an unobstructed return aperture.
     @GameTest(template = "empty", timeoutTicks = 200)
     public static void crownQuayHasDryArrivalAndGate(GameTestHelper helper) {
         var sea = Objects.requireNonNull(helper.getLevel().getServer().getLevel(PelagicShoal.LEVEL));
-        var landing = new BlockPos(0, 131, -48);
+        var landing = ShoalGate.LANDING;
         var floor = landing.below();
         helper.assertTrue(sea.getBlockState(floor).isFaceSturdy(sea, floor, Direction.UP)
                 && sea.isEmptyBlock(landing) && sea.isEmptyBlock(landing.above()), "Unsafe landing");
-        var gate = new BlockPos(0, 133, -52);
+        var gate = ShoalGate.RETURN;
         for (var pos : BlockPos.betweenClosed(gate.offset(-2, -2, -2), gate.offset(2, 2, 2))) {
             helper.assertTrue(sea.isEmptyBlock(pos), "Obstructed return aperture at " + pos);
         }
         helper.assertTrue(sea.getBlockState(gate.above(8).south()).is(Blocks.WAXED_COPPER_BULB), "Missing bronze arch");
         for (int side = -1; side <= 1; side += 2) {
-            var arrival = new BlockPos(5 * side, 132, -46);
+            var arrival = new BlockPos(5 * side, landing.getY() + 1, -46);
             helper.assertTrue(PufferfishLamps.isLamp(sea.getBlockState(arrival).getBlock()), "Missing harbor lamp");
         }
         helper.succeed();
@@ -176,12 +176,13 @@ public final class CrownReefGameTests {
         helper.succeed();
     }
 
-    /// All five peaks are exposed, both cheeks breathe, and the upper pool agrees with terrain samples.
+    /// All five towering peaks are exposed, both cheeks breathe, and the raised sky pool matches terrain samples.
     @GameTest(template = "empty", timeoutTicks = 200)
     public static void shoalCrownAndSkyPoolAreReachable(GameTestHelper helper) {
         var sea = Objects.requireNonNull(helper.getLevel().getServer().getLevel(PelagicShoal.LEVEL));
+        helper.assertTrue(sea.getHeight() == PelagicShoal.WORLD_HEIGHT, "Expected expanded 384-block height");
         for (int i = -2; i <= 2; i++) {
-            var peak = new BlockPos(8 + i * 8, 143 - Math.abs(i) * 5, 29);
+            var peak = new BlockPos(8 + i * 10, 164 - Math.abs(i) * 8, 29);
             helper.assertTrue(sea.getBlockState(peak).is(Blocks.CALCITE) && sea.isEmptyBlock(peak.above()), "Buried peak " + i);
         }
         for (int side = -1; side <= 1; side += 2) {
@@ -194,27 +195,33 @@ public final class CrownReefGameTests {
         for (int z = 24; z <= 40; z++) {
             helper.assertTrue(sea.isWaterAt(new BlockPos(8, 69, z)), "Blocked arcade under the crown");
         }
-        helper.assertTrue(sea.getBlockState(new BlockPos(8, 142, 45)).is(Blocks.SEA_LANTERN), "Missing halo");
+        helper.assertTrue(sea.getBlockState(new BlockPos(PelagicShoal.HALO_CENTER_X,
+                PelagicShoal.HALO_CENTER_Y + PelagicShoal.HALO_RADIUS, PelagicShoal.HALO_CENTER_Z))
+                .is(Blocks.SEA_LANTERN), "Missing grand halo apex");
+        helper.assertTrue(sea.getBlockState(new BlockPos(PelagicShoal.WATERFALL_X, 180, PelagicShoal.WATERFALL_Z))
+                .is(Blocks.WATER), "Missing main sky waterfall");
+        helper.assertTrue(sea.getBlockState(new BlockPos(PelagicShoal.PLUME_X, 127, PelagicShoal.PLUME_Z))
+                .is(Blocks.BUBBLE_COLUMN), "Missing giant arrival bubble plume");
         var jaw = new BlockPos(8, 101, 18);
         helper.assertTrue(sea.isWaterAt(jaw.below()) && sea.isEmptyBlock(jaw)
                 && sea.isEmptyBlock(jaw.above(2)), "Flooded lower observation gallery");
-        var lift = new BlockPos(72, 207, 56);
-        for (int ring = 127; ring <= 199; ring += 12) {
+        var lift = new BlockPos(72, PelagicShoal.SKY_POOL_SURFACE, 56);
+        for (int ring = 127; ring <= 223; ring += 12) {
             var lamp = lift.atY(ring).east(3);
             helper.assertTrue(sea.getBlockState(lamp).is(Blocks.SEA_LANTERN), "Inactive sky lift ring at " + ring);
-            if (ring < 199) {
+            if (ring < 223) {
                 var opening = lamp.above(6);
                 helper.assertTrue(sea.getBlockState(opening).getCollisionShape(sea, opening).isEmpty()
                         && sea.getFluidState(opening.east()).isEmpty(), "Sealed or overflowing sky lift at " + opening);
             }
         }
-        for (int y = 125; y <= 207; y++) {
+        for (int y = 125; y <= PelagicShoal.SKY_POOL_SURFACE; y++) {
             helper.assertTrue(sea.isWaterAt(lift.atY(y)) && sea.getBlockState(lift.atY(y).east(2)).is(Blocks.BUBBLE_COLUMN),
                     "Interrupted sky lift at " + y);
         }
         var generator = sea.getChunkSource().getGenerator();
         int surface = generator.getBaseHeight(72, 56, Heightmap.Types.WORLD_SURFACE_WG, sea, sea.getChunkSource().randomState());
-        helper.assertTrue(surface == 208 && sea.isEmptyBlock(lift.above())
+        helper.assertTrue(surface == PelagicShoal.SKY_POOL_SURFACE + 1 && sea.isEmptyBlock(lift.above())
                 && sea.getBiome(lift).is(PufferfishPlease.id("starlight_pelagia")), "Invalid upper pool");
         helper.succeed();
     }
