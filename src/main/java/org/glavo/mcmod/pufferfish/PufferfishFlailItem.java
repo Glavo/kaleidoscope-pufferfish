@@ -60,6 +60,14 @@ public final class PufferfishFlailItem extends Item {
         return 0.08 * ticks + 0.47 * (ramp * ramp / (2 * duration) + Math.max(0, ticks - duration));
     }
 
+    /// Reserves the last durability point on a void flail.
+    @Override
+    public <T extends LivingEntity> int damageItem(ItemStack stack, int amount, @org.jetbrains.annotations.Nullable T entity,
+                                                  java.util.function.Consumer<Item> onBroken) {
+        return PufferfishItems.isVoid(stack) ? VoidPufferfishBehavior.limitWear(stack, amount)
+                : super.damageItem(stack, amount, entity, onBroken);
+    }
+
     @Override
     public int getUseDuration(ItemStack stack, LivingEntity entity) { return 72000; }
 

@@ -140,7 +140,11 @@ public final class PufferfishFlailGameTests {
             int duration = 120;
             int amplifier = PufferfishItems.isRadiant(stack) ? 0 : copper > 0 && copper < 4 ? Math.min(1, copper - 1)
                     : PufferfishItems.hasNetheriteCombat(stack) || PufferfishItems.flailFish(stack).is(PufferfishItems.SCULK.get()) ? 1 : 0;
-            helper.assertTrue(target.getHealth() == 20 - damage, "Short cast damage failed");
+            float expectedHealth = 20 - damage - (PufferfishItems.isVoid(stack) ? 1.5F : 0);
+            helper.assertTrue(target.getHealth() == expectedHealth, "Short cast damage failed");
+            if (PufferfishItems.isVoid(stack)) {
+                helper.assertTrue(target.hasEffect(MobEffects.LEVITATION), "Void flail did not lift the target");
+            }
             if (PufferfishItems.isRadiant(stack)) {
                 TestEffects.assertWitherHit(helper, target, -1, 4096);
             } else helper.assertTrue(copper >= 4 ? poison == null
@@ -150,7 +154,7 @@ public final class PufferfishFlailGameTests {
                 helper.assertTrue(player.getCooldowns().isOnCooldown(variant.get()), "Flail variants did not share short-cast cooldown");
             }
             for (int tick = 0; tick < 30 && !head.isRemoved(); tick++) { head.tickCount++; head.tick(); }
-            helper.assertTrue(head.isRemoved() && target.getHealth() == 20 - damage && ItemStack.matches(stack, player.getMainHandItem()),
+            helper.assertTrue(head.isRemoved() && target.getHealth() == expectedHealth && ItemStack.matches(stack, player.getMainHandItem()),
                     "Return flight duplicated damage or lost the weapon");
             helper.assertTrue(!PufferfishItems.isPufferfish(stack), "Flail was classified as a fish ingredient");
             player.setItemSlot(EquipmentSlot.HEAD, stack);

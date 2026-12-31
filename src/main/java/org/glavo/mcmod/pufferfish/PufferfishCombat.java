@@ -129,18 +129,21 @@ public final class PufferfishCombat {
             boolean applyEffect = PufferfishItems.isRadiant(stack) || PufferfishItems.isFlail(stack)
                     || poison != null && (poison.meleeChance() >= 1 || player.getRandom().nextFloat() < poison.meleeChance());
             hitEffects(stack, event.getEntity(), player, event.getEntity().position().subtract(player.position()), applyEffect);
+            VoidPufferfishBehavior.hit(stack, event.getEntity(), player, false);
         }
     }
 
     /// Applies the fish's active status effect and Punch knockback, respecting immunity and knockback resistance.
     public static void hitEffects(ItemStack stack, LivingEntity target, Entity source, Vec3 direction) {
         hitEffects(stack, target, source, direction, true);
+        VoidPufferfishBehavior.hit(stack, target, source, false);
     }
 
     /// Direct fish throws guarantee radiant wither while retaining normal bonus effects and Punch knockback.
     public static void thrownHitEffects(ItemStack stack, LivingEntity target, Entity source, Vec3 direction) {
         applyAttackEffect(stack, target, source, STATUS_EFFECT_DURATION_TICKS, true);
         hitEffects(stack, target, source, direction, false);
+        VoidPufferfishBehavior.hit(stack, target, source, true);
     }
 
     /// Applies Punch knockback and optionally the active status effect, excluding cats.

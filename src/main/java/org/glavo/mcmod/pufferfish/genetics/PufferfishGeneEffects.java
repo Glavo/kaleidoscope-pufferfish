@@ -470,6 +470,7 @@ public final class PufferfishGeneEffects {
     /// Returns the dynamic light emission level for a placed display or lamp carrying luminous or redstone traits.
     public static int placedLightEmission(ItemStack stack, boolean lit, int redstonePower, int fallback) {
         if (stack.is(PufferfishItems.RADIANT.get())) return 15;
+        if (stack.is(PufferfishItems.VOID.get())) return 9;
         int luminous = PufferfishGenes.traitGrade(stack, PufferfishTrait.LUMINOUS);
         int lumLight = luminous >= 2 ? 13 : luminous == 1 ? 9 : 0;
         int rsLight = lit && redstonePower > 0 ? 7 : 0;

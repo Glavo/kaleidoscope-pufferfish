@@ -105,6 +105,13 @@ public final class PufferfishItems {
                 return EquipmentSlot.HEAD;
             }
 
+            /// Reserves one durability point even when worn as enchanted headgear.
+            @Override
+            public <T extends net.minecraft.world.entity.LivingEntity> int damageItem(ItemStack stack, int amount,
+                    @org.jetbrains.annotations.Nullable T entity, java.util.function.Consumer<Item> onBroken) {
+                return VoidPufferfishBehavior.limitWear(stack, amount);
+            }
+
             /// Protects direct eye contact without a pumpkin overlay.
             @Override
             public boolean isEnderMask(ItemStack stack, net.minecraft.world.entity.player.Player player,

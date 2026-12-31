@@ -3,13 +3,21 @@
 
 package org.glavo.mcmod.pufferfish;
 
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.entity.SpawnPlacements;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.inventory.SmithingMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -18,10 +26,19 @@ import net.minecraft.world.item.crafting.SmithingRecipeInput;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+import net.neoforged.neoforge.event.tick.EntityTickEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import org.glavo.mcmod.pufferfish.entity.ThrownPufferfish;
 import org.glavo.mcmod.pufferfish.genetics.PufferfishGenes;
 import org.glavo.mcmod.pufferfish.genetics.PufferfishTrait;
+import org.glavo.mcmod.pufferfish.umbrella.PufferfishUmbrellaState;
+import org.glavo.mcmod.pufferfish.umbrella.PufferfishUmbrellas;
 import org.jetbrains.annotations.NotNullByDefault;
 
 /// Checks the dragon egg upgrade and its acquisition constraints.
@@ -84,5 +101,149 @@ public final class VoidPufferfishGameTests {
                     "A dragon egg entered a natural selection pool");
         }
         helper.succeed();
+    }
+
+    /// Exhausted relics survive oversized wear and resume their abilities after pumping.
+    @GameTest(template = "empty")
+    public static void relicWearAndRecovery(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = helper.makeMockPlayer(GameType.SURVIVAL);
+        var pos = helper.absolutePos(new BlockPos(2, 2, 2));
+        for (var item : java.util.List.of(PufferfishItems.VOID, PufferfishItems.VOID_FLAIL)) {
+            var weapon = item.toStack();
+            PufferfishDurability.activate(weapon);
+            weapon.hurtAndBreak(3000, level, player, ignored -> {});
+            helper.assertTrue(!weapon.isEmpty() && VoidPufferfishBehavior.exhausted(weapon)
+                    && weapon.getDamageValue() == 2030, "Relic broke or kept charging");
+            if (weapon.is(PufferfishItems.VOID.get())) {
+                level.setBlockAndUpdate(pos, PufferfishBlocks.PUMP.get().defaultBlockState());
+                var pump = (PufferfishPumpBlockEntity) java.util.Objects.requireNonNull(level.getBlockEntity(pos));
+                pump.setFish(weapon);
+                pump.press(player);
+                helper.assertTrue(!VoidPufferfishBehavior.exhausted(pump.fish()) && pump.fish().getDamageValue() < 2030,
+                        "Pumping did not recharge the relic");
+            }
+            var drop = new ItemEntity(level, pos.getX(), level.getMinBuildHeight() - 3, pos.getZ(), weapon);
+            helper.assertTrue(!drop.hurt(level.damageSources().cactus(), 10) && !drop.hurt(level.damageSources().lava(), 10)
+                    && !drop.hurt(level.damageSources().explosion(null, null), 10), "Environmental damage destroyed the relic");
+            NeoForge.EVENT_BUS.post(new EntityTickEvent.Pre(drop));
+            helper.assertTrue(drop.isAlive() && drop.isNoGravity() && drop.getY() == level.getMinBuildHeight() + 64,
+                    "Dropped relic did not hover above the void");
+        }
+        helper.succeed();
+    }
+
+    /// Checks the rescue threshold, source selection, mounted rescue and cooldown.
+    @GameTest(template = "chariot_arena")
+    public static void rescueSources(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var pos = helper.absolutePos(new BlockPos(6, 3, 6));
+        double bottom = level.getMinBuildHeight() - 5;
+        for (int i = 0; i < 6; i++) {
+            var player = helper.makeMockPlayer(GameType.SURVIVAL);
+            player.setPos(pos.getCenter());
+            Entity root = player;
+            switch (i) {
+                case 0 -> player.setItemSlot(EquipmentSlot.HEAD, PufferfishItems.VOID.toStack());
+                case 1 -> player.setItemSlot(EquipmentSlot.MAINHAND, PufferfishItems.VOID.toStack());
+                case 2 -> player.setItemSlot(EquipmentSlot.OFFHAND, PufferfishItems.VOID.toStack());
+                case 3 -> {
+                    var canopy = PufferfishUmbrellas.VARIANTS.get(PufferfishVariant.VOID).toStack();
+                    new PufferfishUmbrellaState(true, 0).store(canopy);
+                    player.setItemSlot(EquipmentSlot.OFFHAND, canopy);
+                }
+                case 4 -> {
+                    var balloon = java.util.Objects.requireNonNull(PufferfishBalloons.ENTITY.get().create(level));
+                    balloon.setBalloonFish(PufferfishItems.VOID.toStack());
+                    balloon.setPos(player.position());
+                    helper.assertTrue(player.startRiding(balloon, true), "Cannot mount balloon");
+                    root = balloon;
+                }
+                case 5 -> {
+                    player.setItemSlot(EquipmentSlot.CHEST, PufferfishArmor.VARIANTS.get("void_pufferfish_skin_chestplate").toStack());
+                    player.setItemSlot(EquipmentSlot.FEET, PufferfishArmor.VARIANTS.get("void_pufferfish_skin_boots").toStack());
+                }
+            }
+            root.teleportTo(pos.getX(), bottom, pos.getZ());
+            root.setDeltaMovement(0, -3, 0);
+            root.fallDistance = 70;
+            NeoForge.EVENT_BUS.post(new EntityTickEvent.Pre(root));
+            helper.assertTrue(root.getY() >= level.getMinBuildHeight() && root.fallDistance == 0
+                    && root.getDeltaMovement().equals(Vec3.ZERO) && player.hasEffect(MobEffects.SLOW_FALLING)
+                    && player.getRootVehicle() == root && player.getY() >= level.getMinBuildHeight(), "Missing rescue " + i);
+            root.teleportTo(pos.getX(), bottom, pos.getZ());
+            NeoForge.EVENT_BUS.post(new EntityTickEvent.Pre(root));
+            helper.assertTrue(root.getY() == bottom, "Rescue ignored cooldown");
+            if (root != player) root.discard();
+        }
+        helper.succeed();
+    }
+
+    /// Both masks block breath, and sneak recovery preserves a blinking display's components.
+    @GameTest(template = "chariot_arena")
+    public static void affinityAndBlinkingDisplay(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = helper.makeMockPlayer(GameType.SURVIVAL);
+        var enderman = java.util.Objects.requireNonNull(EntityType.ENDERMAN.create(level));
+        var fish = PufferfishItems.VOID.toStack();
+        fish.set(DataComponents.CUSTOM_NAME, Component.literal("Marked"));
+        for (var head : java.util.List.of(fish, PufferfishArmor.VARIANTS.get("void_pufferfish_skin_helmet").toStack())) {
+            player.setItemSlot(EquipmentSlot.HEAD, head);
+            helper.assertTrue(head.getItem().isEnderMask(head, player, enderman)
+                    && !player.hurt(level.damageSources().dragonBreath(), 4), "Missing mask protection");
+        }
+        var origin = helper.absolutePos(new BlockPos(6, 4, 6));
+        var start = origin.offset(-3, 0, -3);
+        var end = origin.offset(3, 0, 3);
+        for (var pos : BlockPos.betweenClosed(start, end)) {
+            level.setBlockAndUpdate(pos.below(), Blocks.OBSIDIAN.defaultBlockState());
+        }
+        level.setBlockAndUpdate(origin, PufferfishBlocks.PLACED_FISH.get().defaultBlockState());
+        var display = (PlacedPufferfishBlockEntity) java.util.Objects.requireNonNull(level.getBlockEntity(origin));
+        display.setFish(fish);
+        helper.assertTrue(display.lightEmission() == 9 && display.hasObsidianShell(), "Missing protection or light");
+        level.getBlockState(origin).useWithoutItem(level, player, new BlockHitResult(origin.getCenter(), Direction.UP, origin, false));
+        helper.assertTrue(level.isEmptyBlock(origin), "Display did not blink");
+        player.setShiftKeyDown(true);
+        for (var pos : BlockPos.betweenClosed(start, end)) {
+            if (level.getBlockEntity(pos) instanceof PlacedPufferfishBlockEntity moved) {
+                helper.assertTrue(pos.distSqr(origin) <= 9 && ItemStack.matches(moved.fish(), fish), "Display lost its identity");
+                level.getBlockState(pos).useWithoutItem(level, player, new BlockHitResult(pos.getCenter(), Direction.UP, pos, false));
+                helper.assertTrue(level.isEmptyBlock(pos), "Sneaking did not recover the display");
+            }
+        }
+        helper.assertTrue(ItemStack.matches(player.getMainHandItem(), fish), "Recovery lost components");
+        helper.succeed();
+    }
+
+    /// A recovered projectile leaves a cloud that hurts hostile bystanders but spares cats.
+    @GameTest(template = "chariot_arena")
+    public static void thrownBreath(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = helper.makeMockPlayer(GameType.SURVIVAL);
+        var start = helper.absolutePos(new BlockPos(5, 3, 5)).getCenter();
+        player.setPos(start);
+        player.setItemInHand(InteractionHand.MAIN_HAND, PufferfishItems.VOID.toStack());
+        NeoForge.EVENT_BUS.post(new PlayerInteractEvent.RightClickItem(player, InteractionHand.MAIN_HAND));
+        var shot = level.getEntitiesOfClass(ThrownPufferfish.class, player.getBoundingBox().inflate(3)).getFirst();
+        var victim = helper.spawn(EntityType.COW, new BlockPos(8, 3, 5));
+        victim.setNoAi(true);
+        shot.setPos(victim.getX() - 1, victim.getY() + 0.5, victim.getZ());
+        shot.setDeltaMovement(2, 0, 0);
+        shot.tick();
+        helper.assertTrue(shot.isRemoved() && player.position().equals(start)
+                && level.getEntitiesOfClass(ItemEntity.class, victim.getBoundingBox().inflate(3),
+                drop -> PufferfishItems.isVoid(drop.getItem())).size() == 1, "Throw moved the player or lost the fish");
+        var mob = helper.spawn(EntityType.CREEPER, new BlockPos(8, 3, 6));
+        var cat = helper.spawn(EntityType.CAT, new BlockPos(8, 3, 4));
+        for (var entity : java.util.List.of(mob, cat)) {
+            entity.setNoAi(true);
+            entity.setNoGravity(true);
+        }
+        helper.runAfterDelay(12, () -> {
+            helper.assertTrue(mob.getHealth() == mob.getMaxHealth() - 2 && cat.getHealth() == cat.getMaxHealth(),
+                    "Incorrect dragon breath pulse or friendly fire");
+            helper.succeed();
+        });
     }
 }

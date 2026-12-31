@@ -72,7 +72,8 @@ public final class PufferfishSmashGameTests {
                 var player = attacker(helper, stack.copy(), distance);
                 var target = target(helper);
                 player.attack(target);
-                helper.assertTrue(Math.abs(1000 - target.getHealth() - groundedDamage * 1.5F) < 0.001F,
+                float magic = PufferfishItems.isVoid(stack) ? 1.5F : 0;
+                helper.assertTrue(Math.abs(1000 - target.getHealth() - magic - (groundedDamage - magic) * 1.5F) < 0.001F,
                         "Non-heavy fish gained smash damage: " + stack + ", distance=" + distance);
                 helper.assertTrue(player.fallDistance == distance, "Non-heavy fish reset fall distance: " + stack);
                 target.discard();

@@ -29,7 +29,7 @@ public final class PlacedPufferfishBlockEntity extends BlockEntity {
     public ItemStack fish() { return fish.copy(); }
 
     /// Whether the displayed fish shields its block from explosions.
-    public boolean hasObsidianShell() { return fish.is(PufferfishItems.STURDY.get()); }
+    public boolean hasObsidianShell() { return fish.is(PufferfishItems.STURDY.get()) || fish.is(PufferfishItems.VOID.get()); }
 
     /// Returns the active redstone signal emitted by a placed redstone fish.
     public int redstonePower() { return fish.is(PufferfishItems.REDSTONE.get()) ? redstonePower : 0; }

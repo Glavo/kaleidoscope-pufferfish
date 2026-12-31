@@ -90,6 +90,12 @@ public class ThrownPufferfish extends ThrowableItemProjectile {
                 && getY() < level().getMinBuildHeight() && canReturnToOwner()) {
             beginReturn();
         }
+        if (!isReturning() && !level().isClientSide() && getY() < level().getMinBuildHeight() - 2
+                && org.glavo.mcmod.pufferfish.PufferfishItems.isVoid(getItem())) {
+            if (creativeThrow) discard();
+            else recover(position());
+            return;
+        }
         if (!isReturning()) {
             super.tick();
             return;

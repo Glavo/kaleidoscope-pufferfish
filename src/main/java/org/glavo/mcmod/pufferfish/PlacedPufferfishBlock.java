@@ -65,6 +65,27 @@ public class PlacedPufferfishBlock extends BaseEntityBlock implements SimpleWate
         return entity;
     }
 
+    /// Empty-hand interaction blinks a void display. Sneaking recovers its exact stack.
+    @Override
+    protected net.minecraft.world.InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos,
+            net.minecraft.world.entity.player.Player player, net.minecraft.world.phys.BlockHitResult hit) {
+        if (!state.is(PufferfishBlocks.PLACED_FISH.get()) || !player.getMainHandItem().isEmpty()
+                || !(level.getBlockEntity(pos) instanceof PlacedPufferfishBlockEntity display)
+                || !display.fish().is(PufferfishItems.VOID.get())) {
+            return super.useWithoutItem(state, level, pos, player, hit);
+        }
+        if (!player.mayBuild() || !level.mayInteract(player, pos)) return net.minecraft.world.InteractionResult.FAIL;
+        if (level instanceof net.minecraft.server.level.ServerLevel server) {
+            var stack = display.fish();
+            if (player.isShiftKeyDown()) {
+                if (level.removeBlock(pos, false)) player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, stack);
+            } else if (!VoidPufferfishBehavior.exhausted(stack)) {
+                VoidPufferfishBehavior.blinkDisplay(server, player, pos, state, stack);
+            }
+        }
+        return net.minecraft.world.InteractionResult.sidedSuccess(level.isClientSide);
+    }
+
     @Override
     protected RenderShape getRenderShape(BlockState state) { return RenderShape.ENTITYBLOCK_ANIMATED; }
 

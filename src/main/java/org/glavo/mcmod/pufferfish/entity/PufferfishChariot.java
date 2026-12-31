@@ -244,6 +244,15 @@ public final class PufferfishChariot extends VehicleEntity {
         return specs;
     }
 
+    /// A single charged void wheel enables rescue and spatial boost.
+    public boolean hasVoidWheel() {
+        for (int i = 0; i < 4; i++) {
+            var wheel = wheelRaw(i);
+            if (wheel.is(PufferfishItems.VOID.get()) && !org.glavo.mcmod.pufferfish.VoidPufferfishBehavior.exhausted(wheel)) return true;
+        }
+        return false;
+    }
+
     /// Returns a copy of the wheel stack in the given slot (0..3).
     public ItemStack wheel(int slot) {
         return entityData.get(WHEEL_DATA[slot]).copy();

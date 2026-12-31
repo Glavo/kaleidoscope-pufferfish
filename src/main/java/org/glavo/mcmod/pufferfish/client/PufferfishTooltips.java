@@ -29,6 +29,9 @@ public final class PufferfishTooltips {
     /// Removes empty food descriptions and appends equipment traits and cultivation ranks.
     public static void details(ItemTooltipEvent event) {
         var stack = event.getItemStack();
+        if (org.glavo.mcmod.pufferfish.VoidPufferfishBehavior.exhausted(stack)) {
+            event.getToolTip().add(Component.translatable("tooltip.pufferfish_please.void_exhausted").withStyle(ChatFormatting.LIGHT_PURPLE));
+        }
         if (stack.has(DataComponents.FOOD)
                 && BuiltInRegistries.ITEM.getKey(stack.getItem()).getNamespace().equals(PufferfishPlease.MODID)) {
             var lines = event.getToolTip();

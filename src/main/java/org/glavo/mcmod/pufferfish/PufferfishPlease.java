@@ -308,6 +308,7 @@ public class PufferfishPlease {
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, PufferfishPlacement::use);
         NeoForge.EVENT_BUS.addListener(PufferfishCombat::attributes);
         NeoForge.EVENT_BUS.addListener(PufferfishCombat::meleeHit);
+        VoidPufferfishBehavior.register();
         NeoForge.EVENT_BUS.addListener(PufferfishDurability::beforeAttack);
         NeoForge.EVENT_BUS.addListener(PufferfishDurability::beforeDamage);
         NeoForge.EVENT_BUS.addListener(PufferfishDurability::repair);
