@@ -51,8 +51,7 @@ tasks.wrapper {
 
 sourceSets.main {
     resources {
-        srcDir("src/generated/resources")
-        exclude("**/*.bbmodel", "src/generated/**/.cache")
+        exclude("**/*.bbmodel")
     }
 }
 
@@ -244,7 +243,9 @@ val generateItemModels = tasks.register<Sync>("generateItemModels") {
     } + listOf("netherite_pufferfish", "radiant_pufferfish", "void_pufferfish", "golden_pufferfish", "pufferfish_sashimi", "heavy_pufferfish",
         "braised_pufferfish", "braised_pufferfish_rice_bowl", "pufferfish_zosui",
         "raw_pufferfish_baozi", "pufferfish_baozi", "ancient_pufferfish_pearl",
-        "copper_pufferfish", "iron_pufferfish", "diamond_pufferfish", "sturdy_pufferfish",
+        "copper_pufferfish", "exposed_copper_pufferfish", "weathered_copper_pufferfish", "oxidized_copper_pufferfish",
+        "waxed_copper_pufferfish", "waxed_exposed_copper_pufferfish", "waxed_weathered_copper_pufferfish", "waxed_oxidized_copper_pufferfish",
+        "iron_pufferfish", "diamond_pufferfish", "sturdy_pufferfish",
         "redstone_pufferfish", "amethyst_pufferfish", "sculk_pufferfish")
     inputs.property("modId", modId)
     inputs.property("modelNames", modelNames)
@@ -252,7 +253,7 @@ val generateItemModels = tasks.register<Sync>("generateItemModels") {
     into(layout.buildDirectory.dir("generated/resources/itemModels"))
     for (modelName in modelNames) {
         from("src/main/templates/models/item.json") {
-            expand("texture" to "$modId:item/$modelName")
+            expand("texture" to "$modId:item/${modelName.removePrefix("waxed_")}")
             into("assets/$modId/models/item")
             rename { "$modelName.json" }
         }

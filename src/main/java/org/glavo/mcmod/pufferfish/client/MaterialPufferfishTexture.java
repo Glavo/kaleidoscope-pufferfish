@@ -45,11 +45,6 @@ public final class MaterialPufferfishTexture {
                 || u >= 3 && u < 6 && v >= 29 && v < 32;
     }
 
-    /// Recolors the fish inside a vanilla pufferfish bucket sprite with crystalline obsidian shading.
-    public static void recolorSturdyBucket(NativeImage image) {
-        recolorSturdy(image, false, true);
-    }
-
     /// Recolors the fish inside a vanilla pufferfish bucket sprite for a patterned custom material.
     public static void recolorBucket(NativeImage image, String material) {
         if (material.equals("sturdy")) {

@@ -244,8 +244,8 @@ public final class PufferfishDuelManager {
             PufferfishData.set(winner, winnerStack);
             PufferfishData.set(loser, loserStack);
 
-            awardDuelXp(level, winner, loser, true, now, rewardCooldown);
-            awardDuelXp(level, loser, winner, false, now, rewardCooldown);
+            awardDuelXp(level, winner, loser, true, now);
+            awardDuelXp(level, loser, winner, false, now);
 
             winner.setPuffState(2);
             level.sendParticles(ParticleTypes.FIREWORK, winner.getX(), winner.getY() + winner.getBbHeight(), winner.getZ(),
@@ -373,7 +373,7 @@ public final class PufferfishDuelManager {
 
     /// Awards cooldown-gated cultivation XP scaled by opponent strength, plump genes and active weather.
     private static void awardDuelXp(ServerLevel level, Pufferfish recipient, Pufferfish opponent,
-                                    boolean won, long now, long rewardCooldown) {
+                                    boolean won, long now) {
         var state = PufferfishDuels.state(recipient);
         if (now < state.nextRewardGameTime()) return;
         var stack = PufferfishData.copy(recipient);

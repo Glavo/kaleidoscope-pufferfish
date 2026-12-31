@@ -56,11 +56,6 @@ public enum PufferfishWeatherType implements StringRepresentable {
         return naturalDimension;
     }
 
-    /// Returns whether this weather naturally belongs to the supplied dimension.
-    public boolean supportsDimension(ResourceKey<Level> dimension) {
-        return naturalDimension == null || naturalDimension.equals(dimension);
-    }
-
     /// Returns the localized display name for commands and UI feedback.
     public Component displayName() {
         return Component.translatable("weather.pufferfish_please." + serializedName);

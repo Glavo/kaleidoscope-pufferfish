@@ -81,7 +81,7 @@ public final class ShoalFeatures {
     static void school(WorldGenLevel level, BlockPos center, boolean tropical, boolean persistent) {
         int x = center.getX();
         @Nullable SpawnGroupData group = null;
-        int size = persistent ? (tropical ? 4 : 3) : (tropical ? 4 : 3);
+        int size = tropical ? 4 : 3;
         for (int i = 0; i < size; i++) {
             var pos = center.offset(i - 1, -i % 2, (i % 2) * 2);
             if (!level.getBlockState(pos).is(Blocks.WATER)) continue;

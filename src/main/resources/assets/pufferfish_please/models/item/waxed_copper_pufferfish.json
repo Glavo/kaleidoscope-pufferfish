@@ -1,6 +1,0 @@
-{
-  "parent": "minecraft:item/generated",
-  "textures": {
-    "layer0": "pufferfish_please:item/copper_pufferfish"
-  }
-}

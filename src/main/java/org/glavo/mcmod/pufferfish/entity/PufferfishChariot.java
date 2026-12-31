@@ -49,7 +49,6 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.vehicle.VehicleEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.Explosion;
 import net.minecraft.world.level.GameRules;
@@ -1506,12 +1505,5 @@ public final class PufferfishChariot extends VehicleEntity {
     @Override
     public Direction getMotionDirection() {
         return getDirection();
-    }
-
-    /// Exposed copy of the four wheel stacks for read-only client or test inspection.
-    public @Unmodifiable List<ItemStack> wheelSnapshot() {
-        var result = NonNullList.withSize(WHEEL_COUNT, ItemStack.EMPTY);
-        for (int i = 0; i < WHEEL_COUNT; i++) result.set(i, wheel(i));
-        return List.copyOf(result);
     }
 }

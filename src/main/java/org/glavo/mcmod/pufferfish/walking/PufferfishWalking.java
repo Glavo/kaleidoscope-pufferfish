@@ -41,7 +41,6 @@ import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.level.storage.loot.LootTable;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
@@ -56,7 +55,6 @@ import org.glavo.mcmod.pufferfish.PufferfishDurability;
 import org.glavo.mcmod.pufferfish.PufferfishEffects;
 import org.glavo.mcmod.pufferfish.PufferfishItems;
 import org.glavo.mcmod.pufferfish.PufferfishLevel;
-import org.glavo.mcmod.pufferfish.PufferfishMobConfig;
 import org.glavo.mcmod.pufferfish.PufferfishPlease;
 import org.glavo.mcmod.pufferfish.SculkPufferfishBehavior;
 import org.glavo.mcmod.pufferfish.entity.MaterialPufferfish;
@@ -147,14 +145,6 @@ public final class PufferfishWalking {
                 && fish.isLeashed()
                 && !fish.isInWater()
                 && !PufferfishItems.isHeavy(PufferfishData.stored(fish));
-    }
-
-    /// Returns whether the pufferfish is currently dragging along the ground as a heavy variant.
-    public static boolean isHeavyDragging(Pufferfish fish) {
-        return PufferfishWalkingConfig.value(PufferfishWalkingConfig.ENABLED)
-                && fish.isLeashed()
-                && !fish.isInWater()
-                && PufferfishItems.isHeavy(PufferfishData.stored(fish));
     }
 
     /// Returns whether a leashed pufferfish must spare the target from stings and attacks.

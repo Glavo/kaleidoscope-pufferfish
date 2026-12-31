@@ -752,7 +752,6 @@
   "commands.pufferfish_please.gene.reveal": "已显形 %1$s 个目标的隐性基因",
   "commands.pufferfish_please.gene.lock": "已将 %1$s 个目标的定型状态设为 %2$s",
   "commands.pufferfish_please.gene.clear": "已清除 %1$s 个目标的基因",
-  "message.pufferfish_please.gene_inspected": "已完成鉴骨：%1$s",
   "message.pufferfish_please.gene_locked": "优种已定型，下次繁育必定稳传主基因",
   "message.pufferfish_please.gene_nothing_to_inspect": "没有可显形的隐性基因，且该河豚已定型",
   "message.pufferfish_please.gene_recessive_revealed": "已显形隐性基因：%1$s",

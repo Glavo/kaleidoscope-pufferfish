@@ -134,11 +134,6 @@ public record PufferfishGenes(
         return null;
     }
 
-    /// Returns whether the candidate trait may be added without conflicting with existing dominant traits.
-    public boolean canAddTrait(PufferfishTrait candidate) {
-        return conflictingTrait(candidate) == null;
-    }
-
     /// Returns the highest-grade dominant trait (breaking ties by enum ordinal) for lineage locking.
     @Nullable
     public TraitAllele highestPriorityTrait() {

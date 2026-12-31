@@ -18,7 +18,6 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.BiomeTags;
 import net.minecraft.tags.TagKey;
-import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ExperienceOrb;
@@ -652,6 +651,9 @@ public final class PufferfishBreeding {
         level.playSound(null, pos, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.BLOCKS, 0.7F, 1.4F);
         level.sendParticles(ParticleTypes.ENCHANT, pos.getX() + 0.5, pos.getY() + 0.9, pos.getZ() + 0.5,
                 10, 0.25, 0.2, 0.25, 0.08);
+        for (var player : level.getEntitiesOfClass(Player.class, new AABB(pos).inflate(8.0))) {
+            player.displayClientMessage(Component.translatable("message.pufferfish_please.pump_mutated", fish.getHoverName()), true);
+        }
         return true;
     }
 

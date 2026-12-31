@@ -278,12 +278,6 @@ public record ChariotSpecs(
         return Math.max(0.0F, 1.0F - 0.15F * sturdyCount);
     }
 
-    /// Returns true when the given stack's material is resistant to lava and fire.
-    public static boolean isFireResistant(ItemStack stack) {
-        var variant = PufferfishVariant.of(stack);
-        return variant != null && variant.material().fireResistant();
-    }
-
     /// Returns true when the given stack is a heavy pufferfish wheel.
     public static boolean isHeavyWheel(ItemStack stack) {
         var variant = PufferfishVariant.of(stack);

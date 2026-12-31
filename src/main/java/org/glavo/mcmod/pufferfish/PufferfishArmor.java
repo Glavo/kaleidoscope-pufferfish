@@ -73,13 +73,13 @@ public final class PufferfishArmor {
                     public ItemAttributeModifiers getDefaultAttributeModifiers() { return modifiers; }
 
                     /// Only the void hood protects against Enderman eye contact.
-                @Override
-                public boolean isEnderMask(ItemStack stack, net.minecraft.world.entity.player.Player player,
-                                           net.minecraft.world.entity.monster.EnderMan enderman) {
-                    return kind == PufferfishMaterial.VOID && type == Type.HELMET || super.isEnderMask(stack, player, enderman);
-                }
+                    @Override
+                    public boolean isEnderMask(ItemStack stack, net.minecraft.world.entity.player.Player player,
+                                               net.minecraft.world.entity.monster.EnderMan enderman) {
+                        return kind == PufferfishMaterial.VOID && type == Type.HELMET || super.isEnderMask(stack, player, enderman);
+                    }
 
-                /// Skin boots support walking on powder snow like vanilla leather boots.
+                    /// Skin boots support walking on powder snow like vanilla leather boots.
                     @Override
                     public boolean canWalkOnPowderedSnow(ItemStack stack, LivingEntity wearer) {
                         return type == Type.BOOTS;

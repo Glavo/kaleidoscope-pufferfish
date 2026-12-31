@@ -57,7 +57,7 @@ public final class PufferfishCatArmor {
                     case NETHERITE -> 480;
                     case HEAVY -> 888;
                     case RADIANT -> 640;
-                case VOID -> 450;
+                    case VOID -> 450;
                 };
                 var properties = new Item.Properties().durability(durability);
                 kind.protect(properties);

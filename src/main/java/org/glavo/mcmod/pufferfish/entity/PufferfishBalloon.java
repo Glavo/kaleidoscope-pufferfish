@@ -3,7 +3,6 @@
 
 package org.glavo.mcmod.pufferfish.entity;
 
-import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;

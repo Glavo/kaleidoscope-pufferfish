@@ -215,7 +215,7 @@ final class SkyArchipelago {
                     }
                     level.setBlock(pos, state, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
                 }
-                if (abs(dx) <= 1 && dz == 0 && (dx + dz) == 0 && !waterfall) {
+                if (dx == 0 && dz == 0 && !waterfall) {
                     var spire = new BlockPos(x, center.getY() + 2, z);
                     if (clip.isInside(spire)) level.setBlock(spire, AMETHYST_CLUSTER.defaultBlockState(), Block.UPDATE_CLIENTS);
                 }

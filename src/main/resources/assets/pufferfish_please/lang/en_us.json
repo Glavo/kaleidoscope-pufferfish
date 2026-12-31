@@ -752,7 +752,6 @@
   "commands.pufferfish_please.gene.reveal": "Revealed recessive traits on %1$s target(s)",
   "commands.pufferfish_please.gene.lock": "Set lineage lock on %1$s target(s) to %2$s",
   "commands.pufferfish_please.gene.clear": "Cleared genes on %1$s target(s)",
-  "message.pufferfish_please.gene_inspected": "Appraised: %1$s",
   "message.pufferfish_please.gene_locked": "Lineage locked for next breeding",
   "message.pufferfish_please.gene_nothing_to_inspect": "No hidden recessive gene or unlocked lineage",
   "message.pufferfish_please.gene_recessive_revealed": "Revealed recessive gene: %1$s",
