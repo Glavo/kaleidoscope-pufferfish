@@ -18,6 +18,7 @@ import org.glavo.mcmod.pufferfish.PufferfishMaterial;
 import org.glavo.mcmod.pufferfish.umbrella.PufferfishUmbrellaItem;
 import org.glavo.mcmod.pufferfish.umbrella.PufferfishUmbrellaState;
 import org.glavo.mcmod.pufferfish.umbrella.PufferfishUmbrellaStyle;
+import org.glavo.mcmod.pufferfish.umbrella.UmbrellaActionPayload;
 import org.jetbrains.annotations.NotNullByDefault;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3f;
@@ -27,7 +28,7 @@ import static org.glavo.mcmod.pufferfish.umbrella.PufferfishUmbrellaMove.*;
 /// Generates local, aim-relative trails once per game tick, independently of frame rate and camera view.
 @NotNullByDefault
 final class PufferfishUmbrellaEffects {
-    /// A thin ivory wake for ordinary silk.
+    /// A thin ivory wake for oil paper.
     private static final DustParticleOptions WIND = new DustParticleOptions(new Vector3f(0.77F, 0.91F, 0.95F), 0.53F);
     /// Cool iron filings on heavy swings.
     private static final DustParticleOptions IRON = new DustParticleOptions(new Vector3f(0.52F, 0.61F, 0.68F), 0.88F);
@@ -106,31 +107,55 @@ final class PufferfishUmbrellaEffects {
         if (material == PufferfishMaterial.RADIANT && ticks % 20 == 0) ring(level, center, right, up, PufferfishUmbrellaModel.RADIUS + 0.09, GOLD, 16);
     }
 
-    /// A tilted arc for sweeps, a straight line for pokes and a helix with a bloom at the finish.
+    /// Only the moving frame and air are audible on a predicted strike. Vanilla supplies hit sounds.
+    private static void swing(ClientLevel level, Player player, UmbrellaActionPayload cue, int age, int apex) {
+        var move = cue.move();
+        if (age == 1 && move != LIGHT_POKE) {
+            switch (cue.style()) {
+                case TITAN -> level.playLocalSound(player, SoundEvents.ARMOR_EQUIP_IRON.value(),
+                        SoundSource.PLAYERS, 0.22F, move.finisher() ? 0.77F : 0.96F);
+                case PHANTOM -> level.playLocalSound(player, SoundEvents.AMETHYST_CLUSTER_STEP,
+                        SoundSource.PLAYERS, 0.24F, move == COMBO_2 ? 1.62F : 1.18F);
+                case RANGER -> {}
+            }
+        }
+        if (age != Math.max(1, apex - 1)) return;
+        var sound = switch (cue.style()) {
+            case RANGER -> move == COMBO_1 || move.finisher() ? SoundEvents.TRIDENT_THROW.value() : SoundEvents.PLAYER_ATTACK_SWEEP;
+            case TITAN -> SoundEvents.PLAYER_ATTACK_SWEEP;
+            case PHANTOM -> SoundEvents.WIND_CHARGE_THROW;
+        };
+        float pitch = switch (cue.style()) {
+            case RANGER -> move.finisher() ? 1.18F : 1.47F;
+            case TITAN -> move.finisher() || move == AIR_VAULT ? 0.66F : 0.83F;
+            case PHANTOM -> move == COMBO_2 ? 1.72F : 1.44F;
+        };
+        level.playLocalSound(player, sound, SoundSource.PLAYERS, move == LIGHT_POKE ? 0.12F : 0.32F, pitch);
+    }
+
+    /// The first-person ribbon replaces world-space trails in front of the wielder's own camera.
     private static void trail(ClientLevel level, Player player, PufferfishUmbrellaPose.Action action, int age,
                               Vec3 grip, Vec3 forward, Vec3 side, Vec3 up) {
         var cue = action.cue();
         var move = cue.move();
         var material = ((PufferfishUmbrellaItem) action.item()).variant.material();
         boolean heavy = cue.style() == PufferfishUmbrellaStyle.TITAN;
-        float peak = UmbrellaMotionSample.apex(cue.style());
-        int apex = Math.round(peak * action.durationTicks());
-        if (age == 1) {
-            var sound = move == RIPOSTE ? SoundEvents.AMETHYST_BLOCK_CHIME
-                    : heavy ? SoundEvents.MACE_SMASH_AIR : SoundEvents.PLAYER_ATTACK_SWEEP;
-            level.playLocalSound(player, sound, SoundSource.PLAYERS, move == LIGHT_POKE ? 0.12F : 0.34F,
-                    heavy ? 0.92F : cue.style() == PufferfishUmbrellaStyle.PHANTOM ? 1.65F : 1.42F);
-        }
+        boolean phantom = cue.style() == PufferfishUmbrellaStyle.PHANTOM;
+        int apex = Math.max(1, Math.round(UmbrellaMotionSample.apex(cue.style()) * action.durationTicks()));
+        swing(level, player, cue, age, apex);
+        var client = Minecraft.getInstance();
+        if (client.getCameraEntity() == player && client.options.getCameraType().isFirstPerson()) return;
+        boolean slam = heavy && (move.finisher() || move == AIR_VAULT);
         if (age == apex) {
             if (move == AIR_VAULT && !heavy) {
                 ring(level, player.position(), new Vec3(1, 0, 0), new Vec3(0, 0, 1), 0.73, ParticleTypes.CLOUD, 12);
             }
-            if (move.finisher()) {
+            if (move.finisher() && !heavy) {
                 var center = grip.add(forward.scale(1.8));
                 ring(level, center, side, up, 0.69, dust(material, 0), 10);
                 if (cue.empowered()) ring(level, center, side, up, 0.99, WIND, 14);
             }
-            if (heavy && move != LIGHT_POKE) {
+            if (slam) {
                 var impact = player.position().add(forward.scale(1.7));
                 level.addParticle(ParticleTypes.SMALL_GUST, impact.x, impact.y + 0.35, impact.z, 0, 0, 0);
             }
@@ -143,25 +168,29 @@ final class PufferfishUmbrellaEffects {
         for (int k = 0; k < samples; k++) {
             double t = (age - begin + (double) k / samples) / (apex + 2 - begin);
             Vec3 offset;
-            if (raised || move == COMBO_2 || move == AIR_VAULT && !heavy) {
+            if (raised || move == COMBO_2 || phantom && move == COMBO_1 || move == AIR_VAULT && !heavy) {
                 double sweep = raised ? (move == LIGHT_POKE ? 44 : 140) : heavy ? 150 : 120;
-                double angle = Math.toRadians((0.5 - t) * sweep) * (heavy || move == AIR_VAULT ? -1 : 1);
+                boolean reverse = heavy || move == AIR_VAULT || phantom && move == COMBO_2;
+                boolean descending = heavy || phantom && move == COMBO_1;
+                double angle = Math.toRadians((0.5 - t) * sweep) * (reverse ? -1 : 1);
                 double height = raised ? 0.50 - 0.32 * Math.sin(Math.PI * t)
-                        : (t - 0.5) * (move == AIR_VAULT ? 1.7 : 1.15) * (heavy ? -1 : 1);
+                        : (t - 0.5) * (move == AIR_VAULT ? 1.7 : 1.15) * (descending ? -1 : 1);
                 double radius = raised ? 1.85 : 2.25;
                 offset = forward.scale(Math.cos(angle) * radius).add(side.scale(Math.sin(angle) * radius))
                         .add(up.scale(height));
-            } else if (heavy && (move.finisher() || move == AIR_VAULT)) {
+            } else if (slam) {
                 offset = forward.scale(0.8 + t * 1.5).add(up.scale(1.15 - 2.3 * t));
+            } else if (heavy) {
+                offset = forward.scale(0.8 + t * 1.6).add(side.scale(k == 0 ? -0.16 : 0.16));
             } else {
-                double angle = Math.PI * t * (cue.empowered() || cue.style() == PufferfishUmbrellaStyle.PHANTOM ? 3 : 2);
+                double angle = Math.PI * t * (cue.empowered() || phantom ? 3 : 2);
                 double radius = move.finisher() ? (cue.empowered() ? 0.54 : 0.35) * Math.sin(t * Math.PI) : 0;
-                offset = forward.scale(0.75 + t * (move == LIGHT_POKE ? 1.1 : 2.5))
+                offset = forward.scale(0.75 + t * 2.5)
                         .add(side.scale(Math.cos(angle) * radius)).add(up.scale(Math.sin(angle) * radius + 0.3 * t));
             }
             var point = grip.add(offset);
             level.addParticle(dust(material, k), point.x, point.y, point.z, 0, 0, 0);
-            if (move == RIPOSTE) {
+            if (move == RIPOSTE && !heavy) {
                 var other = point.add(side.scale(-2 * offset.dot(side)));
                 level.addParticle(WIND, other.x, other.y + 0.13, other.z, 0, 0, 0);
             }

@@ -234,12 +234,20 @@ public final class PufferfishUmbrellaItem extends Item {
         SERVER_OPENED_ON_PRESS.clear();
     }
 
-    /// Broadcasts a fabric snap and opening flutter.
-    private static void sound(Level level, LivingEntity holder, boolean opening) {
+    /// Broadcasts the snap of bamboo, the iron latch or the crystal frame settling into place.
+    private void sound(Level level, LivingEntity holder, boolean opening) {
         if (level.isClientSide()) return;
-        level.playSound(null, holder.blockPosition(), SoundEvents.ARMOR_EQUIP_LEATHER.value(),
-                SoundSource.PLAYERS, 0.7F, opening ? 1.3F : 0.8F);
-        if (opening) level.playSound(null, holder.blockPosition(), SoundEvents.BAT_TAKEOFF, SoundSource.PLAYERS, 0.45F, 1.5F);
+        var frame = switch (style()) {
+            case RANGER -> opening ? SoundEvents.BAMBOO_WOOD_PLACE : SoundEvents.BAMBOO_WOOD_STEP;
+            case TITAN -> opening ? SoundEvents.ARMOR_EQUIP_IRON.value() : SoundEvents.CHAIN_PLACE;
+            case PHANTOM -> opening ? SoundEvents.AMETHYST_BLOCK_CHIME : SoundEvents.AMETHYST_CLUSTER_STEP;
+        };
+        level.playSound(null, holder.blockPosition(), frame, SoundSource.PLAYERS,
+                opening ? 0.48F : 0.32F, opening ? 1.24F : 0.91F);
+        if (style() == PufferfishUmbrellaStyle.RANGER) {
+            level.playSound(null, holder.blockPosition(), SoundEvents.BOOK_PAGE_TURN,
+                    SoundSource.PLAYERS, 0.38F, opening ? 1.15F : 0.87F);
+        }
     }
 
     /// A closed heavy spear can smash while falling.
