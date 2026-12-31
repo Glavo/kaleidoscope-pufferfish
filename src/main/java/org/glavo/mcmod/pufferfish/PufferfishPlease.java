@@ -32,6 +32,10 @@ import org.glavo.mcmod.pufferfish.entity.PufferfishFlailHead;
 import org.glavo.mcmod.pufferfish.shoal.PelagicShoal;
 import org.glavo.mcmod.pufferfish.shoal.SovereignBlocks;
 import org.glavo.mcmod.pufferfish.shoal.TidalBlocks;
+import org.glavo.mcmod.pufferfish.umbrella.PufferfishUmbrellaConfig;
+import org.glavo.mcmod.pufferfish.umbrella.PufferfishUmbrellaRecipe;
+import org.glavo.mcmod.pufferfish.umbrella.PufferfishUmbrellaState;
+import org.glavo.mcmod.pufferfish.umbrella.PufferfishUmbrellas;
 
 @Mod(PufferfishPlease.MODID)
 public class PufferfishPlease {
@@ -83,6 +87,13 @@ public class PufferfishPlease {
             ATTACHMENTS.register("duel_state", () -> AttachmentType.builder(() -> org.glavo.mcmod.pufferfish.duel.PufferfishDuelState.DEFAULT)
                     .serialize(org.glavo.mcmod.pufferfish.duel.PufferfishDuelState.CODEC)
                     .sync(org.glavo.mcmod.pufferfish.duel.PufferfishDuelState.STREAM_CODEC).build());
+    /// Persistent canopy lock and temporary charge.
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<PufferfishUmbrellaState>> UMBRELLA_STATE =
+            COMPONENTS.register("umbrella_state", () -> DataComponentType.<PufferfishUmbrellaState>builder()
+                    .persistent(PufferfishUmbrellaState.CODEC).networkSynchronized(PufferfishUmbrellaState.STREAM_CODEC).build());
+    /// Shaped recipes with inherited skin properties.
+    public static final DeferredHolder<RecipeSerializer<?>, PufferfishUmbrellaRecipe.Serializer> UMBRELLA_RECIPE =
+            RECIPES.register("pufferfish_skin_umbrella", PufferfishUmbrellaRecipe.Serializer::new);
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<PufferfishLevel>> SKIN_LEVEL =
             COMPONENTS.register("skin_level", () -> DataComponentType.<PufferfishLevel>builder()
                     .persistent(PufferfishLevel.CODEC).networkSynchronized(net.minecraft.network.codec.ByteBufCodecs.fromCodec(PufferfishLevel.CODEC)).build());
@@ -172,6 +183,7 @@ public class PufferfishPlease {
 
                     PufferfishVariant.ALL.forEach(variant -> output.accept(variant.skin()));
                     PufferfishShields.VARIANTS.values().forEach(output::accept);
+                    PufferfishUmbrellas.VARIANTS.values().forEach(output::accept);
                     PufferfishArmor.VARIANTS.values().forEach(output::accept);
                     PufferfishCatArmor.VARIANTS.values().forEach(output::accept);
                     PufferfishBoats.VARIANTS.values().forEach(variant -> output.accept(variant.item()));
@@ -201,6 +213,8 @@ public class PufferfishPlease {
                 MODID + "-mobs.toml");
         container.registerConfig(net.neoforged.fml.config.ModConfig.Type.SERVER, PufferfishCombatConfig.SPEC,
                 MODID + "-combat.toml");
+        container.registerConfig(net.neoforged.fml.config.ModConfig.Type.SERVER, PufferfishUmbrellaConfig.SPEC,
+                MODID + "-umbrella.toml");
         container.registerConfig(net.neoforged.fml.config.ModConfig.Type.SERVER, PufferfishChariotConfig.SPEC,
                 MODID + "-chariot.toml");
         container.registerConfig(net.neoforged.fml.config.ModConfig.Type.SERVER, PufferfishBalloonConfig.SPEC,
@@ -231,6 +245,7 @@ public class PufferfishPlease {
             org.glavo.mcmod.pufferfish.compat.cookery.CookeryFoodIntegration.register(bus);
         }
         PufferfishShields.register(bus);
+        PufferfishUmbrellas.register(bus);
         PufferfishArmor.register(bus);
         PufferfishCatArmor.register(bus);
         PufferfishBoats.register(bus);

@@ -1,0 +1,11 @@
+{
+  "type": "${modId}:pufferfish_skin_umbrella",
+  "category": "equipment",
+  "group": "${modId}:pufferfish_skin_umbrellas",
+  "pattern": ["SSS", " | ", " | "],
+  "key": {
+    "S": {"item": "${modId}:${skinName}"},
+    "|": {"item": "minecraft:stick"}
+  },
+  "result": {"id": "${modId}:${umbrellaName}"}
+}

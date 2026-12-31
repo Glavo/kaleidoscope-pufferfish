@@ -393,6 +393,29 @@ val generateShieldResources = tasks.register<Sync>("generateShieldResources") {
     }
 }
 
+val generateUmbrellaResources = tasks.register<Sync>("generateUmbrellaResources") {
+    inputs.property("modId", modId)
+    inputs.property("variants", allSkinVariants)
+    filteringCharset = "UTF-8"
+    into(layout.buildDirectory.dir("generated/resources/pufferfishUmbrellas"))
+    for (color in allSkinVariants) {
+        val prefix = if (color.isEmpty()) "" else "${color}_"
+        val skinName = "${prefix}pufferfish_skin"
+        val umbrellaName = "${skinName}_umbrella"
+        for ((template, target) in mapOf(
+            "recipe" to "data/$modId/recipe/$umbrellaName.json",
+            "model" to "assets/$modId/models/item/$umbrellaName.json",
+            "advancement" to "data/$modId/advancement/recipes/combat/$umbrellaName.json"
+        )) {
+            from("src/main/templates/umbrellas/$template.json") {
+                expand("modId" to modId, "skinName" to skinName, "umbrellaName" to umbrellaName)
+                into(target.substringBeforeLast('/'))
+                rename { target.substringAfterLast('/') }
+            }
+        }
+    }
+}
+
 val generateArmorResources = tasks.register<Sync>("generateArmorResources") {
     val patterns = mapOf(
         "helmet" to listOf("SSS", "S S"),
@@ -650,6 +673,7 @@ sourceSets.main {
     resources.srcDir(generateBoatResources)
     resources.srcDir(generateArmorResources)
     resources.srcDir(generateShieldResources)
+    resources.srcDir(generateUmbrellaResources)
     resources.srcDir(generateModMetadata)
     resources.srcDir(generateItemModels)
     resources.srcDir(generateSkinResources)
@@ -663,6 +687,7 @@ neoForge.ideSyncTask(generateModMetadata)
 neoForge.ideSyncTask(generateItemModels)
 neoForge.ideSyncTask(generateSkinResources)
 neoForge.ideSyncTask(generateShieldResources)
+neoForge.ideSyncTask(generateUmbrellaResources)
 neoForge.ideSyncTask(generateArmorResources)
 neoForge.ideSyncTask(generateBoatResources)
 
