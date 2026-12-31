@@ -144,6 +144,15 @@ public final class VoidPufferfishBehavior {
         VoidCombatActions.repel(level, defender, attacker);
     }
 
+    /// Performs a short directional step with the same path checks as a full umbrella thrust.
+    public static void umbrellaStep(ServerLevel level, Player player, Vec3 direction) {
+        var start = player.position();
+        var end = VoidRescueHandler.umbrellaAdvance(level, player, direction.multiply(1, 0, 1).normalize(), 2.5);
+        if (start.equals(end)) return;
+        VoidRescueHandler.trail(level, start.add(0, 0.8, 0), end.add(0, 0.8, 0));
+        VoidRescueHandler.teleport(level, player, end);
+    }
+
     /// Blinks along the attack line. The original strike already damaged its target.
     public static void thrust(ServerLevel level, Player player, LivingEntity struck) {
         VoidCombatActions.thrust(level, player, struck);

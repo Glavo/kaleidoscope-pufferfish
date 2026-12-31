@@ -61,6 +61,8 @@ public final class PufferfishUmbrellas {
     /// Binds the registry and dynamic attributes.
     public static void register(IEventBus bus) {
         ITEMS.register(bus);
+        bus.addListener(UmbrellaSwingPayload::register);
+        bus.addListener(UmbrellaActionPayload::register);
         PufferfishUmbrellaBehavior.register();
         PufferfishUmbrellaCombat.register();
         NeoForge.EVENT_BUS.addListener(PufferfishUmbrellaItem::attributes);

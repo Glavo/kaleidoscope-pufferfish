@@ -187,6 +187,7 @@ public final class PufferfishUmbrellaBehavior {
     /// Ticks movement and each distinct material benefit at most once.
     private static void tick(PlayerTickEvent.Post event) {
         var player = event.getEntity();
+        if (!player.level().isClientSide()) UmbrellaChain.tick(player);
         if (player.isSpectator() || !player.isAlive() || shelter(player).isEmpty()) return;
         if (!player.level().isClientSide() || player.isLocalPlayer()) move(player);
         if (!(player.level() instanceof ServerLevel level)) return;

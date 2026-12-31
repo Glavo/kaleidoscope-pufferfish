@@ -243,7 +243,7 @@ public final class PufferfishUmbrellaItem extends Item {
     }
 
     /// A closed heavy spear can smash while falling.
-    private boolean smashing(ItemStack stack, LivingEntity attacker) {
+    boolean smashing(ItemStack stack, LivingEntity attacker) {
         return variant.material() == PufferfishMaterial.HEAVY && PufferfishUmbrellaConfig.enabled()
                 && !isEffectivelyOpen(attacker, stack) && attacker.fallDistance > 1.5F && !attacker.isFallFlying();
     }
@@ -255,6 +255,14 @@ public final class PufferfishUmbrellaItem extends Item {
             return org.glavo.mcmod.pufferfish.PufferfishCombat.smashBonus(attacker.getMainHandItem(), attacker.fallDistance);
         }
         return 0;
+    }
+
+    /// A fully drawn heavy umbrella can break a shield on its opening push.
+    @Override
+    public boolean canDisableShield(ItemStack stack, ItemStack shield, LivingEntity entity, LivingEntity attacker) {
+        return style() == PufferfishUmbrellaStyle.TITAN && PufferfishUmbrellaConfig.enabled()
+                && attacker instanceof Player player && player.level() instanceof net.minecraft.server.level.ServerLevel
+                && UmbrellaChain.of(player).select(player, this, false) == PufferfishUmbrellaMove.COMBO_1;
     }
 
     /// Allows post-hit durability consumption.

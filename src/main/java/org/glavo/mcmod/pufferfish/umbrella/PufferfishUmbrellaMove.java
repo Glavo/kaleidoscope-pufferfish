@@ -1,0 +1,59 @@
+// Copyright (c) 2027 Glavo
+// SPDX-License-Identifier: MPL-2.0
+
+package org.glavo.mcmod.pufferfish.umbrella;
+
+import org.jetbrains.annotations.NotNullByDefault;
+
+/// Server-selected attacks and one non-attacking momentum cue.
+@NotNullByDefault
+public enum PufferfishUmbrellaMove {
+    /// A quick jab that preserves combo progress.
+    LIGHT_POKE(4, 5, 1, 1),
+    /// Opening thrust or shield-breaking push.
+    COMBO_1(7, 10, 1, 1),
+    /// Rising cut or descending heavy sweep.
+    COMBO_2(9, 13, 1, 1.05F),
+    /// Spinning pierce or crushing impact.
+    COMBO_3(11, 15, 1.15F, 1.25F),
+    /// Damage is already reduced by the open stance attribute.
+    OPEN_SWEEP(8, 11, 1, 1),
+    /// Aerial counter or a heavy downward smash with its own vanilla bonus.
+    AIR_VAULT(9, 12, 1.05F, 1),
+    /// A charged counterattack that consumes wind.
+    RIPOSTE(12, 15, 1.30F, 1.35F),
+    /// A brief wind ring with no weapon swing.
+    WIND_READY(1, 1, 1, 1);
+
+    /// Light and phantom animation length.
+    private final int ticks;
+    /// Heavy animation length.
+    private final int heavyTicks;
+    /// Light and phantom primary damage multiplier.
+    private final float damage;
+    /// Heavy primary damage multiplier.
+    private final float heavyDamage;
+
+    /// Separates presentation duration from vanilla attack recharge.
+    PufferfishUmbrellaMove(int ticks, int heavyTicks, float damage, float heavyDamage) {
+        this.ticks = ticks;
+        this.heavyTicks = heavyTicks;
+        this.damage = damage;
+        this.heavyDamage = heavyDamage;
+    }
+
+    /// Animation duration in game ticks.
+    public int duration(PufferfishUmbrellaStyle style) {
+        return style == PufferfishUmbrellaStyle.TITAN ? heavyTicks : ticks;
+    }
+
+    /// Multiplier for the primary hit before defenses.
+    float multiplier(PufferfishUmbrellaStyle style) {
+        return style == PufferfishUmbrellaStyle.TITAN ? heavyDamage : damage;
+    }
+
+    /// Finishers briefly unfurl and trigger elemental bonuses.
+    public boolean finisher() {
+        return this == COMBO_3 || this == RIPOSTE;
+    }
+}

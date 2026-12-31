@@ -194,8 +194,17 @@ final class VoidRescueHandler {
 
     /// Samples sub-block steps so a blink cannot tunnel through a wall or enter an unloaded chunk.
     static Vec3 advance(ServerLevel level, Entity entity, int distance, boolean climb) {
+        return advance(level, entity, Vec3.directionFromRotation(0, entity.getYRot()), distance, climb, false);
+    }
+
+    /// Samples an umbrella step without crossing a wall or an unsupported ledge.
+    static Vec3 umbrellaAdvance(ServerLevel level, Player player, Vec3 direction, double distance) {
+        return advance(level, player, direction, distance, false, true);
+    }
+
+    /// Vehicle charges can climb, while on-foot steps require support throughout the path.
+    private static Vec3 advance(ServerLevel level, Entity entity, Vec3 direction, double distance, boolean climb, boolean grounded) {
         var start = entity.position();
-        var direction = Vec3.directionFromRotation(0, entity.getYRot());
         var end = start;
         for (int i = 1; i <= distance * 4; i++) {
             var point = start.add(direction.scale(i * 0.25));
@@ -203,6 +212,7 @@ final class VoidRescueHandler {
                 if (!climb || !clear(level, entity, point.add(0, 1, 0), true)) break;
                 point = point.add(0, 1, 0);
             }
+            if (grounded && !safe(level, entity, point)) break;
             if (clear(level, entity, point)) end = point;
         }
         return end;

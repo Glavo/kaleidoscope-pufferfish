@@ -160,7 +160,7 @@ final class VoidCombatActions {
     static void thrust(ServerLevel level, Player player, LivingEntity struck) {
         if (player.isPassenger()) return;
         var start = player.position();
-        var end = VoidRescueHandler.advance(level, player, 6, false);
+        var end = VoidRescueHandler.umbrellaAdvance(level, player, Vec3.directionFromRotation(0, player.getYRot()), 6);
         if (start.equals(end)) return;
         @Nullable LivingEntity first = null;
         double closest = Double.POSITIVE_INFINITY;
@@ -176,9 +176,10 @@ final class VoidCombatActions {
                 first = mob;
             }
         }
-        if (first != null && first != struck) first.hurt(level.damageSources().indirectMagic(player, player), 6);
+        if (first != null) first.hurt(org.glavo.mcmod.pufferfish.umbrella.PufferfishUmbrellas.damageSource(level, player), 6);
         VoidRescueHandler.trail(level, from, to);
         VoidRescueHandler.teleport(level, player, end);
+        VoidRiftManager.rift(level, end, player);
     }
 
     /// Moves a boosted chariot past low obstacles and rams hostile mobs along the swept path.

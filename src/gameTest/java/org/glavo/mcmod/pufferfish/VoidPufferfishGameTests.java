@@ -41,6 +41,8 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import org.glavo.mcmod.pufferfish.entity.ThrownPufferfish;
 import org.glavo.mcmod.pufferfish.genetics.PufferfishGenes;
 import org.glavo.mcmod.pufferfish.genetics.PufferfishTrait;
+import org.glavo.mcmod.pufferfish.umbrella.PufferfishUmbrellaCombat;
+import org.glavo.mcmod.pufferfish.umbrella.UmbrellaSwingPayload;
 import org.glavo.mcmod.pufferfish.umbrella.PufferfishUmbrellaState;
 import org.glavo.mcmod.pufferfish.umbrella.PufferfishUmbrellas;
 import org.jetbrains.annotations.NotNullByDefault;
@@ -251,11 +253,59 @@ public final class VoidPufferfishGameTests {
         });
     }
 
-    /// The locked canopy glides, but a closed canopy blink requires a charged sprint hit.
+    /// The third void attack can sidestep, while a spinning release primes a full counter blink.
+    @GameTest(template = "chariot_arena")
+    public static void umbrellaShadowSteps(GameTestHelper helper) {
+        var player = helper.makeMockPlayer(GameType.SURVIVAL);
+        var start = Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(4, 3, 5)));
+        for (int x = 4; x <= 7; x++) helper.setBlock(new BlockPos(x, 2, 5), Blocks.STONE);
+        for (int z = 5; z <= 11; z++) helper.setBlock(new BlockPos(7, 2, z), Blocks.STONE);
+        player.setPos(start);
+        player.setNoGravity(true);
+        player.setYRot(0);
+        var stack = PufferfishUmbrellas.VARIANTS.get(PufferfishVariant.VOID).toStack();
+        player.setItemInHand(InteractionHand.MAIN_HAND, stack);
+        for (int i = 0; i < 3; i++) {
+            for (int j = 0; j < 24; j++) player.tick();
+            player.setOnGround(true);
+            if (i == 2) PufferfishUmbrellaCombat.swing(player, (byte) UmbrellaSwingPayload.LEFT);
+            player.attack(helper.spawn(EntityType.CREEPER, new BlockPos(4, 3, 7)));
+        }
+        helper.assertTrue(player.position().distanceTo(start.add(2.5, 0, 0)) < 0.01, "Missing void sidestep");
+        stack.use(helper.getLevel(), player, InteractionHand.MAIN_HAND);
+        for (int i = 0; i < 6; i++) player.tick();
+        player.releaseUsingItem();
+        helper.assertTrue(PufferfishUmbrellaCombat.hasMomentum(player), "Void spin did not grant wind");
+        stack.use(helper.getLevel(), player, InteractionHand.MAIN_HAND);
+        player.releaseUsingItem();
+        for (int i = 0; i < 24; i++) player.tick();
+        player.setOnGround(true);
+        player.attack(helper.spawn(EntityType.CREEPER, new BlockPos(7, 3, 7)));
+        helper.assertTrue(player.position().distanceTo(start.add(2.5, 0, 6)) < 0.01, "Missing full void counter blink");
+        helper.succeed();
+    }
+
+    /// A gap before the destination stops a thrust even when there is safe floor beyond it.
+    @GameTest(template = "chariot_arena")
+    public static void umbrellaVoidCliff(GameTestHelper helper) {
+        var player = helper.makeMockPlayer(GameType.SURVIVAL);
+        var start = Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(4, 6, 5)));
+        helper.setBlock(new BlockPos(4, 5, 5), Blocks.STONE);
+        helper.setBlock(new BlockPos(4, 5, 11), Blocks.STONE);
+        player.setPos(start);
+        player.setYRot(0);
+        var target = helper.spawn(EntityType.CREEPER, new BlockPos(4, 6, 6));
+        VoidPufferfishBehavior.thrust(helper.getLevel(), player, target);
+        helper.assertTrue(player.position().distanceTo(start) < 0.5, "Void thrust crossed an unsupported ledge");
+        helper.succeed();
+    }
+
+    /// The full sprint blink requires a charged hit and continuous safe footing.
     @GameTest(template = "chariot_arena")
     public static void blinkThrust(GameTestHelper helper) {
         var player = helper.makeMockPlayer(GameType.SURVIVAL);
-        var start = helper.absolutePos(new BlockPos(4, 3, 5)).getCenter();
+        for (int z = 5; z <= 11; z++) helper.setBlock(new BlockPos(4, 2, z), Blocks.STONE);
+        var start = Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(4, 3, 5)));
         player.setPos(start);
         player.setNoGravity(true);
         player.setYRot(0);

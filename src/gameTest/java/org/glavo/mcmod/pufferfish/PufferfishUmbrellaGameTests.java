@@ -17,6 +17,8 @@ import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Arrow;
+import net.minecraft.world.phys.Vec3;
+import org.glavo.mcmod.pufferfish.umbrella.UmbrellaSwingPayload;
 import net.minecraft.world.phys.EntityHitResult;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.ProjectileImpactEvent;
@@ -154,7 +156,7 @@ public final class PufferfishUmbrellaGameTests {
         helper.succeed();
     }
 
-    /// A charged stab follows the reticle through the first target, but not through walls or into adjacent lanes.
+    /// An aerial stab follows the reticle through the first target, but not through walls or into adjacent lanes.
     @GameTest(template = "chariot_arena")
     public static void umbrellaPiercing(GameTestHelper helper) {
         var player = helper.makeMockPlayer(GameType.SURVIVAL);
@@ -175,6 +177,7 @@ public final class PufferfishUmbrellaGameTests {
                 && side.getHealth() == side.getMaxHealth() && far.getHealth() == far.getMaxHealth()
                 && stack.getDamageValue() == 1, "Invalid piercing hit, health=" + behind.getHealth() + ", effects="
                         + behind.getActiveEffects() + ", wear=" + stack.getDamageValue());
+        player.setDeltaMovement(Vec3.ZERO);
         behind.setHealth(behind.getMaxHealth());
         behind.invulnerableTime = first.invulnerableTime = 0;
         helper.getLevel().setBlockAndUpdate(pos.offset(0, 1, 2), Blocks.STONE.defaultBlockState());
@@ -194,6 +197,7 @@ public final class PufferfishUmbrellaGameTests {
         var stack = PufferfishUmbrellas.VARIANTS.get(PufferfishVariant.NORMAL).toStack();
         player.setItemInHand(InteractionHand.MAIN_HAND, stack);
         for (int i = 0; i < 24; i++) player.tick();
+        for (int z = 5; z <= 7; z++) helper.setBlock(new BlockPos(5, 2, z), Blocks.STONE);
         var enemy = helper.spawn(EntityType.VILLAGER, new BlockPos(5, 3, 7));
         float hp = enemy.getHealth();
         player.setOnGround(true);
@@ -208,6 +212,150 @@ public final class PufferfishUmbrellaGameTests {
         player.attack(other);
         helper.assertTrue(Math.abs(hp - other.getHealth() - 2.75F) < 0.01 && other.getDeltaMovement().horizontalDistance() > 0.8,
                 "Open slap did not trade damage for knockback");
+        helper.succeed();
+    }
+
+    /// Creates a raised training platform with a five-block drop behind the last row.
+    private static Player fighter(GameTestHelper helper, PufferfishVariant variant) {
+        var player = helper.makeMockPlayer(GameType.SURVIVAL);
+        for (int x = 3; x <= 9; x++) {
+            for (int z = 4; z <= 9; z++) helper.setBlock(new BlockPos(x, 5, z), Blocks.STONE);
+        }
+        player.setPos(Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(6, 6, 6))));
+        player.setNoGravity(true);
+        player.setYRot(0);
+        player.setXRot(0);
+        player.setItemInHand(InteractionHand.MAIN_HAND, PufferfishUmbrellas.VARIANTS.get(variant).toStack());
+        return player;
+    }
+
+    /// Recharge without letting movement from the previous strike alter the next aim ray.
+    private static void draw(Player player) {
+        player.setDeltaMovement(Vec3.ZERO);
+        for (int i = 0; i < 26; i++) player.tick();
+        player.setOnGround(true);
+    }
+
+    /// A light poke cannot skip the arc, and only the finisher pierces the far target.
+    @GameTest(template = "chariot_arena")
+    public static void umbrellaRangerCombo(GameTestHelper helper) {
+        var player = fighter(helper, PufferfishVariant.NORMAL);
+        var front = helper.spawn(EntityType.CREEPER, new BlockPos(6, 6, 7));
+        var side = helper.spawn(EntityType.CREEPER, new BlockPos(7, 6, 7));
+        var rear = helper.spawn(EntityType.CREEPER, new BlockPos(6, 6, 10));
+        var flank = helper.spawn(EntityType.CREEPER, new BlockPos(6, 6, 5));
+        var cat = helper.spawn(EntityType.CAT, new BlockPos(6, 6, 8));
+        var pet = helper.spawn(EntityType.WOLF, new BlockPos(7, 6, 8));
+        pet.setTame(true, true);
+        var fish = helper.spawn(EntityType.PUFFERFISH, new BlockPos(6, 6, 8));
+        draw(player);
+        player.attack(front);
+        helper.assertTrue(front.getHealth() == 15 && side.getHealth() == 20 && rear.getHealth() == 20, "Opener was not single-target");
+        player.attack(helper.spawn(EntityType.CREEPER, new BlockPos(5, 6, 8)));
+        draw(player);
+        front.invulnerableTime = 0;
+        PufferfishUmbrellaCombat.swing(player, (byte) UmbrellaSwingPayload.LEFT);
+        player.attack(front);
+        helper.assertTrue(Math.abs(side.getHealth() - 17.25F) < 0.01 && side.hasEffect(MobEffects.POISON)
+                && player.getDeltaMovement().x > 0.24 && rear.getHealth() == 20, "Invalid second arc or strafe");
+        draw(player);
+        front.invulnerableTime = 0;
+        PufferfishUmbrellaCombat.swing(player, (byte) UmbrellaSwingPayload.BACK);
+        player.attack(front);
+        helper.assertTrue(Math.abs(rear.getHealth() - 17) < 0.01 && flank.getDeltaMovement().z < 0
+                && player.getDeltaMovement().z < -0.35 && player.getDeltaMovement().y > 0.1,
+                "Invalid finisher: rear=" + rear.getHealth() + ", step=" + player.getDeltaMovement());
+        for (var friend : List.of(cat, pet, fish)) {
+            player.attack(friend);
+            helper.assertTrue(friend.getHealth() == friend.getMaxHealth() && friend.getActiveEffects().isEmpty(),
+                    "Friendly umbrella damage to " + friend);
+        }
+        helper.succeed();
+    }
+
+    /// Air practice advances without damage or wear. A real finisher may not push the wielder off a cliff.
+    @GameTest(template = "chariot_arena")
+    public static void umbrellaPracticeAndCliff(GameTestHelper helper) {
+        var player = fighter(helper, PufferfishVariant.NORMAL);
+        player.setPos(Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(6, 6, 4))));
+        var target = helper.spawn(EntityType.CREEPER, new BlockPos(6, 6, 5));
+        var side = helper.spawn(EntityType.CREEPER, new BlockPos(7, 6, 5));
+        draw(player);
+        PufferfishUmbrellaCombat.swing(player, (byte) (UmbrellaSwingPayload.AIR | UmbrellaSwingPayload.BACK));
+        helper.assertTrue(player.getMainHandItem().getDamageValue() == 0 && target.getHealth() == 20
+                && player.getDeltaMovement().horizontalDistance() == 0, "Practice caused gameplay effects");
+        draw(player);
+        player.attack(target);
+        helper.assertTrue(side.getHealth() < 20, "Practice did not advance to the arc");
+        draw(player);
+        target.invulnerableTime = 0;
+        PufferfishUmbrellaCombat.swing(player, (byte) UmbrellaSwingPayload.BACK);
+        player.attack(target);
+        helper.assertTrue(player.getDeltaMovement().horizontalDistance() == 0 && player.getDeltaMovement().y <= 0,
+                "Unsafe backward step");
+        helper.succeed();
+    }
+
+    /// Aerial rebounds are limited to two between landings.
+    @GameTest(template = "chariot_arena")
+    public static void umbrellaVault(GameTestHelper helper) {
+        var player = fighter(helper, PufferfishVariant.NORMAL);
+        var target = helper.spawn(EntityType.CREEPER, new BlockPos(6, 6, 7));
+        for (int i = 0; i < 4; i++) {
+            draw(player);
+            if (i == 3) NeoForge.EVENT_BUS.post(new PlayerTickEvent.Post(player));
+            target.invulnerableTime = 0;
+            target.setHealth(20);
+            player.setOnGround(false);
+            player.fallDistance = 4;
+            player.setDeltaMovement(0, -0.6, 0);
+            player.attack(target);
+            helper.assertTrue((player.getDeltaMovement().y >= 0.34 && player.fallDistance == 0) == (i != 2),
+                    "Unexpected vault " + i + ": " + player.getDeltaMovement());
+        }
+        helper.succeed();
+    }
+
+    /// The heavy second cut catches wider angles and the third shockwave reaches multiple enemies.
+    @GameTest(template = "chariot_arena")
+    public static void umbrellaTitanCombo(GameTestHelper helper) {
+        var player = fighter(helper, PufferfishVariant.HEAVY);
+        var side = helper.spawn(EntityType.CREEPER, new BlockPos(8, 6, 7));
+        for (int i = 0; i < 3; i++) {
+            var front = helper.spawn(EntityType.CREEPER, new BlockPos(6, 6, 7));
+            draw(player);
+            side.invulnerableTime = 0;
+            player.attack(front);
+            if (i == 0) helper.assertTrue(front.getDeltaMovement().z >= 0.75 && side.getHealth() == 20, "Heavy opener");
+            if (i == 1) helper.assertTrue(Math.abs(side.getHealth() - 13.175) < 0.01, "Heavy arc: " + side.getHealth());
+        }
+        helper.assertTrue(side.getHealth() < 8 && side.getDeltaMovement().horizontalDistance() > 1, "Missing heavy wave");
+        draw(player);
+        player.setOnGround(false);
+        player.fallDistance = 8;
+        var victim = helper.spawn(EntityType.CREEPER, new BlockPos(6, 6, 7));
+        player.attack(victim);
+        helper.assertTrue(!victim.isAlive() && player.fallDistance == 0, "Heavy smash was replaced by a vault");
+        helper.succeed();
+    }
+
+    /// Charged releases prime one counter, with extra reach and lingering effects for radiant attacks.
+    @GameTest(template = "chariot_arena")
+    public static void umbrellaRadiantCounter(GameTestHelper helper) {
+        var player = fighter(helper, PufferfishVariant.RADIANT);
+        var stack = player.getMainHandItem();
+        stack.use(helper.getLevel(), player, InteractionHand.MAIN_HAND);
+        for (int i = 0; i < 16; i++) player.tick();
+        player.releaseUsingItem();
+        stack.use(helper.getLevel(), player, InteractionHand.MAIN_HAND);
+        player.releaseUsingItem();
+        var front = helper.spawn(EntityType.CREEPER, new BlockPos(6, 6, 7));
+        var far = helper.spawn(EntityType.CREEPER, new BlockPos(6, 6, 11));
+        draw(player);
+        player.attack(front);
+        helper.assertTrue(!PufferfishUmbrellaCombat.hasMomentum(player) && Math.abs(front.getHealth() - 8.95) < 0.01
+                && far.hasEffect(MobEffects.WITHER) && far.hasEffect(MobEffects.GLOWING) && far.getHealth() < 20,
+                "Missing radiant riposte: " + front.getHealth() + ", " + far.getHealth());
         helper.succeed();
     }
 

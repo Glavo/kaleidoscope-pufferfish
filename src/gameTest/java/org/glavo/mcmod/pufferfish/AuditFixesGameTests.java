@@ -350,7 +350,8 @@ public final class AuditFixesGameTests {
 
         // Void thrust pierces past struck to hit the second hostile mob behind it.
         var player = helper.makeMockPlayer(GameType.SURVIVAL);
-        var start = helper.absolutePos(new BlockPos(5, 3, 5)).getCenter();
+        for (int z = 5; z <= 11; z++) helper.setBlock(new BlockPos(5, 2, z), Blocks.STONE);
+        var start = net.minecraft.world.phys.Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(5, 3, 5)));
         player.setPos(start);
         player.setNoGravity(true);
         player.setYRot(0);

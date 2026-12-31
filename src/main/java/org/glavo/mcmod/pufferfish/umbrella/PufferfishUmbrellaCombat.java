@@ -5,6 +5,7 @@ package org.glavo.mcmod.pufferfish.umbrella;
 
 import static org.glavo.mcmod.pufferfish.umbrella.PufferfishUmbrellaBehavior.*;
 import static org.glavo.mcmod.pufferfish.umbrella.PufferfishUmbrellaConfig.*;
+import static org.glavo.mcmod.pufferfish.umbrella.PufferfishUmbrellaMove.*;
 
 import org.glavo.mcmod.pufferfish.AmethystResonance;
 import org.glavo.mcmod.pufferfish.PufferfishEnchantments;
@@ -31,7 +32,6 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.animal.Cat;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.AbstractArrow;
 import net.minecraft.world.entity.projectile.Projectile;
@@ -44,11 +44,9 @@ import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.EntityHitResult;
 
-/// One-shot spear hits, passive canopy deflection and timed opening gusts.
+/// Authoritative melee, timed gusts and projectile deflection.
 @NotNullByDefault
 public final class PufferfishUmbrellaCombat {
-    /// Shared across hands so swapping stacks cannot skip a recovery period.
-    private static final Map<Player, Long> LUNGES = new WeakHashMap<>();
     /// Folding ends the sweep without resetting its cooldown.
     private static final Map<Player, Long> NEXT_GUST = new WeakHashMap<>();
     /// Each player can have only one opening gust.
@@ -67,7 +65,6 @@ public final class PufferfishUmbrellaCombat {
     public static void clearAll() {
         PufferfishUmbrellaItem.clearPresses();
         UmbrellaChain.clear();
-        LUNGES.clear();
         GUSTS.clear();
         NEXT_GUST.clear();
     }
@@ -79,10 +76,10 @@ public final class PufferfishUmbrellaCombat {
             if (player.level().isClientSide()) return;
             PufferfishUmbrellaItem.forget(player);
             UmbrellaChain.forget(player);
-            LUNGES.remove(player);
             NEXT_GUST.remove(player);
             GUSTS.remove(player);
         });
+        NeoForge.EVENT_BUS.addListener(PufferfishUmbrellaCombat::protect);
         NeoForge.EVENT_BUS.addListener(PufferfishUmbrellaSpin::brace);
         NeoForge.EVENT_BUS.addListener(PufferfishUmbrellaCombat::damage);
         NeoForge.EVENT_BUS.addListener(PufferfishUmbrellaCombat::hit);
@@ -94,10 +91,28 @@ public final class PufferfishUmbrellaCombat {
         return UmbrellaChain.hasWind(player);
     }
 
-    /// Tests full-strength sprint attacks before vanilla clears the sprint flag.
-    private static boolean lunging(Player player) {
-        return player.isSprinting() && player.getAttackStrengthScale(0.5F) >= 0.85F
-                && player.level().getGameTime() >= LUNGES.getOrDefault(player, 0L);
+    /// Never let vanilla resolve a primary umbrella attack against a protected companion.
+    private static void protect(net.neoforged.neoforge.event.entity.player.AttackEntityEvent event) {
+        var player = event.getEntity();
+        if (player.getMainHandItem().getItem() instanceof PufferfishUmbrellaItem
+                && event.getTarget() instanceof LivingEntity target && !hostileTarget(player, target)) {
+            event.setCanceled(true);
+        }
+    }
+
+    /// Records input before vanilla resolves the hit. Only misses may advance directly from a packet.
+    public static void swing(Player player, byte bits) {
+        if (!(player.level() instanceof ServerLevel) || !enabled() || (bits & ~31) != 0
+                || !player.isAlive() || player.isSpectator() || player.isUsingItem()
+                || !(player.getMainHandItem().getItem() instanceof PufferfishUmbrellaItem item)) return;
+        UmbrellaChain.of(player).swing(player, item, bits);
+    }
+
+    /// Only a sprinting opener or void attack can spend the shared lunge cooldown.
+    private static boolean lunging(Player player, PufferfishMaterial material, PufferfishUmbrellaMove move) {
+        return player.isSprinting() && material != PufferfishMaterial.HEAVY
+                && (move == COMBO_1 || material == PufferfishMaterial.VOID && (move == COMBO_2 || move == COMBO_3))
+                && player.level().getGameTime() >= UmbrellaChain.of(player).nextLunge;
     }
 
     /// Adjusts incoming blasts and thrusts before armor is applied.
@@ -111,12 +126,19 @@ public final class PufferfishUmbrellaCombat {
         }
         if (!source.is(DamageTypes.PLAYER_ATTACK) || !(source.getDirectEntity() instanceof Player player)) return;
         var stack = player.getMainHandItem();
-        if (!(stack.getItem() instanceof PufferfishUmbrellaItem) || PufferfishUmbrellaItem.isEffectivelyOpen(player, stack)) return;
-        if (lunging(player)) event.setAmount((float) (event.getAmount() * (1 + value(LUNGE_BONUS))));
-        if (PufferfishUmbrellaState.of(stack).lightningChargeTicks() > 0) event.setAmount(event.getAmount() + 4);
+        if (!(stack.getItem() instanceof PufferfishUmbrellaItem item) || player.level().isClientSide()) return;
+        if (!hostileTarget(player, target)) {
+            event.setCanceled(true);
+            return;
+        }
+        var move = UmbrellaChain.of(player).select(player, item, false);
+        float amount = event.getAmount() * move.multiplier(item.style());
+        if (lunging(player, item.variant.material(), move)) amount *= (float) (1 + value(LUNGE_BONUS));
+        if (move.finisher() && PufferfishUmbrellaState.of(stack).lightningChargeTicks() > 0) amount += 4;
+        event.setAmount(amount);
     }
 
-    /// Spends cooldown and charge only when a strike actually connects.
+    /// Only a successful primary hit commits the move, spends momentum and initiates footwork.
     private static void hit(LivingDamageEvent.Post event) {
         if (!enabled() || !event.getSource().is(DamageTypes.PLAYER_ATTACK)
                 || !(event.getSource().getDirectEntity() instanceof Player player)
@@ -125,72 +147,113 @@ public final class PufferfishUmbrellaCombat {
         var stack = player.getMainHandItem();
         if (!(stack.getItem() instanceof PufferfishUmbrellaItem item)) return;
         var target = event.getEntity();
-        if (target instanceof Cat) return;
-        if (PufferfishUmbrellaItem.isEffectivelyOpen(player, stack)) {
-            repel(player, target, 1.1);
-            level.playSound(null, target.blockPosition(), SoundEvents.BAT_TAKEOFF, SoundSource.PLAYERS, 1, 0.65F);
-            return;
-        }
-        pierce(level, player, stack, target);
-        if (PufferfishUmbrellaState.of(stack).lightningChargeTicks() > 0) {
-            PufferfishUmbrellaState.CLOSED.store(stack);
-            level.sendParticles(ParticleTypes.ELECTRIC_SPARK, target.getX(), target.getY(0.5), target.getZ(), 24, 0.4, 0.6, 0.4, 0.12);
-        }
-        boolean lunge = lunging(player);
-        if (lunge && item.variant.material() == PufferfishMaterial.VOID) {
-            LUNGES.put(player, level.getGameTime() + 40);
-            org.glavo.mcmod.pufferfish.VoidPufferfishBehavior.thrust(level, player, target);
-        } else if (lunge) {
-            LUNGES.put(player, level.getGameTime() + value(LUNGE_COOLDOWN));
-            if (player.onGround() || player.isInWater() || player.fallDistance < 1 && !player.isFallFlying() && !player.getAbilities().flying) {
-                var step = player.getLookAngle().multiply(1, 0, 1).normalize().scale(0.28);
-                if (level.noCollision(player, player.getBoundingBox().expandTowards(step))) {
-                    player.push(step.x, 0, step.z);
-                    player.hurtMarked = true;
+        var chain = UmbrellaChain.of(player);
+        var move = chain.select(player, item, false);
+        byte bits = chain.takeDirections(player);
+        boolean heavy = item.style() == PufferfishUmbrellaStyle.TITAN;
+        boolean lunge = lunging(player, item.variant.material(), move);
+        chain.advance(player, item, move, bits);
+        if (move == LIGHT_POKE) return;
+        float damage = (float) player.getAttributeValue(Attributes.ATTACK_DAMAGE);
+        int hits = target instanceof Enemy ? 1 : 0;
+        switch (move) {
+            case OPEN_SWEEP -> {
+                repel(player, target, heavy ? 1.4 : 1);
+                wave(level, player, target, 2.8, 140, 0, heavy ? 1.4 : 1);
+            }
+            case COMBO_1 -> {
+                if (heavy) repel(player, target, 0.75);
+            }
+            case COMBO_2 -> hits += sweepArc(level, player, stack, target, heavy, damage);
+            case COMBO_3, RIPOSTE -> {
+                if (heavy) {
+                    wave(level, player, target, move == RIPOSTE ? 3.5 : 3, 180, damage * 0.55F, 1.1);
+                    repel(player, target, 1.1);
+                } else {
+                    double extra = item.variant.material() == PufferfishMaterial.RADIANT ? 1.5 : 0;
+                    pierce(level, player, stack, target, damage * (move == RIPOSTE ? 0.8F : 0.6F), extra);
+                    wave(level, player, target, 2.4, 360, 0, 0.4);
                 }
             }
-            level.playSound(null, target.blockPosition(), SoundEvents.TRIDENT_HIT, SoundSource.PLAYERS, 1, 1.3F);
+            case AIR_VAULT -> {
+                if (!heavy) pierce(level, player, stack, target, damage * 0.6F, 0);
+            }
+            default -> {}
         }
-        if (item.variant.material() == PufferfishMaterial.AMETHYST && (lunge || player.fallDistance > 0
-                && player.getAttackStrengthScale(0.5F) > 0.9F && !player.isSprinting() && !player.isInWater()
-                && !player.onGround() && !player.onClimbable() && !player.isPassenger() && !player.hasEffect(MobEffects.BLINDNESS))) {
-            AmethystResonance.trigger(level, target.blockPosition(), player);
+        if (move != OPEN_SWEEP) {
+            sting(stack, player, target);
+            element(level, player, stack, item.variant.material(), target, move, hits, lunge);
         }
-        sting(stack, player, target);
+        PufferfishUmbrellaFootwork.apply(level, player, item, target, chain, move, bits, lunge);
     }
 
-    /// Continues a charged hit along the actual aim ray, stopping at solid cover and the player's reach.
-    private static void pierce(ServerLevel level, Player player, ItemStack stack, LivingEntity first) {
+    /// Distributes secondary damage without recursively triggering melee, thorns or additional weapon wear.
+    private static int sweepArc(ServerLevel level, Player player, ItemStack stack, LivingEntity first,
+                                boolean heavy, float damage) {
+        var source = PufferfishUmbrellas.damageSource(level, player);
+        int hits = 0;
+        var lateral = net.minecraft.world.phys.Vec3.directionFromRotation(0, player.getYRot() + (heavy ? 90 : -90));
+        for (var mob : PufferfishUmbrellaSpin.enemies(level, player, heavy ? 3.4 : 3, heavy ? 150 : 120)) {
+            if (mob == first || !mob.hurt(source, damage * (heavy ? 0.65F : 0.55F))) continue;
+            hits++;
+            mob.knockback(heavy ? 0.9 : 0.35, -lateral.x, -lateral.z);
+            mob.hurtMarked = true;
+            sting(stack, player, mob);
+        }
+        return hits;
+    }
+
+    /// Pushes nearby enemies without dealing a second hit to the primary target.
+    private static void wave(ServerLevel level, Player player, LivingEntity first, double radius,
+                             double degrees, float damage, double strength) {
+        for (var mob : PufferfishUmbrellaSpin.enemies(level, player, radius, degrees)) {
+            if (mob == first) continue;
+            if (damage > 0) mob.hurt(PufferfishUmbrellas.damageSource(level, player), damage);
+            repel(player, mob, strength);
+        }
+    }
+
+    /// Continues the actual aim ray from the primary impact to the first solid block.
+    private static void pierce(ServerLevel level, Player player, ItemStack stack, LivingEntity first,
+                               float damage, double extraReach) {
         var start = player.getEyePosition();
-        var aim = start.add(player.getLookAngle().scale(player.entityInteractionRange()));
+        var aim = start.add(player.getLookAngle().scale(player.entityInteractionRange() + extraReach));
         var end = level.clip(new ClipContext(start, aim, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player)).getLocation();
         var impact = first.getBoundingBox().inflate(0.1).clip(start, end);
         if (impact.isEmpty()) return;
-        boolean charged = player.getAttackStrengthScale(0.5F) >= 0.85F;
-        var tip = impact.get();
-        if (charged) {
-            // A separate damage type prevents recursion and spends the lunge and copper charge only once.
-            float damage = (float) player.getAttributeValue(Attributes.ATTACK_DAMAGE) * 0.5F;
-            var source = PufferfishUmbrellas.damageSource(level, player);
-            for (var mob : level.getEntitiesOfClass(LivingEntity.class, new AABB(impact.get(), end).inflate(0.1),
-                    e -> e != first && e instanceof Enemy && hostileTarget(player, e))) {
-                var hit = mob.getBoundingBox().inflate(0.08).clip(impact.get(), end);
-                if (hit.isEmpty() || !mob.hurt(source, damage)) continue;
+        var source = PufferfishUmbrellas.damageSource(level, player);
+        for (var mob : level.getEntitiesOfClass(LivingEntity.class, new AABB(impact.get(), end).inflate(0.1),
+                e -> e != first && e instanceof Enemy && hostileTarget(player, e))) {
+            if (mob.getBoundingBox().inflate(0.08).clip(impact.get(), end).isPresent() && mob.hurt(source, damage)) {
                 sting(stack, player, mob);
-                if (start.distanceToSqr(hit.get()) > start.distanceToSqr(tip)) tip = hit.get();
             }
         }
-        var grip = start.add(0, -0.24, 0);
-        int count = charged ? 8 : 4;
-        for (int i = 1; i <= count; i++) {
-            var point = grip.lerp(tip, (double) i / count);
-            level.sendParticles(ParticleTypes.CRIT, point.x, point.y, point.z, 1, 0.015, 0.015, 0.015, 0.01);
+    }
+
+    /// Resonance also rewards multi-target sweeps. Other charges are saved for finishers.
+    private static void element(ServerLevel level, Player player, ItemStack stack, PufferfishMaterial material,
+                                LivingEntity target, PufferfishUmbrellaMove move, int hits, boolean lunge) {
+        if (material == PufferfishMaterial.AMETHYST && (move.finisher() || move == COMBO_2 && hits >= 2
+                || lunge || move == AIR_VAULT)) {
+            AmethystResonance.trigger(level, target.blockPosition(), player);
+        }
+        if (!move.finisher()) return;
+        switch (material) {
+            case REDSTONE -> RedstonePufferfishBehavior.staticBurst(level, target.blockPosition(), target);
+            case SCULK -> org.glavo.mcmod.pufferfish.SculkPufferfishBehavior.sonarPulse(level, player.blockPosition(), player, 16);
+            case COPPER -> {
+                if (PufferfishUmbrellaState.of(stack).lightningChargeTicks() > 0) {
+                    PufferfishUmbrellaState.CLOSED.store(stack);
+                    PufferfishUmbrellaSpin.arc(level, player);
+                }
+            }
+            default -> {}
         }
     }
 
     /// Applies the skin's poison or radiant effects.
     private static void sting(ItemStack stack, Player player, LivingEntity target) {
-        if (target instanceof Cat || target instanceof net.minecraft.world.entity.animal.Pufferfish) return;
+        if (!hostileTarget(player, target)) return;
         if (stack.getItem() instanceof PufferfishUmbrellaItem item && item.variant.material() == PufferfishMaterial.RADIANT) {
             target.addEffect(new MobEffectInstance(MobEffects.WITHER, 80), player);
             target.addEffect(new MobEffectInstance(MobEffects.GLOWING, 100), player);
@@ -209,6 +272,7 @@ public final class PufferfishUmbrellaCombat {
     /// Begins a sweep only if the server accepted this parry.
     static boolean open(Player player, ItemStack stack) {
         if (!(player.level() instanceof ServerLevel level)) return false;
+        UmbrellaChain.of(player).reset();
         long now = level.getGameTime();
         if (now < NEXT_GUST.getOrDefault(player, 0L)) return false;
         NEXT_GUST.put(player, now + value(PARRY_COOLDOWN));
