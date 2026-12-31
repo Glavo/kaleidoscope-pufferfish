@@ -20,10 +20,14 @@ import org.glavo.mcmod.pufferfish.PufferfishPlease;
 import org.glavo.mcmod.pufferfish.PufferfishVariant;
 import org.glavo.mcmod.pufferfish.umbrella.PufferfishUmbrellaItem;
 import org.glavo.mcmod.pufferfish.umbrella.PufferfishUmbrellaState;
+import org.glavo.mcmod.pufferfish.umbrella.PufferfishUmbrellaStyle;
+import org.jetbrains.annotations.NotNullByDefault;
 import org.jetbrains.annotations.Nullable;
 
 /// Shows cultivation ranks and blast protection while hiding redundant tooltip lines.
+@NotNullByDefault
 public final class PufferfishTooltips {
+    /// Tooltip event handlers only.
     private PufferfishTooltips() {}
 
     /// Removes empty food descriptions and appends equipment traits and cultivation ranks.
@@ -41,6 +45,17 @@ public final class PufferfishTooltips {
             var state = PufferfishUmbrellaState.of(stack);
             var lines = event.getToolTip();
             String prefix = "tooltip.pufferfish_please.umbrella.";
+            var style = item.style();
+            var school = switch (style) {
+                case RANGER -> "style.ranger";
+                case TITAN -> "style.titan";
+                case PHANTOM -> "style.phantom";
+            };
+            lines.add(Component.translatable(prefix + school).withStyle(switch (style) {
+                case RANGER -> ChatFormatting.GREEN;
+                case TITAN -> ChatFormatting.GOLD;
+                case PHANTOM -> ChatFormatting.LIGHT_PURPLE;
+            }));
             lines.add(Component.translatable(prefix + (state.open() ? "open" : "closed"),
                     PufferfishUmbrellaItem.tier(stack)).withStyle(ChatFormatting.AQUA));
             if (state.lightningChargeTicks() > 0) {
@@ -50,9 +65,24 @@ public final class PufferfishTooltips {
             if (event.getFlags().hasShiftDown()) {
                 lines.add(Component.translatable(prefix + "controls").withStyle(ChatFormatting.GRAY));
                 lines.add(Component.translatable(prefix + "combat").withStyle(ChatFormatting.GRAY));
-                lines.add(Component.translatable(prefix + (item.variant == PufferfishVariant.HEAVY ? "heavy" : "glide"))
-                        .withStyle(ChatFormatting.GRAY));
-                if (item.variant.copperIndex() >= 0) lines.add(Component.translatable(prefix + "copper").withStyle(ChatFormatting.GRAY));
+                boolean heavy = style == PufferfishUmbrellaStyle.TITAN;
+                var technique = switch (item.variant.material()) {
+                    case HEAVY -> "titan";
+                    case RADIANT -> "radiant";
+                    case VOID -> "void";
+                    default -> "ranger";
+                };
+                lines.add(Component.translatable(prefix + technique).withStyle(ChatFormatting.GRAY));
+                lines.add(Component.translatable(prefix + (heavy ? "bracing" : "momentum")).withStyle(ChatFormatting.GRAY));
+                lines.add(Component.translatable(prefix + (heavy ? "heavy" : "glide")).withStyle(ChatFormatting.GRAY));
+                @Nullable String element = switch (item.variant.material()) {
+                    case COPPER -> "copper";
+                    case REDSTONE -> "redstone";
+                    case AMETHYST -> "amethyst";
+                    case SCULK -> "sculk";
+                    default -> null;
+                };
+                if (element != null) lines.add(Component.translatable(prefix + element).withStyle(ChatFormatting.GRAY));
             } else lines.add(Component.translatable(prefix + "hint").withStyle(ChatFormatting.DARK_GRAY));
         }
         if (PufferfishVariant.of(stack) == PufferfishVariant.STURDY) {
@@ -137,7 +167,7 @@ public final class PufferfishTooltips {
         if (event.getItemStack().isEmpty()) return;
         var lines = event.getTooltipElements();
         for (int index = lines.size() - 1; index > 0; index--) {
-            var text = lines.get(index).left().orElse(null);
+            @Nullable var text = lines.get(index).left().orElse(null);
             if (text instanceof Component component
                     && component.getContents() instanceof TranslatableContents translation
                     && translation.getKey().equals("itemGroup.pufferfish_please")

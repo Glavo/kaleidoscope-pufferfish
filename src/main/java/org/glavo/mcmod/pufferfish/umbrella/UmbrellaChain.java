@@ -150,6 +150,8 @@ final class UmbrellaChain {
             if (stack.getItem() instanceof PufferfishUmbrellaItem item) {
                 UmbrellaActionPayload.send(player, item.style(), PufferfishUmbrellaMove.WIND_READY, (byte) 0, true);
             }
+            player.displayClientMessage(net.minecraft.network.chat.Component.translatable(
+                    "message.pufferfish_please.umbrella.wind"), true);
             level.playSound(null, player.blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.65F, 1.35F);
         }
         windUntil = now + 50;

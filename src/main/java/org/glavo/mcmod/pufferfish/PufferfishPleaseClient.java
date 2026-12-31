@@ -28,20 +28,34 @@ import org.glavo.mcmod.pufferfish.client.PufferfishTextures;
 import org.glavo.mcmod.pufferfish.client.PufferfishConduitRenderer;
 import org.glavo.mcmod.pufferfish.client.PufferfishFlailHeadRenderer;
 import org.glavo.mcmod.pufferfish.client.PufferfishFlailItemRenderer;
+import org.glavo.mcmod.pufferfish.client.PufferfishLampItemRenderer;
+import org.glavo.mcmod.pufferfish.client.PufferfishShieldRenderer;
+import org.glavo.mcmod.pufferfish.client.PufferfishBoatItemRenderer;
+import org.glavo.mcmod.pufferfish.client.DeflatedPufferfishItemRenderer;
+import org.glavo.mcmod.pufferfish.client.PufferfishUmbrellaClientEvents;
 import org.glavo.mcmod.pufferfish.client.PufferfishUmbrellaRenderer;
 import org.glavo.mcmod.pufferfish.umbrella.PufferfishUmbrellas;
 import org.glavo.mcmod.pufferfish.client.PufferfishTooltips;
 import org.glavo.mcmod.pufferfish.client.PelagicLeviathanRenderer;
 import org.glavo.mcmod.pufferfish.client.PelagicShoalEffects;
 import org.glavo.mcmod.pufferfish.shoal.SovereignBlocks;
+import org.jetbrains.annotations.NotNullByDefault;
+import org.jetbrains.annotations.Nullable;
 
+/// Registers input, model and rendering hooks on the physical client.
+@NotNullByDefault
 @Mod(value = PufferfishPlease.MODID, dist = Dist.CLIENT)
 public class PufferfishPleaseClient {
-    private PufferfishFlailItemRenderer flailRenderer;
-    private org.glavo.mcmod.pufferfish.client.PufferfishLampItemRenderer lampRenderer;
-    private org.glavo.mcmod.pufferfish.client.PufferfishShieldRenderer shieldRenderer;
-    private org.glavo.mcmod.pufferfish.client.PufferfishBoatItemRenderer boatRenderer;
-    private org.glavo.mcmod.pufferfish.client.DeflatedPufferfishItemRenderer deflatedFishRenderer;
+    /// Shared flail renderer, available after the first client setup request.
+    private @Nullable PufferfishFlailItemRenderer flailRenderer;
+    /// Shared lamp renderer, available after the first client setup request.
+    private @Nullable PufferfishLampItemRenderer lampRenderer;
+    /// Shared shield renderer, available after the first client setup request.
+    private @Nullable PufferfishShieldRenderer shieldRenderer;
+    /// Shared boat renderer, available after the first client setup request.
+    private @Nullable PufferfishBoatItemRenderer boatRenderer;
+    /// Shared worn fish renderer, available after the first client setup request.
+    private @Nullable DeflatedPufferfishItemRenderer deflatedFishRenderer;
 
     /// Installs client renderers, resource listeners and the Shoal's atmosphere.
     public PufferfishPleaseClient(IEventBus bus) {
@@ -90,7 +104,7 @@ public class PufferfishPleaseClient {
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, org.glavo.mcmod.pufferfish.client.PufferfishFlailArmAnimation::renderHand);
         NeoForge.EVENT_BUS.addListener(org.glavo.mcmod.pufferfish.client.PufferfishFlailTether::beginFrame);
         NeoForge.EVENT_BUS.addListener(org.glavo.mcmod.pufferfish.client.PufferfishFlailInput::attack);
-        org.glavo.mcmod.pufferfish.client.PufferfishUmbrellaClientEvents.register();
+        PufferfishUmbrellaClientEvents.register();
         NeoForge.EVENT_BUS.addListener(org.glavo.mcmod.pufferfish.client.PufferfishChariotInput::tick);
         NeoForge.EVENT_BUS.addListener(org.glavo.mcmod.pufferfish.client.PufferfishBalloonInput::tick);
         NeoForge.EVENT_BUS.addListener(org.glavo.mcmod.pufferfish.client.PufferfishFlailTether::captureWorld);
@@ -99,16 +113,19 @@ public class PufferfishPleaseClient {
         NeoForge.EVENT_BUS.addListener(PufferfishTooltips::details);
     }
 
-    private org.glavo.mcmod.pufferfish.client.PufferfishBoatItemRenderer boatRenderer() {
-        if (boatRenderer == null) boatRenderer = new org.glavo.mcmod.pufferfish.client.PufferfishBoatItemRenderer();
+    /// Returns the shared boat item renderer.
+    private PufferfishBoatItemRenderer boatRenderer() {
+        if (boatRenderer == null) boatRenderer = new PufferfishBoatItemRenderer();
         return boatRenderer;
     }
 
-    private org.glavo.mcmod.pufferfish.client.PufferfishShieldRenderer shieldRenderer() {
-        if (shieldRenderer == null) shieldRenderer = new org.glavo.mcmod.pufferfish.client.PufferfishShieldRenderer();
+    /// Returns the shared shield item renderer.
+    private PufferfishShieldRenderer shieldRenderer() {
+        if (shieldRenderer == null) shieldRenderer = new PufferfishShieldRenderer();
         return shieldRenderer;
     }
 
+    /// Registers the shield blocking property on the render thread.
     private void clientSetup(net.neoforged.fml.event.lifecycle.FMLClientSetupEvent event) {
         event.enqueueWork(() -> PufferfishShields.VARIANTS.values().forEach(item ->
                 net.minecraft.client.renderer.item.ItemProperties.register(item.get(), ResourceLocation.withDefaultNamespace("blocking"),
@@ -116,7 +133,7 @@ public class PufferfishPleaseClient {
     }
 
     /// Shared by all canopy materials and recreated only on first use.
-    private @org.jetbrains.annotations.Nullable PufferfishUmbrellaRenderer umbrellaRenderer;
+    private @Nullable PufferfishUmbrellaRenderer umbrellaRenderer;
 
     /// Defers construction until the client dispatchers exist.
     private PufferfishUmbrellaRenderer umbrellaRenderer() {
@@ -151,11 +168,13 @@ public class PufferfishPleaseClient {
         event.registerBlockEntityRenderer(PufferfishBlocks.PLACED_FISH_ENTITY.get(), org.glavo.mcmod.pufferfish.client.PlacedPufferfishRenderer::new);
     }
 
-    private org.glavo.mcmod.pufferfish.client.PufferfishLampItemRenderer lampRenderer() {
-        if (lampRenderer == null) lampRenderer = new org.glavo.mcmod.pufferfish.client.PufferfishLampItemRenderer();
+    /// Returns the shared lamp item renderer.
+    private PufferfishLampItemRenderer lampRenderer() {
+        if (lampRenderer == null) lampRenderer = new PufferfishLampItemRenderer();
         return lampRenderer;
     }
 
+    /// Binds item extensions to their registered variants.
     private void registerItemExtensions(RegisterClientExtensionsEvent event) {
         registerItemRenderer(event, deflatedFishRenderer(), net.minecraft.core.registries.BuiltInRegistries.ITEM.stream()
                 .filter(item -> PufferfishItems.isPufferfish(item.getDefaultInstance()))
@@ -172,6 +191,7 @@ public class PufferfishPleaseClient {
         registerItemRenderer(event, flailRenderer(), PufferfishItems.FLAIL_VARIANTS.stream().map(item -> item.get()).toArray(net.minecraft.world.item.Item[]::new));
     }
 
+    /// Preserves item extensions already supplied by another mod.
     private static void registerItemRenderer(RegisterClientExtensionsEvent event,
             net.neoforged.neoforge.client.extensions.common.IClientItemExtensions extensions, net.minecraft.world.item.Item... items) {
         for (var item : items) {
@@ -179,17 +199,20 @@ public class PufferfishPleaseClient {
         }
     }
 
-    private org.glavo.mcmod.pufferfish.client.DeflatedPufferfishItemRenderer deflatedFishRenderer() {
-        if (deflatedFishRenderer == null) deflatedFishRenderer = new org.glavo.mcmod.pufferfish.client.DeflatedPufferfishItemRenderer();
+    /// Returns the shared item renderer for worn fish.
+    private DeflatedPufferfishItemRenderer deflatedFishRenderer() {
+        if (deflatedFishRenderer == null) deflatedFishRenderer = new DeflatedPufferfishItemRenderer();
         return deflatedFishRenderer;
     }
 
+    /// Registers the atlas sources for generated sprites.
     private void registerSprites(RegisterSpriteSourceTypesEvent event) {
         event.register(PufferfishPlease.id("ancient_prismarine"), org.glavo.mcmod.pufferfish.client.AncientPrismarineSpriteSource.TYPE);
         event.register(PufferfishPlease.id("dyed_pufferfish"), PufferfishSpriteSource.TYPE);
         event.register(PufferfishPlease.id("pufferfish_effects"), org.glavo.mcmod.pufferfish.client.PufferfishEffectSpriteSource.TYPE);
     }
 
+    /// Includes standalone steamer and dyed fish models in the next bake.
     private void registerModels(ModelEvent.RegisterAdditional event) {
         event.register(ModelResourceLocation.standalone(PufferfishPlease.id("item/raw_pufferfish_baozi_steamer")));
         event.register(ModelResourceLocation.standalone(PufferfishPlease.id("item/pufferfish_baozi_steamer")));
@@ -199,6 +222,7 @@ public class PufferfishPleaseClient {
         }
     }
 
+    /// Refreshes render resources and discards stale animation samples on reload.
     private void registerReloadListeners(RegisterClientReloadListenersEvent event) {
         event.registerReloadListener(deflatedFishRenderer());
         event.registerReloadListener(boatRenderer());
@@ -215,6 +239,7 @@ public class PufferfishPleaseClient {
         });
     }
 
+    /// Wraps baked inventory models for dye and wear variants.
     private void wrapModels(ModelEvent.ModifyBakingResult event) {
         for (boolean bucket : new boolean[] {false, true}) {
             var id = new ModelResourceLocation(ResourceLocation.withDefaultNamespace(bucket ? "pufferfish_bucket" : "pufferfish"), "inventory");
