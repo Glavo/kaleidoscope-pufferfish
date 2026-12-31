@@ -5,6 +5,11 @@ package org.glavo.mcmod.pufferfish;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import io.netty.buffer.Unpooled;
+import net.minecraft.client.model.PlayerModel;
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.client.renderer.entity.layers.ItemInHandLayer;
+import net.minecraft.client.renderer.entity.player.PlayerRenderer;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.ModelLayers;
 import net.minecraft.client.Minecraft;
@@ -44,6 +49,7 @@ public final class PufferfishUmbrellaClientTest {
     /// Exercises folded, partially open and extended geometry in both capture and live buffers.
     public static void verify(Minecraft minecraft) {
         verifyControls(minecraft);
+        verifyShelter(minecraft);
         var live = minecraft.renderBuffers().bufferSource();
         var pose = new PoseStack();
         pose.translate(0.25, -0.5, 1.0);
@@ -82,6 +88,41 @@ public final class PufferfishUmbrellaClientTest {
                 }
             }
         });
+    }
+
+    /// Check the actual held item transform, including the slim player's shifted wrist.
+    private static void verifyShelter(Minecraft minecraft) {
+        var context = new EntityRendererProvider.Context(minecraft.getEntityRenderDispatcher(), minecraft.getItemRenderer(),
+                minecraft.getBlockRenderer(), minecraft.getEntityRenderDispatcher().getItemInHandRenderer(),
+                minecraft.getResourceManager(), minecraft.getEntityModels(), minecraft.font);
+        var player = new TestPlayer(minecraft);
+        player.setOnGround(true);
+        for (boolean slim : new boolean[] {false, true}) {
+            var renderer = new PlayerRenderer(context, slim);
+            var model = renderer.getModel();
+            model.young = false;
+            var layer = new ItemInHandLayer<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>>(
+                    renderer, context.getItemInHandRenderer());
+            for (var hand : InteractionHand.values()) {
+                for (var arm : HumanoidArm.values()) {
+                    player.setMainArm(arm);
+                    var stack = PufferfishUmbrellas.VARIANTS.get(PufferfishVariant.NORMAL).toStack();
+                    new PufferfishUmbrellaState(true, 0).store(stack);
+                    player.setItemInHand(hand, stack);
+                    player.tickCount += 6;
+                    model.setupAnim(player, 0, 0, player.tickCount, 0, 0);
+                    var capture = new RenderCapture();
+                    layer.render(new PoseStack(), capture, LightTexture.FULL_BRIGHT, player, 0, 0, 0, 0, 0, 0);
+                    var bounds = capture.bounds();
+                    // The head spans +/- 0.25 blocks in both horizontal directions.
+                    if (bounds.minX > -0.65 || bounds.maxX < 0.65 || bounds.minZ > -0.65
+                            || bounds.maxZ < 0.65 || bounds.minY > -1 || bounds.getXsize() < 1.9) {
+                        throw new IllegalStateException("Canopy missed the head: " + hand + ", " + arm + ", " + bounds);
+                    }
+                    player.setItemInHand(hand, ItemStack.EMPTY);
+                }
+            }
+        }
     }
 
     /// Checks use events and the extension and recovery of both arms.

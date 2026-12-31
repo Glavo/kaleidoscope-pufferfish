@@ -90,7 +90,7 @@ final class PufferfishUmbrellaEffects {
         for (int i = 0; i < 2; i++) {
             double angle = turn + i * Math.PI;
             var offset = right.scale(Math.cos(angle)).add(up.scale(Math.sin(angle)));
-            var point = center.add(offset.scale(0.78));
+            var point = center.add(offset.scale(PufferfishUmbrellaModel.RADIUS + 0.05));
             var type = submerged ? ParticleTypes.BUBBLE : dust(material, ticks + i);
             level.addParticle(type, point.x, point.y, point.z, offset.x * 0.02, offset.y * 0.02, offset.z * 0.02);
         }
@@ -101,7 +101,7 @@ final class PufferfishUmbrellaEffects {
             level.addParticle(material == PufferfishMaterial.VOID ? ParticleTypes.REVERSE_PORTAL : ParticleTypes.END_ROD,
                     tip.x, tip.y, tip.z, 0, 0.012, 0);
         }
-        if (material == PufferfishMaterial.RADIANT && ticks % 20 == 0) ring(level, center, right, up, 0.83, GOLD, 16);
+        if (material == PufferfishMaterial.RADIANT && ticks % 20 == 0) ring(level, center, right, up, PufferfishUmbrellaModel.RADIUS + 0.09, GOLD, 16);
     }
 
     /// A tilted arc for sweeps, a straight line for pokes and a helix with a bloom at the finish.

@@ -96,16 +96,20 @@ public final class PufferfishUmbrellaRenderer extends BlockEntityWithoutLevelRen
             pose.translate(0.5, 0.5, 0.5);
             if (context.firstPerson()) {
                 pose.mulPose(Axis.XP.rotationDegrees(Mth.lerp(open, -48, -5)));
+                // Foreshorten the raised guard in the camera view so its rim clears the reticle.
+                float width = 1 - 0.35F * frame.guard();
+                pose.scale(width, 1, width);
             } else if (context == ItemDisplayContext.THIRD_PERSON_LEFT_HAND || context == ItemDisplayContext.THIRD_PERSON_RIGHT_HAND) {
                 // The item layer already flips the hand around Y and rotates it by -90 degrees.
                 float reach = frame.reach();
                 pose.translate(0, 0, -0.35F * reach);
-                pose.mulPose(Axis.XP.rotationDegrees(Mth.lerp(open, -28, 7) - 62 * reach
+                pose.mulPose(Axis.XP.rotationDegrees(Mth.lerp(open, -28, 1) - 62 * reach
                         - 92 * frame.guard() - 55 * open * frame.strike()));
-                pose.mulPose(Axis.ZP.rotationDegrees(24 * frame.sweep()));
+                pose.mulPose(Axis.ZP.rotationDegrees(24 * frame.sweep()
+                        + (context == ItemDisplayContext.THIRD_PERSON_RIGHT_HAND ? 11 : -11) * open * (1 - frame.guard())));
             } else {
                 boolean gui = context == ItemDisplayContext.GUI;
-                float scale = (gui ? 1.0F : 0.76F) * Mth.lerp(open, 0.76F, 0.57F);
+                float scale = (gui ? 1.0F : 0.76F) * Mth.lerp(open, 0.76F, 0.41F);
                 pose.scale(scale, scale, scale);
                 pose.mulPose(Axis.ZP.rotationDegrees(Mth.lerp(open, -44, -24)));
                 pose.mulPose(Axis.XP.rotationDegrees(12 + 19 * open));

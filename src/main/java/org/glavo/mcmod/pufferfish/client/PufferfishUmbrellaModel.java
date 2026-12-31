@@ -27,6 +27,9 @@ public final class PufferfishUmbrellaModel {
     /// Top of the ferrule under the spearhead.
     private static final float CROWN = 1.09F;
 
+    /// Radius of the fabric at full extension, excluding the short tips.
+    static final float RADIUS = 1.04F;
+
     /// Geometry is emitted directly into the caller's buffers.
     private PufferfishUmbrellaModel() {}
 
@@ -89,7 +92,7 @@ public final class PufferfishUmbrellaModel {
             hardware.rod(axis(CROWN), shoulder, 0.011F, 0.012F);
             hardware.rod(shoulder, edge, 0.012F, 0.011F);
             hardware.rod(axis(collar), shoulder, 0.009F, 0.009F);
-            hardware.rod(edge, radial(i, 0.11F + 0.64F * open, edge.y - 0.095F), 0.025F + open * 0.018F, 0.001F);
+            hardware.rod(edge, radial(i, 0.11F + (RADIUS - 0.04F) * open, edge.y - 0.095F), 0.025F + open * 0.018F, 0.001F);
         }
 
         // The frame buffer may have been flushed once the cloth batch starts.
@@ -112,8 +115,8 @@ public final class PufferfishUmbrellaModel {
     private static Vector3f ring(int i, int band, float open) {
         return switch (band) {
             case 0 -> radial(i, 0.032F, CROWN);
-            case 1 -> radial(i, 0.066F + 0.33F * open, 0.73F + 0.28F * open);
-            default -> radial(i, 0.086F + 0.589F * open, 0.32F + 0.46F * open);
+            case 1 -> radial(i, 0.066F + (RADIUS * 0.56F - 0.066F) * open, 0.73F + 0.29F * open);
+            default -> radial(i, 0.086F + (RADIUS - 0.086F) * open, 0.32F + 0.50F * open);
         };
     }
 

@@ -136,7 +136,7 @@ public final class PufferfishUmbrellaPose {
             float guard = frame.guard();
             float aim = Mth.clamp(model.head.xRot, -1.25F, 1.25F);
             float rest = -0.94F + 0.1F * Mth.cos(player.walkAnimation.position(partial)) * player.walkAnimation.speed(partial);
-            float base = Mth.lerp(frame.open(), rest, -1.45F);
+            float base = Mth.lerp(frame.open(), rest, -1.84F);
             arm.xRot = Mth.lerp(guard, Mth.lerp(reach, base, aim - Mth.HALF_PI) - 0.92F * frame.lift(),
                     aim * 0.72F - 1.52F);
             arm.yRot = sign * (0.10F + 0.12F * frame.open() + 0.16F * reach - 1.18F * frame.sweep());
