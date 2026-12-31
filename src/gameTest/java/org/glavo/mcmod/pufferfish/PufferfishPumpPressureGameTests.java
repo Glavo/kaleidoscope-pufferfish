@@ -122,8 +122,9 @@ public final class PufferfishPumpPressureGameTests {
         });
     }
 
+    /// Only the void flail can be stored and repaired, and it cannot build excess pressure.
     @GameTest(template = "empty")
-    public static void flailsAreRejectedByPump(GameTestHelper helper) {
+    public static void onlyVoidFlailsCanUsePump(GameTestHelper helper) {
         var pump = placed(helper, ItemStack.EMPTY);
         var player = helper.makeMockPlayer(GameType.SURVIVAL);
         var hit = new net.minecraft.world.phys.BlockHitResult(pump.getBlockPos().getCenter(), net.minecraft.core.Direction.UP, pump.getBlockPos(), false);
@@ -137,6 +138,17 @@ public final class PufferfishPumpPressureGameTests {
                 var expected = flail.copy();
                 player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, flail);
                 var result = pump.getBlockState().useItemOn(flail, helper.getLevel(), player, net.minecraft.world.InteractionHand.MAIN_HAND, hit);
+                if (item == PufferfishItems.VOID_FLAIL) {
+                    helper.assertTrue(result.consumesAction() && flail.isEmpty() && ItemStack.matches(pump.fish(), expected),
+                            "Pump rejected or duplicated the void flail");
+                    var loaded = new PufferfishPumpBlockEntity(pump.getBlockPos(), pump.getBlockState());
+                    loaded.loadWithComponents(pump.saveWithoutMetadata(helper.getLevel().registryAccess()), helper.getLevel().registryAccess());
+                    loaded.setLevel(helper.getLevel());
+                    helper.assertTrue(ItemStack.matches(loaded.fish(), expected) && loaded.press(player) == damaged
+                            && !loaded.fish().isDamaged() && loaded.pressure() == 0, "Invalid void flail repair after reload");
+                    pump.removeFish();
+                    continue;
+                }
                 helper.assertTrue(result == net.minecraft.world.ItemInteractionResult.FAIL && pump.fish().isEmpty()
                         && ItemStack.matches(flail, expected), "Pump accepted or consumed a flail");
                 pump.setFish(flail);

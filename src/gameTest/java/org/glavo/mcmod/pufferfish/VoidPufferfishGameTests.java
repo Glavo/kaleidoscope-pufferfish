@@ -115,14 +115,14 @@ public final class VoidPufferfishGameTests {
             weapon.hurtAndBreak(3000, level, player, ignored -> {});
             helper.assertTrue(!weapon.isEmpty() && VoidPufferfishBehavior.exhausted(weapon)
                     && weapon.getDamageValue() == 2030, "Relic broke or kept charging");
-            if (weapon.is(PufferfishItems.VOID.get())) {
-                level.setBlockAndUpdate(pos, PufferfishBlocks.PUMP.get().defaultBlockState());
-                var pump = (PufferfishPumpBlockEntity) java.util.Objects.requireNonNull(level.getBlockEntity(pos));
-                pump.setFish(weapon);
-                pump.press(player);
-                helper.assertTrue(!VoidPufferfishBehavior.exhausted(pump.fish()) && pump.fish().getDamageValue() < 2030,
-                        "Pumping did not recharge the relic");
-            }
+            level.setBlockAndUpdate(pos, PufferfishBlocks.PUMP.get().defaultBlockState());
+            var pump = (PufferfishPumpBlockEntity) java.util.Objects.requireNonNull(level.getBlockEntity(pos));
+            pump.setFish(weapon);
+            helper.assertTrue(pump.press(player), "Pump rejected the worn relic");
+            var repaired = pump.removeFish();
+            helper.assertTrue(repaired.is(weapon.getItem()) && !VoidPufferfishBehavior.exhausted(repaired)
+                    && repaired.getDamageValue() < 2030, "Pumping did not recharge the relic");
+            level.removeBlock(pos, false);
             var drop = new ItemEntity(level, pos.getX(), level.getMinBuildHeight() - 3, pos.getZ(), weapon);
             helper.assertTrue(!drop.hurt(level.damageSources().cactus(), 10) && !drop.hurt(level.damageSources().lava(), 10)
                     && !drop.hurt(level.damageSources().explosion(null, null), 10), "Environmental damage destroyed the relic");

@@ -11,7 +11,13 @@ public final class PufferfishPumpItem extends BlockItem {
 
     public PufferfishPumpItem(Properties properties) { super(PufferfishBlocks.PUMP.get(), properties); }
 
+    /// Accepts whole fish and the irreplaceable void flail head without dismantling its chain.
+    public static boolean accepts(ItemStack stack) {
+        return PufferfishItems.isPufferfish(stack) || stack.is(PufferfishItems.VOID_FLAIL.get());
+    }
+
+    /// Only a single damaged relic or fish can be repaired.
     public static boolean canInflate(ItemStack fish) {
-        return PufferfishItems.isPufferfish(fish) && fish.getCount() == 1 && fish.isDamaged();
+        return accepts(fish) && fish.getCount() == 1 && fish.isDamaged();
     }
 }

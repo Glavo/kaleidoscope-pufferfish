@@ -50,8 +50,9 @@ public final class PufferfishPumpBlockEntity extends BlockEntity {
     public ItemStack pump() { return pump.copy(); }
     public int pressure() { return pressure; }
 
+    /// Stores one supported fish or flail and vents residual pressure.
     public void setFish(ItemStack stack) {
-        fish = PufferfishItems.isPufferfish(stack) ? stack.copyWithCount(1) : ItemStack.EMPTY;
+        fish = PufferfishPumpItem.accepts(stack) ? stack.copyWithCount(1) : ItemStack.EMPTY;
         pressure = releaseTicks = 0;
         reachedHighPressure = false;
         changed();
@@ -93,7 +94,7 @@ public final class PufferfishPumpBlockEntity extends BlockEntity {
             pressure = releaseTicks = 0;
             reachedHighPressure = false;
             if (player instanceof ServerPlayer serverPlayer) PufferfishAdvancements.INFLATE_PUFFERFISH.get().trigger(serverPlayer);
-        } else if (!fish.isEmpty()) {
+        } else if (PufferfishItems.isPufferfish(fish)) {
             if (++pressure >= org.glavo.mcmod.pufferfish.genetics.PufferfishGeneEffects.burstPressure(fish)) {
                 burst(server, player);
                 return true;
@@ -205,10 +206,10 @@ public final class PufferfishPumpBlockEntity extends BlockEntity {
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
         var storedFish = ItemStack.parseOptional(registries, tag.getCompound("Fish"));
-        fish = PufferfishItems.isPufferfish(storedFish) ? storedFish.copyWithCount(1) : ItemStack.EMPTY;
+        fish = PufferfishPumpItem.accepts(storedFish) ? storedFish.copyWithCount(1) : ItemStack.EMPTY;
         var storedPump = ItemStack.parseOptional(registries, tag.getCompound("Pump"));
         pump = storedPump.is(PufferfishItems.PUMP.get()) ? storedPump.copyWithCount(1) : PufferfishItems.PUMP.toStack();
-        pressure = !fish.isEmpty() && !fish.isDamaged()
+        pressure = PufferfishItems.isPufferfish(fish) && !fish.isDamaged()
                 ? Math.clamp(tag.getInt("Pressure"), 0, BURST_PRESSURE - 1) : 0;
         releaseTicks = pressure == 0 ? 0 : Math.clamp(tag.getInt("ReleaseTicks"), 1, RELEASE_DELAY);
     }

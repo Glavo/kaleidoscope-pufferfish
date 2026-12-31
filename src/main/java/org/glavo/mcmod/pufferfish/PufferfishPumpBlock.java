@@ -63,11 +63,12 @@ public final class PufferfishPumpBlock extends BaseEntityBlock {
         if (level.getBlockEntity(pos) instanceof PufferfishPumpBlockEntity pump) pump.setPump(stack);
     }
 
+    /// Inserts one supported item into an empty pump.
     @Override
     protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
             Player player, InteractionHand hand, BlockHitResult hit) {
         if (stack.isEmpty()) return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
-        if (!(level.getBlockEntity(pos) instanceof PufferfishPumpBlockEntity pump) || !PufferfishItems.isPufferfish(stack)
+        if (!(level.getBlockEntity(pos) instanceof PufferfishPumpBlockEntity pump) || !PufferfishPumpItem.accepts(stack)
                 || !pump.fish().isEmpty()) return ItemInteractionResult.FAIL;
         if (!level.isClientSide) {
             pump.setFish(stack);
