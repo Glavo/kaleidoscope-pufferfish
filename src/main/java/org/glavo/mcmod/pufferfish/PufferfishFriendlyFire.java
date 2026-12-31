@@ -58,6 +58,7 @@ public final class PufferfishFriendlyFire {
     private static boolean isPufferfishSource(Entity entity) {
         return entity instanceof Pufferfish || entity instanceof ThrownPufferfish || entity instanceof PufferfishFlailHead
                 || entity instanceof org.glavo.mcmod.pufferfish.entity.PufferfishChariot
+                || entity instanceof org.glavo.mcmod.pufferfish.entity.PufferfishBalloon
                 || entity instanceof org.glavo.mcmod.pufferfish.weather.RainPufferfish
                 || entity instanceof FallingBlockEntity falling && falling.getBlockState().getBlock() instanceof HeavyPufferfishBlock;
     }

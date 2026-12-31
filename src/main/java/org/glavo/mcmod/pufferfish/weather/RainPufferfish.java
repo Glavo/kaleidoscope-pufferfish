@@ -152,7 +152,8 @@ public final class RainPufferfish extends Entity {
         for (var target : server.getEntitiesOfClass(LivingEntity.class, getBoundingBox().inflate(0.25),
                 entity -> entity.isAlive() && !entity.isSpectator()
                         && !(entity instanceof Cat) && !(entity instanceof Pufferfish)
-                        && !PufferfishHeadgear.isWearing(entity))) {
+                        && !PufferfishHeadgear.isWearing(entity)
+                        && !isShelteredByBalloon(entity))) {
             target.hurt(source, 1.0F);
             break;
         }
@@ -173,7 +174,7 @@ public final class RainPufferfish extends Entity {
                         && !(entity instanceof Pufferfish) && !(entity instanceof Cat)
                         && !(entity instanceof Player player && player.getAbilities().instabuild))) {
             // Wearing any pufferfish headgear grants full immunity with playful bubble feedback.
-            if (PufferfishHeadgear.isWearing(target)) {
+            if (PufferfishHeadgear.isWearing(target) || isShelteredByBalloon(target)) {
                 server.sendParticles(ParticleTypes.BUBBLE_POP, target.getX(), target.getEyeY(), target.getZ(), 6, 0.25, 0.2, 0.25, 0.05);
                 continue;
             }
@@ -213,6 +214,12 @@ public final class RainPufferfish extends Entity {
     /// Returns whether the supplied item stack is one of this mod's pufferfish skin shields.
     private static boolean isPufferfishShield(ItemStack stack) {
         return !stack.isEmpty() && PufferfishShields.VARIANTS.values().stream().anyMatch(holder -> stack.is(holder.get()));
+    }
+
+    /// Returns whether a passenger rides beneath an inflated pufferfish balloon umbrella.
+    private static boolean isShelteredByBalloon(LivingEntity entity) {
+        return entity.getVehicle() instanceof org.glavo.mcmod.pufferfish.entity.PufferfishBalloon balloon
+                && balloon.specs().equipped();
     }
 
     /// Spawns a live pufferfish entity carrying the exact color, material, and cultivation data.

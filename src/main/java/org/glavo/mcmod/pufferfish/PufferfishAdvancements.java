@@ -46,6 +46,12 @@ public final class PufferfishAdvancements {
     public static final DeferredHolder<CriterionTrigger<?>, PlayerTrigger> STRUCK_BY_RAIN_FISH = TRIGGERS.register("struck_by_rain_fish", PlayerTrigger::new);
     /// Granted when a pufferfish advances in rank during Starlight Tide.
     public static final DeferredHolder<CriterionTrigger<?>, PlayerTrigger> STARLIGHT_BREAKTHROUGH = TRIGGERS.register("starlight_breakthrough", PlayerTrigger::new);
+    /// Granted when the player first lifts off inside a pufferfish balloon.
+    public static final DeferredHolder<CriterionTrigger<?>, PlayerTrigger> BALLOON_FLIGHT = TRIGGERS.register("balloon_flight", PlayerTrigger::new);
+    /// Granted when overpumping bursts and ejects a balloon envelope.
+    public static final DeferredHolder<CriterionTrigger<?>, PlayerTrigger> BALLOON_BURST = TRIGGERS.register("balloon_burst", PlayerTrigger::new);
+    /// Granted when a heavy pufferfish balloon dives underwater as a bathyscaphe.
+    public static final DeferredHolder<CriterionTrigger<?>, PlayerTrigger> BALLOON_BATHYSCAPHE = TRIGGERS.register("balloon_bathyscaphe", PlayerTrigger::new);
 
     private PufferfishAdvancements() {}
 

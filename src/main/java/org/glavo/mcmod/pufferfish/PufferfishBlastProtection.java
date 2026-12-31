@@ -37,6 +37,9 @@ final class PufferfishBlastProtection {
         damage *= 1 - 0.1F * armorPieces(target);
         if (target.getVehicle() instanceof org.glavo.mcmod.pufferfish.entity.PufferfishChariot chariot) {
             damage *= chariot.specs().riderExplosionMultiplier();
+        } else if (target.getVehicle() instanceof org.glavo.mcmod.pufferfish.entity.PufferfishBalloon balloon
+                && balloon.specs().sturdy()) {
+            damage *= 0.5F;
         }
         if (damage != event.getNewDamage()) event.setNewDamage(damage);
     }

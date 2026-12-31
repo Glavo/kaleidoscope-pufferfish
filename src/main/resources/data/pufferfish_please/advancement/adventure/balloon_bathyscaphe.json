@@ -1,0 +1,28 @@
+{
+  "parent": "pufferfish_please:adventure/pufferfish_balloon",
+  "display": {
+    "icon": {
+      "id": "pufferfish_please:heavy_pufferfish"
+    },
+    "title": {
+      "translate": "advancements.pufferfish_please.balloon_bathyscaphe.title"
+    },
+    "description": {
+      "translate": "advancements.pufferfish_please.balloon_bathyscaphe.description"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": true
+  },
+  "criteria": {
+    "dive": {
+      "trigger": "pufferfish_please:balloon_bathyscaphe"
+    }
+  },
+  "requirements": [
+    [
+      "dive"
+    ]
+  ]
+}

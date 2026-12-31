@@ -34,6 +34,11 @@ public final class PufferfishJeiPlugin implements IModPlugin {
                 net.minecraft.network.chat.Component.translatable("jei.pufferfish_please.chariot.wheels"),
                 net.minecraft.network.chat.Component.translatable("jei.pufferfish_please.chariot.pump"),
                 net.minecraft.network.chat.Component.translatable("jei.pufferfish_please.chariot.drive"));
+        registration.addItemStackInfo(new ItemStack(org.glavo.mcmod.pufferfish.PufferfishBalloons.ITEM.get()),
+                net.minecraft.network.chat.Component.translatable("jei.pufferfish_please.balloon.envelope"),
+                net.minecraft.network.chat.Component.translatable("jei.pufferfish_please.balloon.controls"),
+                net.minecraft.network.chat.Component.translatable("jei.pufferfish_please.balloon.pump"),
+                net.minecraft.network.chat.Component.translatable("jei.pufferfish_please.balloon.heavy"));
     }
 
     @Override

@@ -1,0 +1,273 @@
+// Copyright (c) 2026 Glavo
+// SPDX-License-Identifier: MPL-2.0
+
+package org.glavo.mcmod.pufferfish;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.monster.Zombie;
+import net.minecraft.world.item.DyeColor;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import org.glavo.mcmod.pufferfish.entity.BalloonSpecs;
+import org.glavo.mcmod.pufferfish.entity.PufferfishBalloon;
+import org.glavo.mcmod.pufferfish.weather.PufferfishWeather;
+import org.glavo.mcmod.pufferfish.weather.PufferfishWeatherType;
+import org.jetbrains.annotations.NotNullByDefault;
+
+/// Server GameTests covering balloon mounting, NBT persistence, flight ceilings, bathyscaphe mode, pump burst and weather.
+@NotNullByDefault
+@GameTestHolder(PufferfishPlease.MODID)
+@PrefixGameTestTemplate(false)
+public final class PufferfishBalloonGameTests {
+    /// GameTest discovers static methods only.
+    private PufferfishBalloonGameTests() {}
+
+    /// Spawns a balloon centered inside the arena structure.
+    private static PufferfishBalloon spawnBalloon(GameTestHelper helper, double x, double y, double z) {
+        var pos = helper.absolutePos(new BlockPos(0, 0, 0));
+        var balloon = PufferfishBalloons.ENTITY.get().create(helper.getLevel());
+        helper.assertTrue(balloon != null, "Failed to create balloon entity");
+        balloon.setPos(pos.getX() + x, pos.getY() + y, pos.getZ() + z);
+        helper.getLevel().addFreshEntity(balloon);
+        return balloon;
+    }
+
+    /// Equips an envelope, saves and reloads NBT, blocks Curse of Binding removal, and drops intact contents on destroy.
+    @GameTest(template = "chariot_arena")
+    public static void balloonEquipPersistBindingAndDestroy(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var balloon = spawnBalloon(helper, 8.5, 2.0, 12.5);
+        var player = helper.makeMockPlayer(GameType.SURVIVAL);
+        player.setPos(balloon.position());
+
+        var dyed = PufferfishColors.dye(new ItemStack(Items.PUFFERFISH), DyeColor.LIGHT_BLUE);
+        dyed.set(PufferfishPlease.CULTIVATION.get(), new PufferfishCultivation(PufferfishLevel.LEVEL_4, 0.25, 0, 0));
+        player.setItemInHand(InteractionHand.MAIN_HAND, dyed);
+        balloon.interact(player, InteractionHand.MAIN_HAND);
+        helper.assertTrue(balloon.specs().equipped() && balloon.specs().rankIndex() == PufferfishLevel.LEVEL_4.ordinal(),
+                "Envelope did not mount properly");
+
+        var saved = new CompoundTag();
+        balloon.saveWithoutId(saved);
+        var reloaded = PufferfishBalloons.ENTITY.get().create(level);
+        helper.assertTrue(reloaded != null, "Failed to recreate balloon");
+        reloaded.load(saved);
+        helper.assertTrue(reloaded.specs().rankIndex() == PufferfishLevel.LEVEL_4.ordinal()
+                && PufferfishColors.get(reloaded.balloonFish()) == DyeColor.LIGHT_BLUE,
+                "Balloon NBT lost envelope metadata");
+
+        // Sneaking with an empty hand detaches the envelope intact.
+        player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        player.setShiftKeyDown(true);
+        balloon.interact(player, InteractionHand.MAIN_HAND);
+        helper.assertTrue(!balloon.specs().equipped() && player.getInventory().countItem(Items.PUFFERFISH) == 1,
+                "Sneak-detach did not return the envelope");
+
+        // Curse of Binding blocks non-creative removal.
+        var bound = new ItemStack(Items.PUFFERFISH);
+        var binding = level.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT)
+                .getHolderOrThrow(Enchantments.BINDING_CURSE);
+        bound.enchant(binding, 1);
+        balloon.setBalloonFish(bound);
+        balloon.interact(player, InteractionHand.MAIN_HAND);
+        helper.assertTrue(balloon.specs().equipped(), "Curse of Binding allowed non-creative removal");
+
+        // Destroying drops both basket and envelope.
+        balloon.destroy(level.damageSources().generic());
+        var drops = level.getEntitiesOfClass(ItemEntity.class, balloon.getBoundingBox().inflate(3.0));
+        helper.assertTrue(drops.stream().anyMatch(e -> e.getItem().is(PufferfishBalloons.ITEM.get()))
+                && drops.stream().anyMatch(e -> e.getItem().is(Items.PUFFERFISH)),
+                "Destroyed balloon did not drop basket and envelope");
+        drops.forEach(ItemEntity::discard);
+        helper.succeed();
+    }
+
+    /// Empty baskets cannot ascend, while mounted envelopes rise on Space, descend on Ctrl, hover when released, and obey material specs.
+    @GameTest(template = "chariot_arena")
+    public static void balloonFlightControlsAndMaterialSpecs(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = helper.makeMockPlayer(GameType.SURVIVAL);
+        level.addFreshEntity(player);
+        var balloon = spawnBalloon(helper, 8.5, 2.0, 12.5);
+        player.startRiding(balloon, true);
+
+        double emptyStartY = balloon.getY();
+        balloon.setInput(false, false, false, false, true, false);
+        for (int i = 0; i < 6; i++) balloon.tick();
+        helper.assertTrue(balloon.getY() <= emptyStartY + 0.01, "Empty basket should not ascend");
+
+        var normal = new ItemStack(Items.PUFFERFISH);
+        balloon.setBalloonFish(normal);
+        balloon.setPos(balloon.getX(), helper.absolutePos(new BlockPos(0, 2, 0)).getY(), balloon.getZ());
+        balloon.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+        double riseStart = balloon.getY();
+        balloon.setInput(false, false, false, false, true, false);
+        for (int i = 0; i < 12; i++) balloon.tick();
+        helper.assertTrue(balloon.getY() > riseStart + 0.4,
+                "Balloon did not ascend on Space: start=" + riseStart + " now=" + balloon.getY());
+
+        balloon.setInput(false, false, false, false, false, false);
+        for (int i = 0; i < 20; i++) balloon.tick();
+        double hoverY = balloon.getY();
+        for (int i = 0; i < 10; i++) balloon.tick();
+        helper.assertTrue(Math.abs(balloon.getY() - hoverY) < 0.15,
+                "Balloon did not hover steadily: " + hoverY + " -> " + balloon.getY());
+
+        balloon.setInput(false, false, false, false, false, true);
+        for (int i = 0; i < 10; i++) balloon.tick();
+        helper.assertTrue(balloon.getY() < hoverY - 0.4, "Balloon did not descend on Ctrl");
+
+        var normalSpec = BalloonSpecs.compute(normal);
+        var goldenSpec = BalloonSpecs.compute(new ItemStack(PufferfishItems.GOLDEN.get()));
+        var radiantSpec = BalloonSpecs.compute(new ItemStack(PufferfishItems.RADIANT.get()));
+        var ranked = new ItemStack(Items.PUFFERFISH);
+        ranked.set(PufferfishPlease.CULTIVATION.get(), new PufferfishCultivation(PufferfishLevel.LEVEL_8, 0.0, 0, 0));
+        var rankedSpec = BalloonSpecs.compute(ranked);
+        helper.assertTrue(goldenSpec.horizontalSpeed() > normalSpec.horizontalSpeed()
+                && goldenSpec.blocksPerDamage() < normalSpec.blocksPerDamage()
+                && radiantSpec.ceilingAboveSea() > normalSpec.ceilingAboveSea()
+                && rankedSpec.ceilingAboveSea() > normalSpec.ceilingAboveSea(),
+                "Material or cultivation balloon specs did not differentiate properly");
+
+        var netheriteSpec = BalloonSpecs.compute(new ItemStack(PufferfishItems.NETHERITE.get()));
+        var sturdySpec = BalloonSpecs.compute(new ItemStack(PufferfishItems.STURDY.get()));
+        helper.assertTrue(netheriteSpec.fireResistant() && sturdySpec.sturdy() && sturdySpec.windStable(),
+                "Missing netherite or sturdy traits");
+
+        player.discard();
+        balloon.discard();
+        helper.succeed();
+    }
+
+    /// Heavy envelopes stay grounded in air but convert into maneuverable submarines underwater.
+    @GameTest(template = "chariot_arena")
+    public static void heavyBalloonActsAsBathyscaphe(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = helper.makeMockPlayer(GameType.SURVIVAL);
+        level.addFreshEntity(player);
+        var balloon = spawnBalloon(helper, 8.5, 2.0, 12.5);
+        balloon.setBalloonFish(new ItemStack(PufferfishItems.HEAVY.get()));
+        player.startRiding(balloon, true);
+        helper.assertTrue(balloon.specs().heavy() && balloon.specs().climbSpeed() == 0.0, "Heavy balloon must not fly");
+
+        double startY = balloon.getY();
+        balloon.setInput(false, false, false, false, true, false);
+        for (int i = 0; i < 8; i++) balloon.tick();
+        helper.assertTrue(balloon.getY() <= startY + 0.15, "Heavy balloon lifted off in dry air");
+
+        // Flood a vertical pocket to exercise underwater ascent/descent.
+        var origin = helper.absolutePos(new BlockPos(8, 2, 12));
+        for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) for (int dy = 0; dy <= 5; dy++) {
+            level.setBlock(origin.offset(dx, dy, dz), Blocks.WATER.defaultBlockState(), 3);
+        }
+        balloon.setPos(origin.getX() + 0.5, origin.getY() + 1.0, origin.getZ() + 0.5);
+        balloon.baseTick();
+        helper.assertTrue(balloon.isSubmergedBathyscaphe(), "Heavy balloon did not enter bathyscaphe mode");
+
+        double waterY = balloon.getY();
+        balloon.setInput(false, false, false, false, true, false);
+        for (int i = 0; i < 8; i++) balloon.tick();
+        helper.assertTrue(balloon.getY() > waterY + 0.25, "Bathyscaphe did not ascend underwater");
+
+        player.discard();
+        balloon.discard();
+        helper.succeed();
+    }
+
+    /// Pumping repairs damaged envelopes, raises pressure up to 4, and bursts safely at 5 sparing cats and live fish.
+    @GameTest(template = "chariot_arena")
+    public static void balloonPumpRepairOverpressureAndSafeBurst(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var balloon = spawnBalloon(helper, 8.5, 2.0, 12.5);
+        var player = helper.makeMockPlayer(GameType.SURVIVAL);
+        player.setPos(balloon.position());
+
+        var fish = new ItemStack(Items.PUFFERFISH);
+        PufferfishDurability.activate(fish);
+        fish.setDamageValue(fish.getMaxDamage() / 2);
+        balloon.setBalloonFish(fish);
+
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(PufferfishItems.PUMP.get()));
+        balloon.interact(player, InteractionHand.MAIN_HAND);
+        helper.assertTrue(balloon.balloonFish().getDamageValue() < fish.getDamageValue() && balloon.pressure() == 0,
+                "Pump did not repair damaged balloon envelope");
+
+        // Fresh full envelope pumps through pressure 1..4 and bursts on the 5th pump.
+        balloon.setBalloonFish(new ItemStack(Items.PUFFERFISH));
+        for (int expected = 1; expected <= 4; expected++) {
+            balloon.interact(player, InteractionHand.MAIN_HAND);
+            helper.assertTrue(balloon.pressure() == expected, "Expected overpressure " + expected);
+        }
+
+        var cat = EntityType.CAT.create(level);
+        var liveFish = EntityType.PUFFERFISH.create(level);
+        var zombie = new Zombie(level);
+        helper.assertTrue(cat != null && liveFish != null, "Failed to spawn burst test entities");
+        cat.setPos(balloon.position().add(1.0, 2.0, 0.0));
+        liveFish.setPos(balloon.position().add(-1.0, 2.0, 0.0));
+        zombie.setPos(balloon.position().add(0.0, 2.5, 1.0));
+        level.addFreshEntity(cat);
+        level.addFreshEntity(liveFish);
+        level.addFreshEntity(zombie);
+        float catHealth = cat.getHealth();
+        float fishHealth = liveFish.getHealth();
+
+        balloon.interact(player, InteractionHand.MAIN_HAND);
+        helper.assertTrue(!balloon.specs().equipped(), "5th pump did not burst the balloon");
+        helper.assertTrue(cat.getHealth() == catHealth && liveFish.getHealth() == fishHealth,
+                "Balloon burst harmed a cat or live pufferfish");
+        helper.assertTrue(zombie.getHealth() < zombie.getMaxHealth(), "Balloon burst did not damage nearby hostile mob");
+
+        cat.discard();
+        liveFish.discard();
+        zombie.discard();
+        balloon.discard();
+        helper.succeed();
+    }
+
+    /// Rain pufferfish shelter protects passengers riding under an inflated balloon umbrella.
+    @GameTest(template = "chariot_arena", batch = "balloon_weather")
+    public static void balloonSheltersRiderDuringPufferfishRain(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var prev = PufferfishWeather.activeType(level);
+        boolean wasRaining = level.isRaining();
+        boolean wasThundering = level.isThundering();
+        try {
+            PufferfishWeather.setWeather(level, PufferfishWeatherType.PUFFERFISH_RAIN, 400);
+            var balloon = spawnBalloon(helper, 8.5, 2.0, 12.5);
+            balloon.setBalloonFish(new ItemStack(Items.PUFFERFISH));
+            var rider = helper.makeMockPlayer(GameType.SURVIVAL);
+            level.addFreshEntity(rider);
+            rider.startRiding(balloon, true);
+            float healthBefore = rider.getHealth();
+
+            var drop = PufferfishWeather.RAIN_PUFFERFISH.get().create(level);
+            helper.assertTrue(drop != null, "Failed to create rain pufferfish");
+            drop.setPos(rider.getX(), rider.getY() + 0.5, rider.getZ());
+            drop.setVolatile(true);
+            drop.setFish(new ItemStack(Items.PUFFERFISH));
+            level.addFreshEntity(drop);
+            drop.resolveImpact(level, false);
+            helper.assertTrue(rider.getHealth() == healthBefore, "Inflated balloon did not shield rider from rain pufferfish");
+
+            rider.discard();
+            balloon.discard();
+        } finally {
+            if (prev == PufferfishWeatherType.NONE) PufferfishWeather.clearWeather(level);
+            else PufferfishWeather.setWeather(level, prev, 400);
+            level.setWeatherParameters(wasRaining ? 0 : 6000, wasRaining ? 6000 : 0, wasRaining, wasThundering);
+        }
+        helper.succeed();
+    }
+}
