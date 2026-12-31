@@ -8,6 +8,7 @@ import net.minecraft.client.ClientRecipeBook;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.stats.StatsCounter;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
@@ -45,7 +46,8 @@ public final class PufferfishChariotClientTest {
 
         // Render empty chassis first and verify PoseStack restoration.
         var emptyCapture = renderAndVerifyPose(chariotRenderer, chariot);
-        if (emptyCapture.count() <= 0) {
+        var fittings = RenderType.entityCutoutNoCull(PufferfishChariotRenderer.TEXTURE);
+        if (emptyCapture.count(fittings) <= 0) {
             throw new IllegalStateException("Empty chariot emitted no vertices");
         }
 
@@ -67,8 +69,9 @@ public final class PufferfishChariotClientTest {
         chariot.setWheel(PufferfishChariot.REAR_RIGHT, bigWheel);
 
         var mixedCapture = renderAndVerifyPose(chariotRenderer, chariot);
-        if (mixedCapture.count() <= emptyCapture.count()) {
-            throw new IllegalStateException("Mixed wheels added no geometry beyond empty chassis");
+        if (mixedCapture.count(fittings) <= emptyCapture.count(fittings)
+                || mixedCapture.count() <= mixedCapture.count(fittings)) {
+            throw new IllegalStateException("Missing wheel rims or fish geometry");
         }
 
         // Also exercise a real BufferSource to catch BufferBuilder lifecycle regressions.

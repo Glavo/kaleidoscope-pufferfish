@@ -14,7 +14,7 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
-import org.glavo.mcmod.pufferfish.PufferfishPlease;
+import net.minecraft.world.inventory.InventoryMenu;
 import org.glavo.mcmod.pufferfish.PufferfishSize;
 import org.glavo.mcmod.pufferfish.entity.PufferfishChariot;
 import org.jetbrains.annotations.NotNullByDefault;
@@ -22,8 +22,8 @@ import org.jetbrains.annotations.NotNullByDefault;
 /// Renders the pufferfish chariot chassis and four live-animated pufferfish wheel slots.
 @NotNullByDefault
 public final class PufferfishChariotRenderer extends EntityRenderer<PufferfishChariot> {
-    /// Texture location for the chariot chassis.
-    public static final ResourceLocation TEXTURE = PufferfishPlease.id("textures/entity/chariot/pufferfish_chariot.png");
+    /// Shared atlas for the chassis and moving fittings.
+    public static final ResourceLocation TEXTURE = InventoryMenu.BLOCK_ATLAS;
     /// Chassis and telescoping axle geometry model.
     private final PufferfishChariotModel chassisModel;
     /// Shared pufferfish model supporting all four deflation stages and overpressure swelling.
@@ -42,11 +42,13 @@ public final class PufferfishChariotRenderer extends EntityRenderer<PufferfishCh
         this.wheelModel = new DeflatingPufferfishModel<>(models);
     }
 
+    /// Returns the shared block atlas for the vehicle fittings.
     @Override
     public ResourceLocation getTextureLocation(PufferfishChariot entity) {
         return TEXTURE;
     }
 
+    /// Batches rigid fittings before switching to variant-specific fish textures.
     @Override
     public void render(PufferfishChariot chariot, float entityYaw, float partialTick, PoseStack pose, MultiBufferSource buffers, int packedLight) {
         pose.pushPose();
@@ -66,13 +68,16 @@ public final class PufferfishChariotRenderer extends EntityRenderer<PufferfishCh
         pose.mulPose(Axis.XP.rotationDegrees(chariot.chassisPitch(partialTick)));
 
         var chassisBuffer = buffers.getBuffer(RenderType.entityCutoutNoCull(getTextureLocation(chariot)));
-        chassisModel.setupAnim(chariot, 0.0F, 0.0F, chariot.tickCount + partialTick, 0.0F, 0.0F);
         pose.pushPose();
         float chassisScale = PufferfishChariot.CHASSIS_SCALE;
         pose.scale(chassisScale, chassisScale, chassisScale);
-        chassisModel.renderToBuffer(pose, chassisBuffer, packedLight, OverlayTexture.NO_OVERLAY, 0xFFFFFFFF);
+        chassisModel.render(pose, chassisBuffer, packedLight, OverlayTexture.NO_OVERLAY,
+                chariot.steerAngle(), chariot.boostTicks() > 0);
         pose.popPose();
 
+        float steer = chariot.steerAngle();
+        float spin = chariot.wheelSpin(partialTick);
+        float squash = chariot.squash(partialTick);
         // Precompute hub offsets and render all axles in the chassis batch before switching RenderTypes.
         var wheelOffsets = new net.minecraft.world.phys.Vec3[PufferfishChariot.WHEEL_COUNT];
         for (int slot = 0; slot < PufferfishChariot.WHEEL_COUNT; slot++) {
@@ -80,12 +85,17 @@ public final class PufferfishChariotRenderer extends EntityRenderer<PufferfishCh
             float scale = wheel.isEmpty() ? 1.0F : PufferfishSize.chariotWheelScale(wheel);
             var local = PufferfishChariot.wheelLocalOffset(slot, scale);
             wheelOffsets[slot] = local;
-            chassisModel.renderAxle(pose, chassisBuffer, packedLight, OverlayTexture.NO_OVERLAY, slot, local);
+            chassisModel.renderAxle(pose, chassisBuffer, packedLight, OverlayTexture.NO_OVERLAY, local);
+            if (!wheel.isEmpty()) {
+                pose.pushPose();
+                pose.translate(local.x, local.y, local.z);
+                orientWheel(pose, local.z > 0, steer, squash, spin);
+                pose.scale(scale, scale, scale);
+                chassisModel.renderRim(pose, chassisBuffer, packedLight, OverlayTexture.NO_OVERLAY, local.x > 0);
+                pose.popPose();
+            }
         }
 
-        float steer = chariot.steerAngle();
-        float spin = chariot.wheelSpin(partialTick);
-        float squash = chariot.squash(partialTick);
         float age = chariot.tickCount + partialTick;
 
         for (int slot = 0; slot < PufferfishChariot.WHEEL_COUNT; slot++) {
@@ -107,16 +117,7 @@ public final class PufferfishChariotRenderer extends EntityRenderer<PufferfishCh
             }
             pose.translate(local.x + jitterX, local.y + jitterY, local.z + jitterZ);
 
-            // Front wheels pivot around Y when steering.
-            if (slot == PufferfishChariot.FRONT_LEFT || slot == PufferfishChariot.FRONT_RIGHT) {
-                pose.mulPose(Axis.YP.rotationDegrees(-steer));
-            }
-            // Apply brief vertical squash and lateral stretch on boost or hard landing.
-            if (squash > 0.001F) {
-                pose.scale(1.0F + squash * 0.20F, 1.0F - squash * 0.35F, 1.0F + squash * 0.20F);
-            }
-            // Spin forward around the lateral axle axis.
-            pose.mulPose(Axis.XP.rotation(spin));
+            orientWheel(pose, local.z > 0, steer, squash, spin);
 
             // Flip the vanilla pufferfish model upright with its face oriented toward +Z, centered at the hub.
             float visualScale = scale * PufferfishChariot.BASE_WHEEL_SCALE;
@@ -133,5 +134,19 @@ public final class PufferfishChariotRenderer extends EntityRenderer<PufferfishCh
 
         pose.popPose();
         super.render(chariot, entityYaw, partialTick, pose, buffers, packedLight);
+    }
+
+    /// Applies the same steering, impact compression and spin to the rim and its fish.
+    private static void orientWheel(PoseStack pose, boolean front, float steer, float squash, float spin) {
+        // Front wheels pivot around Y when steering.
+        if (front) {
+            pose.mulPose(Axis.YP.rotationDegrees(-steer));
+        }
+        // Apply brief vertical squash and lateral stretch on boost or hard landing.
+        if (squash > 0.001F) {
+            pose.scale(1.0F + squash * 0.20F, 1.0F - squash * 0.35F, 1.0F + squash * 0.20F);
+        }
+        // Spin forward around the lateral axle axis.
+        pose.mulPose(Axis.XP.rotation(spin));
     }
 }
