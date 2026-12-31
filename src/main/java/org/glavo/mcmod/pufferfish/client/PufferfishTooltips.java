@@ -66,16 +66,17 @@ public final class PufferfishTooltips {
                 lines.add(Component.translatable(prefix + "controls").withStyle(ChatFormatting.GRAY));
                 lines.add(Component.translatable(prefix + "combat").withStyle(ChatFormatting.GRAY));
                 boolean heavy = style == PufferfishUmbrellaStyle.TITAN;
-                var technique = switch (item.variant.material()) {
-                    case HEAVY -> "titan";
-                    case RADIANT -> "radiant";
-                    case VOID -> "void";
-                    default -> "ranger";
+                var technique = switch (style) {
+                    case RANGER -> "ranger";
+                    case TITAN -> "titan";
+                    case PHANTOM -> "phantom";
                 };
                 lines.add(Component.translatable(prefix + technique).withStyle(ChatFormatting.GRAY));
                 lines.add(Component.translatable(prefix + (heavy ? "bracing" : "momentum")).withStyle(ChatFormatting.GRAY));
                 lines.add(Component.translatable(prefix + (heavy ? "heavy" : "glide")).withStyle(ChatFormatting.GRAY));
                 @Nullable String element = switch (item.variant.material()) {
+                    case RADIANT -> "radiant";
+                    case VOID -> "void";
                     case COPPER -> "copper";
                     case REDSTONE -> "redstone";
                     case AMETHYST -> "amethyst";

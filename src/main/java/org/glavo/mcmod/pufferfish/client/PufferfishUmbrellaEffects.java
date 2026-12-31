@@ -168,9 +168,9 @@ final class PufferfishUmbrellaEffects {
         for (int k = 0; k < samples; k++) {
             double t = (age - begin + (double) k / samples) / (apex + 2 - begin);
             Vec3 offset;
-            if (raised || move == COMBO_2 || phantom && move == COMBO_1 || move == AIR_VAULT && !heavy) {
-                double sweep = raised ? (move == LIGHT_POKE ? 44 : 140) : heavy ? 150 : 120;
-                boolean reverse = heavy || move == AIR_VAULT || phantom && move == COMBO_2;
+            if (raised || cue.style().sweeps(move) || move == AIR_VAULT && !heavy) {
+                double sweep = raised ? (move == LIGHT_POKE ? 44 : 140) : cue.style().sweepDegrees;
+                boolean reverse = raised || move == AIR_VAULT ? phantom : cue.style().reverseCut(move);
                 boolean descending = heavy || phantom && move == COMBO_1;
                 double angle = Math.toRadians((0.5 - t) * sweep) * (reverse ? -1 : 1);
                 double height = raised ? 0.50 - 0.32 * Math.sin(Math.PI * t)

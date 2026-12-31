@@ -384,6 +384,39 @@ public final class PufferfishUmbrellaGameTests {
         helper.succeed();
     }
 
+    /// The two crystal cuts hit a narrow arc in opposite directions, then the finisher pierces straight ahead.
+    @GameTest(template = "chariot_arena")
+    public static void umbrellaPhantomCrossCuts(GameTestHelper helper) {
+        var player = fighter(helper, PufferfishVariant.RADIANT);
+        var side = helper.spawn(EntityType.CREEPER, new BlockPos(7, 6, 8));
+        var wide = helper.spawn(EntityType.CREEPER, new BlockPos(8, 6, 7));
+        var behind = helper.spawn(EntityType.CREEPER, new BlockPos(6, 6, 5));
+        var friend = helper.spawn(EntityType.CAT, new BlockPos(5, 6, 8));
+        for (int index = 0; index < 3; index++) {
+            draw(player);
+            var front = helper.spawn(EntityType.CREEPER, new BlockPos(6, 6, 7));
+            side.invulnerableTime = 0;
+            side.setDeltaMovement(Vec3.ZERO);
+            player.attack(front);
+            float expected = 20 - Math.min(index + 1, 2) * 8.5F * 0.275F;
+            helper.assertTrue(Math.abs(side.getHealth() - expected) < 0.01F && side.hasEffect(MobEffects.GLOWING),
+                    "Crystal arc damage at " + index + ": " + side.getHealth());
+            if (index < 2) {
+                boolean right = player.getMainArm() == net.minecraft.world.entity.HumanoidArm.RIGHT;
+                int direction = right == (index == 0) ? 1 : -1;
+                var motion = side.getDeltaMovement();
+                // Vanilla hurt pushes radially. Remove its lateral component for the force check only.
+                double radialX = motion.z * (side.getX() - player.getX()) / (side.getZ() - player.getZ());
+                helper.assertTrue(direction * motion.x > 0 && Math.abs(motion.x - radialX - direction * 0.18) < 0.001,
+                        "Wrong crystal impulse at " + index + ": " + motion);
+                helper.assertTrue(Math.abs(front.getHealth() - 11.5F) < 0.01F, "Primary target hit twice");
+            }
+            helper.assertTrue(behind.getHealth() == 20 && wide.getHealth() == 20 && friend.getHealth() == friend.getMaxHealth(),
+                    "Crystal arc reached outside its cone or hit a companion");
+        }
+        helper.succeed();
+    }
+
     /// Charged releases prime one counter, with extra reach and lingering effects for radiant attacks.
     @GameTest(template = "chariot_arena")
     public static void umbrellaRadiantCounter(GameTestHelper helper) {

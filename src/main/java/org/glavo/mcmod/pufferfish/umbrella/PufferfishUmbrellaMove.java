@@ -11,9 +11,9 @@ import org.jetbrains.annotations.NotNullByDefault;
 public enum PufferfishUmbrellaMove {
     /// A quick jab that preserves combo progress.
     LIGHT_POKE(6, 7, 1, 1),
-    /// Opening thrust or shield-breaking push.
+    /// Opening thrust, shield-breaking push or diagonal cut.
     COMBO_1(10, 16, 1, 1),
-    /// Rising cut or descending heavy sweep.
+    /// Rising cut, descending heavy sweep or reverse cut.
     COMBO_2(11, 17, 1, 1.05F),
     /// Spinning pierce or crushing impact.
     COMBO_3(12, 19, 1.15F, 1.25F),

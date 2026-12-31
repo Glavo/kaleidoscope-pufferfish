@@ -161,10 +161,10 @@ public final class PufferfishUmbrellaCombat {
                 repel(player, target, heavy ? 1.4 : 1);
                 wave(level, player, target, 2.8, 140, 0, heavy ? 1.4 : 1);
             }
-            case COMBO_1 -> {
-                if (heavy) repel(player, target, 0.75);
+            case COMBO_1, COMBO_2 -> {
+                if (heavy && move == COMBO_1) repel(player, target, 0.75);
+                if (item.style().sweeps(move)) hits += sweepArc(level, player, stack, target, item.style(), move, damage);
             }
-            case COMBO_2 -> hits += sweepArc(level, player, stack, target, heavy, damage);
             case COMBO_3, RIPOSTE -> {
                 if (heavy) {
                     wave(level, player, target, move == RIPOSTE ? 3.5 : 3, 180, damage * 0.55F, 1.1);
@@ -189,14 +189,16 @@ public final class PufferfishUmbrellaCombat {
 
     /// Distributes secondary damage without recursively triggering melee, thorns or additional weapon wear.
     private static int sweepArc(ServerLevel level, Player player, ItemStack stack, LivingEntity first,
-                                boolean heavy, float damage) {
+                                PufferfishUmbrellaStyle style, PufferfishUmbrellaMove move, float damage) {
         var source = PufferfishUmbrellas.damageSource(level, player);
         int hits = 0;
-        var lateral = net.minecraft.world.phys.Vec3.directionFromRotation(0, player.getYRot() + (heavy ? 90 : -90));
-        for (var mob : PufferfishUmbrellaSpin.enemies(level, player, heavy ? 3.4 : 3, heavy ? 150 : 120)) {
-            if (mob == first || !mob.hurt(source, damage * (heavy ? 0.65F : 0.55F))) continue;
+        boolean right = player.getMainArm() == net.minecraft.world.entity.HumanoidArm.RIGHT;
+        float angle = style.reverseCut(move) == right ? 90 : -90;
+        var lateral = net.minecraft.world.phys.Vec3.directionFromRotation(0, player.getYRot() + angle);
+        for (var mob : PufferfishUmbrellaSpin.enemies(level, player, style.sweepRadius, style.sweepDegrees)) {
+            if (mob == first || !mob.hurt(source, damage * style.sweepDamage)) continue;
             hits++;
-            mob.knockback(heavy ? 0.9 : 0.35, -lateral.x, -lateral.z);
+            mob.knockback(style.sweepKnockback, -lateral.x, -lateral.z);
             mob.hurtMarked = true;
             sting(stack, player, mob);
         }
