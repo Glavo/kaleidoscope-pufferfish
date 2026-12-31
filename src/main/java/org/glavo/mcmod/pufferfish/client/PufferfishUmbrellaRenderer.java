@@ -33,13 +33,22 @@ public final class PufferfishUmbrellaRenderer extends BlockEntityWithoutLevelRen
         return this;
     }
 
-    /// Updates a first-person canopy before applying vanilla swing and equip transforms.
+    /// Drives a straight thrust with the folded spear and a broad swat with the open canopy.
     @Override
     public boolean applyForgeHandTransform(PoseStack pose, LocalPlayer player, HumanoidArm arm, ItemStack stack,
                                             float partial, float equip, float swing) {
         float open = PufferfishUmbrellaPose.sample(player, arm, stack, partial);
-        pose.translate((arm == HumanoidArm.RIGHT ? -0.12 : 0.12) * open, 0.23 * open, -0.06 * open);
-        return false;
+        float side = arm == HumanoidArm.RIGHT ? 1 : -1;
+        float strike = PufferfishUmbrellaPose.thrust(swing);
+        float reach = strike * (1 - open);
+        float swat = strike * open;
+        float lower = player.isUsingItem() || swing > 0 ? 0 : equip * 0.28F;
+        pose.translate(side * (0.48F - 0.23F * reach - 0.39F * swat),
+                -0.4F + 0.20F * reach + 0.19F * open - lower, -0.58F - 0.48F * reach - 0.17F * swat);
+        pose.mulPose(Axis.YP.rotationDegrees(side * (12 * (1 - open) + swat * 28)));
+        pose.mulPose(Axis.XP.rotationDegrees(-33 * reach - 36 * swat));
+        pose.mulPose(Axis.ZP.rotationDegrees(side * 20 * swat));
+        return true;
     }
 
     /// Discards old hand samples when resources change.
@@ -67,7 +76,10 @@ public final class PufferfishUmbrellaRenderer extends BlockEntityWithoutLevelRen
             if (context.firstPerson()) {
                 pose.mulPose(Axis.XP.rotationDegrees(Mth.lerp(open, -48, -5)));
             } else if (context == ItemDisplayContext.THIRD_PERSON_LEFT_HAND || context == ItemDisplayContext.THIRD_PERSON_RIGHT_HAND) {
-                pose.mulPose(Axis.XP.rotationDegrees(7 * open));
+                // The item layer already flips the hand around Y and rotates it by -90 degrees.
+            float reach = PufferfishUmbrellaPose.strike(stack);
+            pose.translate(0, 0, -0.35F * reach);
+            pose.mulPose(Axis.XP.rotationDegrees(Mth.lerp(open, -28, 7) - 62 * reach));
             } else {
                 boolean gui = context == ItemDisplayContext.GUI;
                 float scale = (gui ? 1.0F : 0.76F) * Mth.lerp(open, 0.76F, 0.57F);

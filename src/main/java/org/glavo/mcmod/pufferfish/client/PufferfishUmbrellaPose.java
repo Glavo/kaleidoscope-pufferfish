@@ -24,6 +24,9 @@ public final class PufferfishUmbrellaPose {
     /// Resolves the holder's pose from the actual stack passed to the renderer.
     private static final Map<ItemStack, Float> OPEN = new WeakHashMap<>();
 
+    /// Third-person extension for the hand that is actually swinging.
+    private static final Map<ItemStack, Float> STRIKES = new WeakHashMap<>();
+
     /// Consecutive animation samples use game ticks so pausing also freezes the canopy.
     @NotNullByDefault
     private record Motion(float time, float progress) {}
@@ -35,6 +38,7 @@ public final class PufferfishUmbrellaPose {
     static void reset() {
         HANDS.clear();
         OPEN.clear();
+        STRIKES.clear();
     }
 
     /// Blends the canopy over four ticks, even when synchronization replaces the stack.
@@ -51,10 +55,24 @@ public final class PufferfishUmbrellaPose {
         return smooth;
     }
 
+    /// A short windup, quick extension and longer recovery in vanilla swing time.
+    static float thrust(float swing) {
+        if (swing <= 0 || swing >= 1) return 0;
+        if (swing < 0.16F) return -0.14F * swing / 0.16F;
+        float t = swing < 0.43F ? (swing - 0.16F) / 0.27F : (1 - swing) / 0.57F;
+        float smooth = t * t * (3 - 2 * t);
+        return swing < 0.43F ? Mth.lerp(smooth, -0.14F, 1) : smooth;
+    }
+
     /// Inventory and ground displays use only the persistent lock.
     static float progress(ItemStack stack, boolean held) {
         float saved = PufferfishUmbrellaState.of(stack).lockedOpen() ? 1 : 0;
         return held ? OPEN.getOrDefault(stack, saved) : saved;
+    }
+
+    /// Unheld models and idle hands have no forward motion.
+    static float strike(ItemStack stack) {
+        return STRIKES.getOrDefault(stack, 0F);
     }
 
     /// Raises the corresponding arm without changing the other hand's animation.
@@ -65,9 +83,15 @@ public final class PufferfishUmbrellaPose {
             var side = hand == InteractionHand.MAIN_HAND ? player.getMainArm() : player.getMainArm().getOpposite();
             var arm = side == HumanoidArm.RIGHT ? model.rightArm : model.leftArm;
             float open = sample(player, side, stack, partial);
-            arm.xRot = Mth.lerp(open, arm.xRot * 0.45F - 0.48F, -1.45F);
-            arm.yRot = (side == HumanoidArm.RIGHT ? -1 : 1) * (0.10F + 0.12F * open);
-            arm.zRot *= 1 - open;
+            float swing = player.swingingArm == hand ? player.getAttackAnim(partial) : 0;
+            float reach = thrust(swing) * (1 - open);
+            STRIKES.put(stack, reach);
+            float aim = Mth.clamp(model.head.xRot, -1.25F, 1.25F);
+            float rest = -0.94F + 0.1F * Mth.cos(player.walkAnimation.position(partial)) * player.walkAnimation.speed(partial);
+            arm.xRot = Mth.lerp(open, Mth.lerp(reach, rest, aim - Mth.HALF_PI), -1.45F - 0.42F * thrust(swing));
+            arm.yRot = (side == HumanoidArm.RIGHT ? -1 : 1) * (0.10F + 0.12F * open + reach * 0.16F);
+            arm.zRot = 0;
+            arm.z -= 2.5F * reach;
         }
     }
 }

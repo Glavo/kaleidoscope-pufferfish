@@ -153,6 +153,36 @@ public final class PufferfishUmbrellaGameTests {
         helper.succeed();
     }
 
+    /// A charged stab follows the reticle through the first target, but not through walls or into adjacent lanes.
+    @GameTest(template = "chariot_arena")
+    public static void umbrellaPiercing(GameTestHelper helper) {
+        var player = helper.makeMockPlayer(GameType.SURVIVAL);
+        var pos = helper.absolutePos(new BlockPos(5, 3, 5));
+        player.setPos(net.minecraft.world.phys.Vec3.atBottomCenterOf(pos));
+        player.setYRot(0);
+        player.setXRot(0);
+        player.setNoGravity(true);
+        var stack = PufferfishUmbrellas.VARIANTS.get(PufferfishVariant.NORMAL).toStack();
+        player.setItemInHand(InteractionHand.MAIN_HAND, stack);
+        for (int i = 0; i < 24; i++) player.tick();
+        var first = helper.spawn(EntityType.CREEPER, new BlockPos(5, 3, 6));
+        var behind = helper.spawn(EntityType.CREEPER, new BlockPos(5, 3, 8));
+        var side = helper.spawn(EntityType.CREEPER, new BlockPos(6, 3, 8));
+        var far = helper.spawn(EntityType.CREEPER, new BlockPos(5, 3, 10));
+        player.attack(first);
+        helper.assertTrue(behind.getHealth() < behind.getMaxHealth() && behind.hasEffect(MobEffects.POISON)
+                && side.getHealth() == side.getMaxHealth() && far.getHealth() == far.getMaxHealth()
+                && stack.getDamageValue() == 1, "Invalid piercing hit, health=" + behind.getHealth() + ", effects="
+                        + behind.getActiveEffects() + ", wear=" + stack.getDamageValue());
+        behind.setHealth(behind.getMaxHealth());
+        behind.invulnerableTime = first.invulnerableTime = 0;
+        helper.getLevel().setBlockAndUpdate(pos.offset(0, 1, 2), Blocks.STONE.defaultBlockState());
+        for (int i = 0; i < 24; i++) player.tick();
+        player.attack(first);
+        helper.assertTrue(behind.getHealth() == behind.getMaxHealth() && stack.getDamageValue() == 2, "Stab crossed a wall");
+        helper.succeed();
+    }
+
     /// A full sprint thrust applies poison and a forward step only after successful damage.
     @GameTest(template = "chariot_arena")
     public static void umbrellaLunge(GameTestHelper helper) {

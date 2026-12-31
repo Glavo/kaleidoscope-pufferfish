@@ -26,6 +26,7 @@ public final class PufferfishUmbrellaClientTest {
 
     /// Exercises folded, partially open and extended geometry in both capture and live buffers.
     public static void verify(Minecraft minecraft) {
+        verifyThrust(minecraft);
         var live = minecraft.renderBuffers().bufferSource();
         var pose = new PoseStack();
         pose.translate(0.25, -0.5, 1.0);
@@ -64,5 +65,28 @@ public final class PufferfishUmbrellaClientTest {
                 }
             }
         });
+    }
+
+    /// Both hands must extend straight ahead and return to the same idle pose.
+    private static void verifyThrust(Minecraft minecraft) {
+        var level = org.glavo.mcmod.pufferfish.test.ClientTestLevel.level(minecraft);
+        var player = new net.minecraft.client.player.LocalPlayer(minecraft, level,
+                org.glavo.mcmod.pufferfish.test.ClientTestLevel.connection(minecraft), new net.minecraft.stats.StatsCounter(),
+                new net.minecraft.client.ClientRecipeBook(), false, false);
+        for (var arm : net.minecraft.world.entity.HumanoidArm.values()) {
+            var stack = PufferfishUmbrellas.VARIANTS.get(PufferfishVariant.NORMAL).toStack();
+            var renderer = (PufferfishUmbrellaRenderer) IClientItemExtensions.of(stack).getCustomRenderer();
+            var idle = new PoseStack();
+            var stab = new PoseStack();
+            var recovery = new PoseStack();
+            renderer.applyForgeHandTransform(idle, player, arm, stack, 0, 0, 0);
+            renderer.applyForgeHandTransform(recovery, player, arm, stack, 0, 0, 1);
+            if (!renderer.applyForgeHandTransform(stab, player, arm, stack, 0, 0, 0.43F)
+                    || stab.last().pose().m32() >= idle.last().pose().m32() - 0.4F
+                    || Math.abs(stab.last().pose().m30()) >= Math.abs(idle.last().pose().m30())
+                    || !idle.last().pose().equals(recovery.last().pose(), 1.0E-6F)) {
+                throw new IllegalStateException("Missing straight umbrella thrust for " + arm);
+            }
+        }
     }
 }

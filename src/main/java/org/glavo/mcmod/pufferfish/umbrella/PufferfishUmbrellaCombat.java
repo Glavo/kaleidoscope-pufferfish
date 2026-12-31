@@ -38,6 +38,10 @@ import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.entity.projectile.ProjectileDeflection;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.monster.Enemy;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.EntityHitResult;
 
 /// One-shot spear hits, passive canopy deflection and timed opening gusts.
@@ -110,6 +114,7 @@ public final class PufferfishUmbrellaCombat {
             level.playSound(null, target.blockPosition(), SoundEvents.BAT_TAKEOFF, SoundSource.PLAYERS, 1, 0.65F);
             return;
         }
+        pierce(level, player, stack, target);
         if (PufferfishUmbrellaState.of(stack).lightningChargeTicks() > 0) {
             PufferfishUmbrellaState.CLOSED.store(stack);
             level.sendParticles(ParticleTypes.ELECTRIC_SPARK, target.getX(), target.getY(0.5), target.getZ(), 24, 0.4, 0.6, 0.4, 0.12);
@@ -128,10 +133,6 @@ public final class PufferfishUmbrellaCombat {
                 }
             }
             level.playSound(null, target.blockPosition(), SoundEvents.TRIDENT_HIT, SoundSource.PLAYERS, 1, 1.3F);
-            for (int i = 1; i <= 8; i++) {
-                var point = player.getEyePosition().lerp(target.getBoundingBox().getCenter(), i / 8.0);
-                level.sendParticles(ParticleTypes.CRIT, point.x, point.y, point.z, 1, 0, 0, 0, 0);
-            }
         }
         if (item.variant.material() == PufferfishMaterial.AMETHYST && (lunge || player.fallDistance > 0
                 && player.getAttackStrengthScale(0.5F) > 0.9F && !player.isSprinting() && !player.isInWater()
@@ -139,6 +140,35 @@ public final class PufferfishUmbrellaCombat {
             AmethystResonance.trigger(level, target.blockPosition(), player);
         }
         sting(stack, player, target);
+    }
+
+    /// Continues a charged hit along the actual aim ray, stopping at solid cover and the player's reach.
+    private static void pierce(ServerLevel level, Player player, ItemStack stack, LivingEntity first) {
+        var start = player.getEyePosition();
+        var aim = start.add(player.getLookAngle().scale(player.entityInteractionRange()));
+        var end = level.clip(new ClipContext(start, aim, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player)).getLocation();
+        var impact = first.getBoundingBox().inflate(0.1).clip(start, end);
+        if (impact.isEmpty()) return;
+        boolean charged = player.getAttackStrengthScale(0.5F) >= 0.85F;
+        var tip = impact.get();
+        if (charged) {
+            // A separate damage type prevents recursion and spends the lunge and copper charge only once.
+            float damage = (float) player.getAttributeValue(Attributes.ATTACK_DAMAGE) * 0.5F;
+            var source = PufferfishUmbrellas.damageSource(level, player);
+            for (var mob : level.getEntitiesOfClass(LivingEntity.class, new AABB(impact.get(), end).inflate(0.1),
+                    e -> e != first && e instanceof Enemy && hostileTarget(player, e))) {
+                var hit = mob.getBoundingBox().inflate(0.08).clip(impact.get(), end);
+                if (hit.isEmpty() || !mob.hurt(source, damage)) continue;
+                sting(stack, player, mob);
+                if (start.distanceToSqr(hit.get()) > start.distanceToSqr(tip)) tip = hit.get();
+            }
+        }
+        var grip = start.add(0, -0.24, 0);
+        int count = charged ? 8 : 4;
+        for (int i = 1; i <= count; i++) {
+            var point = grip.lerp(tip, (double) i / count);
+            level.sendParticles(ParticleTypes.CRIT, point.x, point.y, point.z, 1, 0.015, 0.015, 0.015, 0.01);
+        }
     }
 
     /// Applies the skin's poison or radiant effects.
