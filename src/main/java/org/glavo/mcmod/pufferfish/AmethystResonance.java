@@ -200,7 +200,8 @@ public final class AmethystResonance {
         var box = new AABB(center, center).inflate(BLAST_RADIUS);
         var source = owner == null ? level.damageSources().magic() : level.damageSources().indirectMagic(owner, owner);
         double radiusSq = BLAST_RADIUS * BLAST_RADIUS;
-        for (var target : level.getEntitiesOfClass(LivingEntity.class, box, entity -> PufferfishTargetPredicates.canAreaHarm(entity, owner))) {
+        for (var target : level.getEntitiesOfClass(LivingEntity.class, box, entity -> PufferfishTargetPredicates.canAreaHarm(entity, owner)
+                && !(entity instanceof net.minecraft.world.entity.TamableAnimal pet && pet.isTame()))) {
             if (target.distanceToSqr(center) > radiusSq) continue;
             target.hurt(source, SPLASH_DAMAGE);
             double resist = Math.max(0.0, 1.0 - target.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE));

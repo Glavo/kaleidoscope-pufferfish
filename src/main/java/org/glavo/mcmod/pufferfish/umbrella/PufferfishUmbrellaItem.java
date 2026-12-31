@@ -89,12 +89,9 @@ public final class PufferfishUmbrellaItem extends Item {
         return stack.getOrDefault(PufferfishPlease.SKIN_LEVEL.get(), PufferfishLevel.LEVEL_0).number();
     }
 
-    /// Exchanges thrust reach for a shorter sweeping attack while open.
-    public static void attributes(ItemAttributeModifierEvent event) {
-        var stack = event.getItemStack();
-        if (!(stack.getItem() instanceof PufferfishUmbrellaItem item) || !PufferfishUmbrellaConfig.enabled()) return;
-        boolean open = PufferfishUmbrellaState.of(stack).open();
-        double damage = switch (item.variant.material()) {
+    /// Unmodified attack power of a folded canopy, including inherited skin tier.
+    double baseDamage(ItemStack stack) {
+        return switch (variant.material()) {
             case NORMAL, COPPER -> 5.0;
             case GOLDEN -> 5.5;
             case IRON, REDSTONE -> 6.0;
@@ -102,7 +99,14 @@ public final class PufferfishUmbrellaItem extends Item {
             case DIAMOND, STURDY, SCULK -> 7.5;
             case NETHERITE, RADIANT, VOID -> 8.5;
             case HEAVY -> 10.5;
-        };
+        } + tier(stack) * 0.15;
+    }
+
+    /// Exchanges thrust reach for a shorter sweeping attack while open.
+    public static void attributes(ItemAttributeModifierEvent event) {
+        var stack = event.getItemStack();
+        if (!(stack.getItem() instanceof PufferfishUmbrellaItem item) || !PufferfishUmbrellaConfig.enabled()) return;
+        boolean open = PufferfishUmbrellaState.of(stack).open();
         double speed = switch (item.variant.material()) {
             case NORMAL, COPPER -> 1.6;
             case GOLDEN -> 2.0;
@@ -110,7 +114,7 @@ public final class PufferfishUmbrellaItem extends Item {
             case HEAVY -> 0.85;
             default -> 1.45;
         };
-        double total = (damage + tier(stack) * 0.15) * (open ? (item.style() == PufferfishUmbrellaStyle.TITAN ? 0.60 : 0.55) : 1.0);
+        double total = item.baseDamage(stack) * (open ? (item.style() == PufferfishUmbrellaStyle.TITAN ? 0.60 : 0.55) : 1.0);
         event.addModifier(Attributes.ATTACK_DAMAGE, new AttributeModifier(BASE_ATTACK_DAMAGE_ID,
                 total - 1, AttributeModifier.Operation.ADD_VALUE), EquipmentSlotGroup.MAINHAND);
         event.addModifier(Attributes.ATTACK_SPEED, new AttributeModifier(BASE_ATTACK_SPEED_ID,
@@ -182,6 +186,17 @@ public final class PufferfishUmbrellaItem extends Item {
         return 72000;
     }
 
+    /// Vanilla decrements the remaining duration after this hook.
+    @Override
+    public void onUseTick(Level level, LivingEntity holder, ItemStack stack, int remaining) {
+        if (!(level instanceof net.minecraft.server.level.ServerLevel server) || !(holder instanceof Player player)
+                || player.isSpectator() || !isEffectivelyOpen(holder, stack)) return;
+        int held = getUseDuration(stack, holder) - remaining + 1;
+        if (held >= PufferfishUmbrellaConfig.value(PufferfishUmbrellaConfig.SPIN_HOLD_TICKS)) {
+            PufferfishUmbrellaSpin.tick(server, player, stack, this, held);
+        }
+    }
+
     /// A tap folds only a canopy that was open before this press began.
     @Override
     public void releaseUsing(ItemStack stack, Level level, LivingEntity holder, int remaining) {
@@ -190,7 +205,11 @@ public final class PufferfishUmbrellaItem extends Item {
         if (level.isClientSide()) clientOpenedOnPress = null;
         if (opened == null) return;
         int held = getUseDuration(stack, holder) - remaining;
-        if (!opened && held < PufferfishUmbrellaConfig.value(PufferfishUmbrellaConfig.SPIN_HOLD_TICKS)) {
+        if (held >= PufferfishUmbrellaConfig.value(PufferfishUmbrellaConfig.SPIN_HOLD_TICKS)) {
+            if (level instanceof net.minecraft.server.level.ServerLevel server && player.isAlive() && !player.isSpectator()) {
+                PufferfishUmbrellaSpin.release(server, player, stack, this, held);
+            }
+        } else if (!opened) {
             new PufferfishUmbrellaState(false, PufferfishUmbrellaState.of(stack).lightningChargeTicks()).store(stack);
             PufferfishUmbrellaCombat.close(player, stack);
             sound(level, player, false);

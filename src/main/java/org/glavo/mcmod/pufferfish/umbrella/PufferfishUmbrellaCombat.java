@@ -66,6 +66,7 @@ public final class PufferfishUmbrellaCombat {
     /// Clears active lunge cooldowns and opening gusts on server stop.
     public static void clearAll() {
         PufferfishUmbrellaItem.clearPresses();
+        UmbrellaChain.clear();
         LUNGES.clear();
         GUSTS.clear();
         NEXT_GUST.clear();
@@ -77,13 +78,20 @@ public final class PufferfishUmbrellaCombat {
             var player = event.getEntity();
             if (player.level().isClientSide()) return;
             PufferfishUmbrellaItem.forget(player);
+            UmbrellaChain.forget(player);
             LUNGES.remove(player);
             NEXT_GUST.remove(player);
             GUSTS.remove(player);
         });
+        NeoForge.EVENT_BUS.addListener(PufferfishUmbrellaSpin::brace);
         NeoForge.EVENT_BUS.addListener(PufferfishUmbrellaCombat::damage);
         NeoForge.EVENT_BUS.addListener(PufferfishUmbrellaCombat::hit);
         NeoForge.EVENT_BUS.addListener(PufferfishUmbrellaCombat::impact);
+    }
+
+    /// Returns whether the server will empower the next charged folded attack.
+    public static boolean hasMomentum(Player player) {
+        return UmbrellaChain.hasWind(player);
     }
 
     /// Tests full-strength sprint attacks before vanilla clears the sprint flag.
@@ -193,7 +201,7 @@ public final class PufferfishUmbrellaCombat {
     }
 
     /// Pushes a target away from the center of the canopy.
-    private static void repel(Player player, LivingEntity target, double strength) {
+    static void repel(Player player, LivingEntity target, double strength) {
         target.knockback(strength, player.getX() - target.getX(), player.getZ() - target.getZ());
         target.hurtMarked = true;
     }
@@ -252,7 +260,7 @@ public final class PufferfishUmbrellaCombat {
                         && inCone(player, e) && player.hasLineOfSight(e))) {
             if (entity instanceof Projectile shot) {
                 if (shot.getDeltaMovement().dot(player.getBoundingBox().getCenter().subtract(shot.position())) <= 0
-                        || !reflect(shot, player)) continue;
+                        || !reflect(shot, player, gust.stack)) continue;
             } else if (entity instanceof LivingEntity target && hostileTarget(player, target)) {
                 int thorns = PufferfishEnchantments.storedLevel(gust.stack, Enchantments.THORNS);
                 var item = (PufferfishUmbrellaItem) gust.stack.getItem();
@@ -264,6 +272,7 @@ public final class PufferfishUmbrellaCombat {
             gust.affected.add(entity.getId());
             success = true;
         }
+        if (success) UmbrellaChain.of(player).wind(player, false);
         if (success && gust.stack.getItem() instanceof PufferfishUmbrellaItem item
                 && item.variant.material() == PufferfishMaterial.AMETHYST) {
             AmethystResonance.trigger(level, player.blockPosition(), player);
@@ -271,15 +280,22 @@ public final class PufferfishUmbrellaCombat {
     }
 
     /// Redirects incoming, non-piercing projectiles and transfers their ownership.
-    private static boolean reflect(Projectile shot, LivingEntity holder) {
+    private static boolean reflect(Projectile shot, LivingEntity holder, ItemStack stack) {
         if (shot.getOwner() == holder || shot instanceof AbstractArrow arrow && arrow.getPierceLevel() > 0
                 || shot.getDeltaMovement().lengthSqr() < 1.0E-6) return false;
+        @Nullable var shooter = shot.getOwner();
+        double speed = shot.getDeltaMovement().length();
         if (!shot.deflect(ProjectileDeflection.REVERSE, holder, holder, true)) return false;
+        if (shooter != null && shooter.isAlive() && stack.getItem() instanceof PufferfishUmbrellaItem item
+                && item.variant.material() == PufferfishMaterial.VOID) {
+            shot.setDeltaMovement(shooter.getBoundingBox().getCenter().subtract(shot.position()).normalize().scale(speed));
+        }
+        shot.hurtMarked = true;
         shot.getPersistentData().putBoolean(REFLECTED, true);
         return true;
     }
 
-    /// Blocks descending projectiles and hits above the waist, leaving low shots unblocked.
+    /// A spinning guard covers the full frontal sector. Passive shelter blocks high and descending shots.
     private static void impact(ProjectileImpactEvent event) {
         if (!(event.getRayTraceResult() instanceof EntityHitResult hit)
                 || !(hit.getEntity() instanceof LivingEntity holder) || holder.level().isClientSide()) return;
@@ -289,9 +305,28 @@ public final class PufferfishUmbrellaCombat {
             event.setCanceled(true);
             return;
         }
+        var active = holder.getUseItem();
+        if (holder instanceof Player player && PufferfishUmbrellaItem.isSpinning(player, active)) {
+            var towardsShooter = shot.getDeltaMovement().reverse();
+            if (!PufferfishUmbrellaSpin.inFront(player, towardsShooter, 160) || !reflect(shot, holder, active)) return;
+            event.setCanceled(true);
+            var item = (PufferfishUmbrellaItem) active.getItem();
+            UmbrellaChain.of(player).wind(player, false);
+            if (item.variant.material() == PufferfishMaterial.AMETHYST && holder.level() instanceof ServerLevel level) {
+                AmethystResonance.trigger(level, holder.blockPosition(), holder);
+            }
+            boolean explosive = shot instanceof net.minecraft.world.entity.projectile.Fireball
+                    || shot instanceof net.minecraft.world.entity.projectile.WitherSkull
+                    || shot instanceof net.minecraft.world.entity.projectile.FireworkRocketEntity;
+            if (item.variant.material() != PufferfishMaterial.STURDY || !explosive) {
+                active.hurtAndBreak(1, player, LivingEntity.getSlotForHand(player.getUsedItemHand()));
+            }
+            holder.level().playSound(null, holder.blockPosition(), SoundEvents.SHIELD_BLOCK, SoundSource.PLAYERS, 0.7F, 1.6F);
+            return;
+        }
         if (hit.getLocation().y < holder.getY(0.5) && shot.getDeltaMovement().y >= 0) return;
         var stack = shelter(holder);
-        if (stack.isEmpty() || !reflect(shot, holder)) return;
+        if (stack.isEmpty() || !reflect(shot, holder, stack)) return;
         event.setCanceled(true);
         block(holder, stack);
     }

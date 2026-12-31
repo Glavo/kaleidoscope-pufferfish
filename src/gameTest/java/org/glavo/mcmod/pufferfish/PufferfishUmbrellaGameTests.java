@@ -41,6 +41,7 @@ import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import org.glavo.mcmod.pufferfish.genetics.PufferfishGenes;
 import org.glavo.mcmod.pufferfish.genetics.PufferfishTrait;
+import org.glavo.mcmod.pufferfish.umbrella.PufferfishUmbrellaCombat;
 import org.glavo.mcmod.pufferfish.umbrella.PufferfishUmbrellaItem;
 import org.glavo.mcmod.pufferfish.umbrella.PufferfishUmbrellaState;
 import org.glavo.mcmod.pufferfish.umbrella.PufferfishUmbrellas;
@@ -234,6 +235,65 @@ public final class PufferfishUmbrellaGameTests {
         equip(player, PufferfishVariant.SCULK);
         player.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 100));
         helper.assertTrue(!player.hasEffect(MobEffects.DARKNESS), "Sculk umbrella allowed Darkness");
+        helper.succeed();
+    }
+
+    /// A low frontal arrow grants momentum while a rear arrow passes the guard.
+    @GameTest(template = "chariot_arena")
+    public static void umbrellaSpinGuard(GameTestHelper helper) {
+        var player = helper.makeMockPlayer(GameType.SURVIVAL);
+        player.setPos(helper.absolutePos(new BlockPos(5, 3, 5)).getCenter());
+        player.setNoGravity(true);
+        player.setYRot(0);
+        var stack = equip(player, PufferfishVariant.NORMAL);
+        stack.use(helper.getLevel(), player, InteractionHand.OFF_HAND);
+        for (int i = 0; i < 6; i++) player.tick();
+        for (int sign : new int[] {-1, 1}) {
+            var shot = new Arrow(EntityType.ARROW, helper.getLevel());
+            shot.setPos(player.position().add(0, 0.2, sign));
+            shot.setDeltaMovement(0, 0, -sign);
+            var hit = new ProjectileImpactEvent(shot, new EntityHitResult(player, player.position().add(0, 0.2, 0)));
+            NeoForge.EVENT_BUS.post(hit);
+            helper.assertTrue(hit.isCanceled() == (sign > 0) && (shot.getOwner() == player) == (sign > 0),
+                    "Incorrect spin sector for arrow from " + sign);
+        }
+        helper.assertTrue(stack.getDamageValue() == 1 && PufferfishUmbrellaCombat.hasMomentum(player), "Missing guard reward");
+        player.setDeltaMovement(0, -1, 0);
+        PufferfishUmbrellaBehavior.move(player);
+        helper.assertTrue(Math.abs(player.getDeltaMovement().y + 0.12) < 0.001, "Spin glide failed");
+        player.releaseUsingItem();
+        helper.succeed();
+    }
+
+    /// Timed light releases grant wind while a grounded heavy release spends two durability.
+    @GameTest(template = "chariot_arena")
+    public static void umbrellaChargedRelease(GameTestHelper helper) {
+        var player = helper.makeMockPlayer(GameType.SURVIVAL);
+        player.setPos(helper.absolutePos(new BlockPos(5, 3, 5)).getCenter());
+        player.setYRot(0);
+        player.setNoGravity(true);
+        var stack = equip(player, PufferfishVariant.NORMAL);
+        stack.use(helper.getLevel(), player, InteractionHand.OFF_HAND);
+        for (int i = 0; i < 16; i++) player.tick();
+        helper.assertTrue(!PufferfishUmbrellaCombat.hasMomentum(player), "Charge rewarded before release");
+        player.releaseUsingItem();
+        helper.assertTrue(PufferfishUmbrellaCombat.hasMomentum(player), "Charged release did not grant wind");
+        var heavy = equip(player, PufferfishVariant.HEAVY);
+        heavy.use(helper.getLevel(), player, InteractionHand.OFF_HAND);
+        for (int i = 0; i < 20; i++) {
+            player.setOnGround(true);
+            player.tick();
+        }
+        player.setOnGround(true);
+        player.setPos(helper.absolutePos(new BlockPos(5, 3, 5)).getCenter());
+        player.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+        var front = helper.spawn(EntityType.CREEPER, new BlockPos(5, 3, 7));
+        var back = helper.spawn(EntityType.CREEPER, new BlockPos(5, 3, 3));
+        player.releaseUsingItem();
+        helper.assertTrue(heavy.getDamageValue() == 2 && front.getDeltaMovement().z > 1
+                && front.getHealth() < 12 && back.getHealth() == back.getMaxHealth(),
+                "Invalid heavy release: wear=" + heavy.getDamageValue() + ", hp=" + front.getHealth()
+                        + ", velocity=" + front.getDeltaMovement() + ", relative=" + front.position().subtract(player.position()));
         helper.succeed();
     }
 

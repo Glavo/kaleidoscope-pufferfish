@@ -80,6 +80,7 @@ public final class PufferfishUmbrellaBehavior {
     /// Keeps cats, living fish, teammates and tamed pets out of area attacks.
     static boolean hostileTarget(Player player, LivingEntity target) {
         return PufferfishTargetPredicates.canAreaHarm(target, player)
+                && !(target instanceof net.minecraft.world.entity.animal.Pufferfish)
                 && !(target instanceof TamableAnimal pet && pet.isTame())
                 && (!(target instanceof Player other) || player.canHarmPlayer(other));
     }
@@ -103,8 +104,15 @@ public final class PufferfishUmbrellaBehavior {
 
     /// Applies matching client prediction and server fall protection.
     public static void move(Player player) {
-        if (player.onGround() || player.isPassenger() || player.isInWater() || player.isInLava()
-                || player.isFallFlying() || player.getAbilities().flying || player.isSpectator()) return;
+        if (player.isPassenger() || player.isInLava() || player.isFallFlying()
+                || player.getAbilities().flying || player.isSpectator()) return;
+        if (player.isInWater() && PufferfishUmbrellaSpin.heavy(player)) {
+            var forward = player.getLookAngle();
+            double headroom = 0.55 - player.getDeltaMovement().dot(forward);
+            if (headroom > 0) player.setDeltaMovement(player.getDeltaMovement().add(forward.scale(Math.min(headroom, 0.075))));
+            return;
+        }
+        if (player.onGround() || player.isInWater()) return;
         double rate = descent(player);
         if (!Double.isFinite(rate)) return;
         var velocity = player.getDeltaMovement();
@@ -115,10 +123,12 @@ public final class PufferfishUmbrellaBehavior {
         boolean thermal = hasOpen(player, PufferfishMaterial.NETHERITE) && overLava(player);
         if (!thermal && velocity.y >= 0) return;
         player.resetFallDistance();
+        boolean spinning = PufferfishUmbrellaItem.isSpinning(player, player.getUseItem());
+        if (spinning) rate *= 0.75;
         double vy = thermal ? Math.max(0.10, velocity.y) : Math.max(-rate * value(GLIDE_SPEED), velocity.y);
         var input = new Vec3(player.xxa, 0, player.zza).normalize().yRot(-player.getYRot() * Mth.DEG_TO_RAD);
         double speed = 0.32 * 0.16 / rate;
-        var wind = PufferfishWeather.squallWind(player.level());
+        var wind = spinning ? Vec3.ZERO : PufferfishWeather.squallWind(player.level());
         double alignment = input.dot(wind);
         if (alignment > 0) speed *= 1.35;
         if (alignment < 0) wind = wind.scale(0.35);
@@ -157,10 +167,13 @@ public final class PufferfishUmbrellaBehavior {
         event.setDamageMultiplier(event.getDamageMultiplier() * 0.25F);
         if (!(player.level() instanceof ServerLevel level)) return;
         double power = Math.min(16, event.getDistance() * 1.5) * value(SLAM_DAMAGE);
+        boolean spinning = PufferfishUmbrellaSpin.heavy(player);
+        double radius = spinning ? 4.5 : 3.5;
+        if (spinning) power *= 1.2;
         var origin = player.position();
         var umbrellaDamage = PufferfishUmbrellas.damageSource(level, player);
-        for (var target : level.getEntitiesOfClass(LivingEntity.class, player.getBoundingBox().inflate(3.5),
-                e -> hostileTarget(player, e) && e.distanceToSqr(player) <= 3.5 * 3.5)) {
+        for (var target : level.getEntitiesOfClass(LivingEntity.class, player.getBoundingBox().inflate(radius),
+                e -> hostileTarget(player, e) && e.distanceToSqr(player) <= radius * radius)) {
             if (target.hurt(umbrellaDamage, (float) power)) {
                 target.knockback(1.2, origin.x - target.getX(), origin.z - target.getZ());
                 target.hurtMarked = true;
