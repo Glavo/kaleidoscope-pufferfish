@@ -5,16 +5,24 @@ package org.glavo.mcmod.pufferfish;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.Input;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.texture.MissingTextureAtlasSprite;
 import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemDisplayContext;
+import net.neoforged.neoforge.client.event.InputEvent;
 import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import org.glavo.mcmod.pufferfish.client.PufferfishUmbrellaModel;
 import org.glavo.mcmod.pufferfish.client.PufferfishUmbrellaRenderer;
 import org.glavo.mcmod.pufferfish.test.RenderCapture;
+import org.glavo.mcmod.pufferfish.umbrella.PufferfishUmbrellaState;
 import org.glavo.mcmod.pufferfish.umbrella.PufferfishUmbrellas;
 import org.jetbrains.annotations.NotNullByDefault;
+import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 
@@ -26,7 +34,7 @@ public final class PufferfishUmbrellaClientTest {
 
     /// Exercises folded, partially open and extended geometry in both capture and live buffers.
     public static void verify(Minecraft minecraft) {
-        verifyThrust(minecraft);
+        verifyControls(minecraft);
         var live = minecraft.renderBuffers().bufferSource();
         var pose = new PoseStack();
         pose.translate(0.25, -0.5, 1.0);
@@ -67,12 +75,13 @@ public final class PufferfishUmbrellaClientTest {
         });
     }
 
-    /// Both hands must extend straight ahead and return to the same idle pose.
-    private static void verifyThrust(Minecraft minecraft) {
+    /// Checks use events and the extension and recovery of both arms.
+    private static void verifyControls(Minecraft minecraft) {
         var level = org.glavo.mcmod.pufferfish.test.ClientTestLevel.level(minecraft);
-        var player = new net.minecraft.client.player.LocalPlayer(minecraft, level,
+        var player = new LocalPlayer(minecraft, level,
                 org.glavo.mcmod.pufferfish.test.ClientTestLevel.connection(minecraft), new net.minecraft.stats.StatsCounter(),
                 new net.minecraft.client.ClientRecipeBook(), false, false);
+        verifyPresses(minecraft, player);
         for (var arm : net.minecraft.world.entity.HumanoidArm.values()) {
             var stack = PufferfishUmbrellas.VARIANTS.get(PufferfishVariant.NORMAL).toStack();
             var renderer = (PufferfishUmbrellaRenderer) IClientItemExtensions.of(stack).getCustomRenderer();
@@ -88,5 +97,51 @@ public final class PufferfishUmbrellaClientTest {
                 throw new IllegalStateException("Missing straight umbrella thrust for " + arm);
             }
         }
+    }
+
+    /// A toggle or parry consumes repeats only for its own hand, until the binding is released.
+    private static void verifyPresses(Minecraft minecraft, LocalPlayer player) {
+        @Nullable var previous = minecraft.player;
+        var use = minecraft.options.keyUse;
+        boolean wasDown = use.isDown();
+        try {
+            minecraft.player = player;
+            player.input = new Input();
+            for (var hand : InteractionHand.values()) {
+                var other = hand == InteractionHand.MAIN_HAND ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND;
+                var stack = PufferfishUmbrellas.VARIANTS.get(PufferfishVariant.NORMAL).toStack();
+                player.setItemInHand(hand, stack);
+                for (int press = 0; press < 3; press++) {
+                    // Lock, parry, then fold. Repeats arrive after the stack state has changed.
+                    player.input.shiftKeyDown = press != 1;
+                    use.setDown(true);
+                    if (repeat(minecraft, hand).isCanceled()) {
+                        throw new IllegalStateException("Umbrella swallowed a fresh press in " + hand);
+                    }
+                    NeoForge.EVENT_BUS.post(new PlayerInteractEvent.RightClickItem(player, hand));
+                    stack.use(player.level(), player, hand);
+                    var held = repeat(minecraft, hand);
+                    if (!held.isCanceled() || held.shouldSwingHand() || repeat(minecraft, other).isCanceled()
+                            || PufferfishUmbrellaState.of(stack).lockedOpen() != (press != 2) || player.isUsingItem()) {
+                        throw new IllegalStateException("Unexpected umbrella repeat on press " + press + " in " + hand);
+                    }
+                    use.setDown(false);
+                    NeoForge.EVENT_BUS.post(new InputEvent.MouseButton.Post(1, 0, 0));
+                }
+                player.input.shiftKeyDown = false;
+                NeoForge.EVENT_BUS.post(new PlayerInteractEvent.RightClickItem(player, hand));
+                if (repeat(minecraft, hand).isCanceled()) {
+                    throw new IllegalStateException("Temporary shelter latched the use binding");
+                }
+            }
+        } finally {
+            use.setDown(wasDown);
+            minecraft.player = previous;
+        }
+    }
+
+    /// Posts the same per-hand use event as the vanilla click loop.
+    private static InputEvent.InteractionKeyMappingTriggered repeat(Minecraft minecraft, InteractionHand hand) {
+        return NeoForge.EVENT_BUS.post(new InputEvent.InteractionKeyMappingTriggered(1, minecraft.options.keyUse, hand));
     }
 }
