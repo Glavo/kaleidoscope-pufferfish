@@ -3,6 +3,14 @@
 
 package org.glavo.mcmod.pufferfish;
 
+import com.mojang.authlib.GameProfile;
+import java.util.Objects;
+import java.util.UUID;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.neoforged.neoforge.common.util.FakePlayer;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
@@ -195,6 +203,73 @@ public final class PufferfishUmbrellaGameTests {
         equip(player, PufferfishVariant.SCULK);
         player.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 100));
         helper.assertTrue(!player.hasEffect(MobEffects.DARKNESS), "Sculk umbrella allowed Darkness");
+        helper.succeed();
+    }
+
+    /// Tests the Nether updraft both with and without a solid ceiling over the lava.
+    @GameTest(template = "empty")
+    public static void umbrellaThermal(GameTestHelper helper) {
+        var nether = Objects.requireNonNull(helper.getLevel().getServer().getLevel(Level.NETHER));
+        var player = new FakePlayer(nether, new GameProfile(UUID.randomUUID(), "UmbrellaTest"));
+        var lava = new BlockPos(8, 200, 8);
+        var original = nether.getBlockState(lava);
+        var ceiling = nether.getBlockState(lava.above());
+        try {
+            nether.setBlock(lava, Blocks.LAVA.defaultBlockState(), Block.UPDATE_CLIENTS);
+            player.setPos(lava.above(5).getCenter());
+            player.setOnGround(false);
+            equip(player, PufferfishVariant.NETHERITE);
+            player.setDeltaMovement(0, -0.8, 0);
+            PufferfishUmbrellaBehavior.move(player);
+            helper.assertTrue(player.getDeltaMovement().y == 0.1, "Missing lava updraft");
+            nether.setBlock(lava.above(), Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS);
+            player.setDeltaMovement(0, -0.8, 0);
+            PufferfishUmbrellaBehavior.move(player);
+            helper.assertTrue(player.getDeltaMovement().y == -0.14, "Updraft crossed solid ceiling");
+        } finally {
+            nether.setBlock(lava.above(), ceiling, Block.UPDATE_CLIENTS);
+            nether.setBlock(lava, original, Block.UPDATE_CLIENTS);
+        }
+        helper.succeed();
+    }
+
+    /// Exercises through-wall sonar, radiant vision, and copper charge expiration.
+    @GameTest(template = "chariot_arena")
+    public static void umbrellaMaterials(GameTestHelper helper) {
+        var player = helper.makeMockPlayer(GameType.SURVIVAL);
+        player.setPos(helper.absolutePos(new BlockPos(5, 3, 5)).getCenter());
+        var enemy = helper.spawn(EntityType.ZOMBIE, new BlockPos(5, 3, 12));
+        helper.setBlock(new BlockPos(5, 4, 8), Blocks.STONE);
+        player.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 200));
+        equip(player, PufferfishVariant.SCULK);
+        player.tickCount = 100;
+        NeoForge.EVENT_BUS.post(new PlayerTickEvent.Post(player));
+        helper.assertTrue(enemy.hasEffect(MobEffects.GLOWING) && !player.hasEffect(MobEffects.DARKNESS), "Sculk pulse failed");
+        equip(player, PufferfishVariant.RADIANT);
+        NeoForge.EVENT_BUS.post(new PlayerTickEvent.Post(player));
+        helper.assertTrue(player.hasEffect(MobEffects.NIGHT_VISION), "Radiant canopy did not give night vision");
+        var copper = equip(player, PufferfishVariant.COPPER.getFirst());
+        new PufferfishUmbrellaState(true, 1).store(copper);
+        copper.inventoryTick(helper.getLevel(), player, 0, false);
+        helper.assertTrue(PufferfishUmbrellaState.of(copper).equals(new PufferfishUmbrellaState(true, 0)),
+                "Charge did not expire independently of lock");
+        helper.succeed();
+    }
+
+    /// Resonance reaches beyond the forward cone when an amethyst gust succeeds.
+    @GameTest(template = "chariot_arena")
+    public static void umbrellaResonance(GameTestHelper helper) {
+        var player = helper.makeMockPlayer(GameType.SURVIVAL);
+        player.setPos(helper.absolutePos(new BlockPos(5, 3, 5)).getCenter());
+        player.setYRot(0);
+        player.setXRot(0);
+        var stack = equip(player, PufferfishVariant.AMETHYST);
+        helper.spawn(EntityType.ZOMBIE, new BlockPos(5, 3, 7));
+        var echo = helper.spawn(EntityType.ZOMBIE, new BlockPos(5, 3, 4));
+        var cat = helper.spawn(EntityType.CAT, new BlockPos(4, 3, 6));
+        float hp = cat.getHealth();
+        stack.use(helper.getLevel(), player, InteractionHand.OFF_HAND);
+        helper.assertTrue(echo.getHealth() < echo.getMaxHealth() && cat.getHealth() == hp, "Invalid crystal shockwave");
         helper.succeed();
     }
 
