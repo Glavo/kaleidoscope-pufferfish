@@ -358,7 +358,10 @@ public final class PufferfishFlailHead extends ThrowableItemProjectile {
         java.util.function.BooleanSupplier attack = () -> {
             boolean hurt = target.hurt(source, amount);
             if (hurt) {
-                if (target instanceof LivingEntity living) PufferfishCombat.hitEffects(weapon, living, getEffectSource(), getDeltaMovement());
+                if (target instanceof LivingEntity living) {
+                    PufferfishCombat.hitEffects(weapon, living, getEffectSource(), getDeltaMovement(),
+                            LivingEntity.getSlotForHand(getHand()));
+                }
                 PufferfishChanneling.hitEntity(this, weapon, target);
             }
             return hurt;

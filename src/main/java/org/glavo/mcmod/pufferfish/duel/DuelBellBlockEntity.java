@@ -80,16 +80,40 @@ public final class DuelBellBlockEntity extends BlockEntity {
         return lethal;
     }
 
-    /// Registers a fighter UUID sent from a duel flag into red first, then blue.
+    /// Registers a fighter UUID sent from a duel flag, reclaiming invalid slots and rolling forward when full.
     public void registerFromFlag(UUID fighterId, Player player) {
+        if (level instanceof ServerLevel server) {
+            if (!isRegisteredValid(server, registeredRed)) registeredRed = null;
+            if (!isRegisteredValid(server, registeredBlue)) registeredBlue = null;
+        }
         if (registeredRed == null || registeredRed.equals(fighterId)) {
             registeredRed = fighterId;
             player.displayClientMessage(Component.translatable("message.pufferfish_please.duel_bell_registered_red"), true);
+        } else if (registeredBlue == null || registeredBlue.equals(fighterId)) {
+            registeredBlue = fighterId;
+            player.displayClientMessage(Component.translatable("message.pufferfish_please.duel_bell_registered_blue"), true);
         } else {
+            registeredRed = registeredBlue;
             registeredBlue = fighterId;
             player.displayClientMessage(Component.translatable("message.pufferfish_please.duel_bell_registered_blue"), true);
         }
         changed();
+    }
+
+    /// Clears both registered duel corner slots.
+    public void clearRegistrations(Player player) {
+        registeredRed = null;
+        registeredBlue = null;
+        player.displayClientMessage(Component.translatable("message.pufferfish_please.duel_bell_cleared"), true);
+        changed();
+    }
+
+    /// Checks whether a registered UUID still references a live pufferfish within arena range.
+    private boolean isRegisteredValid(ServerLevel server, @Nullable UUID id) {
+        if (id == null) return false;
+        @Nullable var entity = server.getEntity(id);
+        return entity instanceof Pufferfish fish && fish.isAlive()
+                && fish.distanceToSqr(worldPosition.getCenter()) <= 32.0 * 32.0;
     }
 
     /// Deposits one item into the first open wager slot before a match begins.
@@ -213,6 +237,9 @@ public final class DuelBellBlockEntity extends BlockEntity {
                 entity.setPhase(server, 0);
                 entity.changed();
             }
+        } else if (state.getValue(DuelBellBlock.PHASE) != 0) {
+            entity.setPhase(server, 0);
+            entity.changed();
         }
     }
 

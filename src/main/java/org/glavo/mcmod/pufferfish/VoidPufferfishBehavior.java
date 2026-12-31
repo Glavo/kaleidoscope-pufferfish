@@ -419,6 +419,7 @@ public final class VoidPufferfishBehavior {
 
     /// Rejoins a handler before vanilla can break an overstretched lead.
     public static void follow(ServerLevel level, Pufferfish fish, Player player) {
+        if (player.level() != level || fish.level() != level) return;
         if (fish.distanceToSqr(player) <= 7.5 * 7.5 || !activeFish(PufferfishData.stored(fish))) return;
         var behind = Vec3.directionFromRotation(0, player.getYRot()).scale(-1.5);
         for (int i = 0; i < 8; i++) {

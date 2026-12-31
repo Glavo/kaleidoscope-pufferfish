@@ -88,6 +88,7 @@ public final class PufferfishEnchantments {
             int current = enchantments.getLevel(enchantment);
             int incoming = stored.getLevel(enchantment);
             int level = Math.min(enchantment.value().getMaxLevel(), current == incoming ? current + 1 : Math.max(current, incoming));
+            if (level == current) continue;
             enchantments.set(enchantment, level);
             enchantmentCost += (long) Math.max(1, enchantment.value().getAnvilCost() / 2) * level;
             applied = true;

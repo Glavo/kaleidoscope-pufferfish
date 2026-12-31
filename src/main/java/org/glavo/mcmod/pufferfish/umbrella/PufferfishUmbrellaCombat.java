@@ -204,7 +204,7 @@ public final class PufferfishUmbrellaCombat {
                 int thorns = PufferfishEnchantments.storedLevel(gust.stack, Enchantments.THORNS);
                 var item = (PufferfishUmbrellaItem) gust.stack.getItem();
                 repel(player, target, 0.85);
-                if (target.hurt(player.damageSources().thorns(player), item.variant.material().skinThorns() + thorns)) {
+                if (target.hurt(PufferfishUmbrellas.damageSource(level, player), item.variant.material().skinThorns() + thorns)) {
                     sting(gust.stack, player, target);
                 }
             } else continue;

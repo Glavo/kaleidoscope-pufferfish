@@ -13,6 +13,7 @@ import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.EquipmentSlotGroup;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.TamableAnimal;
@@ -29,6 +30,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.event.ItemAttributeModifierEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 import net.neoforged.neoforge.common.damagesource.DamageContainer;
+import org.jetbrains.annotations.Nullable;
 
 /// Calculates pufferfish weapon damage and applies shared melee and projectile effects.
 public final class PufferfishCombat {
@@ -128,26 +130,31 @@ public final class PufferfishCombat {
             var poison = PufferfishPoison.of(stack);
             boolean applyEffect = PufferfishItems.isRadiant(stack) || PufferfishItems.isFlail(stack)
                     || poison != null && (poison.meleeChance() >= 1 || player.getRandom().nextFloat() < poison.meleeChance());
-            hitEffects(stack, event.getEntity(), player, event.getEntity().position().subtract(player.position()), applyEffect);
+            hitEffects(stack, event.getEntity(), player, event.getEntity().position().subtract(player.position()), applyEffect, EquipmentSlot.MAINHAND);
             VoidPufferfishBehavior.hit(stack, event.getEntity(), player, false);
         }
     }
 
     /// Applies the fish's active status effect and Punch knockback, respecting immunity and knockback resistance.
     public static void hitEffects(ItemStack stack, LivingEntity target, Entity source, Vec3 direction) {
-        hitEffects(stack, target, source, direction, true);
+        hitEffects(stack, target, source, direction, EquipmentSlot.MAINHAND);
+    }
+
+    /// Applies weapon effects and charges volatile wear to the specified equipment slot, or skips slot animation when null.
+    public static void hitEffects(ItemStack stack, LivingEntity target, Entity source, Vec3 direction, @Nullable EquipmentSlot wearSlot) {
+        hitEffects(stack, target, source, direction, true, wearSlot);
         VoidPufferfishBehavior.hit(stack, target, source, false);
     }
 
     /// Direct fish throws guarantee radiant wither while retaining normal bonus effects and Punch knockback.
     public static void thrownHitEffects(ItemStack stack, LivingEntity target, Entity source, Vec3 direction) {
         applyAttackEffect(stack, target, source, STATUS_EFFECT_DURATION_TICKS, true);
-        hitEffects(stack, target, source, direction, false);
+        hitEffects(stack, target, source, direction, false, null);
         VoidPufferfishBehavior.hit(stack, target, source, true);
     }
 
     /// Applies Punch knockback and optionally the active status effect, excluding cats.
-    private static void hitEffects(ItemStack stack, LivingEntity target, Entity source, Vec3 direction, boolean applyEffect) {
+    private static void hitEffects(ItemStack stack, LivingEntity target, Entity source, Vec3 direction, boolean applyEffect, @Nullable EquipmentSlot wearSlot) {
         if (target instanceof Cat) return;
         if (applyEffect) applyAttackEffect(stack, target, source);
         int punch = PufferfishEnchantments.storedLevel(stack, Enchantments.PUNCH);
@@ -162,7 +169,7 @@ public final class PufferfishCombat {
         if (volatileGrade > 0 && target.level() instanceof ServerLevel server
                 && org.glavo.mcmod.pufferfish.genetics.PufferfishGeneEffects.volatileBurst(server, target.blockPosition(), source, volatileGrade)
                 && source instanceof LivingEntity living && !living.hasInfiniteMaterials()) {
-            PufferfishDurability.damage(stack, server, living, net.minecraft.world.entity.EquipmentSlot.MAINHAND);
+            PufferfishDurability.damage(stack, server, living, wearSlot);
         }
         @org.jetbrains.annotations.Nullable var variant = PufferfishVariant.of(stack);
         if (variant != null && variant.material() == PufferfishMaterial.AMETHYST

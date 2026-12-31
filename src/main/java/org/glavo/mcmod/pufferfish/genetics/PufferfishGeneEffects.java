@@ -28,6 +28,7 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.animal.Cat;
 import net.minecraft.world.entity.animal.IronGolem;
 import net.minecraft.world.entity.animal.Pufferfish;
+import net.minecraft.world.entity.decoration.LeashFenceKnotEntity;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -524,7 +525,11 @@ public final class PufferfishGeneEffects {
                                 || (source != null && org.glavo.mcmod.pufferfish.duel.PufferfishDuels.areOpponents(source, entity)))
                         && entity != source
                         && !(source != null && source.isAlliedTo(entity))
-                        && !(entity instanceof TamableAnimal pet && pet.isTame() && source != null && source.getUUID().equals(pet.getOwnerUUID())))) {
+                        && !(entity instanceof TamableAnimal pet && pet.isTame() && source != null && source.getUUID().equals(pet.getOwnerUUID()))
+                        && !(source instanceof Pufferfish fish
+                                && org.glavo.mcmod.pufferfish.walking.PufferfishWalking.protects(fish, entity))
+                        && !(source instanceof LeashFenceKnotEntity
+                                && (entity instanceof Player || entity instanceof TamableAnimal pet && pet.isTame())))) {
             if (target.distanceToSqr(center) > radiusSq) continue;
             target.hurt(damageSource, damage);
             var dir = target.position().subtract(center).multiply(1.0, 0.0, 1.0);

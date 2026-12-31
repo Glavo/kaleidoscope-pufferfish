@@ -153,12 +153,13 @@ public final class PufferfishWalking {
         if (!fish.isLeashed()) return false;
         if (target instanceof Cat || target instanceof Pufferfish) return true;
         @Nullable var holder = fish.getLeashHolder();
-        if (holder == null) return false;
+        if (holder == null || holder.level() != fish.level()) return false;
         if (target == holder || holder.isAlliedTo(target)) return true;
         if (target instanceof TamableAnimal pet && pet.isTame() && holder.getUUID().equals(pet.getOwnerUUID())) {
             return true;
         }
-        return holder instanceof LeashFenceKnotEntity && target instanceof Player;
+        return holder instanceof LeashFenceKnotEntity
+                && (target instanceof Player || target instanceof TamableAnimal pet && pet.isTame());
     }
 
     /// Returns the Jade translation key describing this pufferfish's active walking state, or null when idle.
@@ -228,6 +229,7 @@ public final class PufferfishWalking {
     public static void beforeLeash(EntityTickEvent.Pre event) {
         if (event.getEntity() instanceof Pufferfish fish && fish.isLeashed() && fish.isAlive()
                 && fish.level() instanceof ServerLevel level && fish.getLeashHolder() instanceof Player player
+                && player.level() == level
                 && PufferfishWalkingConfig.value(PufferfishWalkingConfig.ENABLED)) {
             org.glavo.mcmod.pufferfish.VoidPufferfishBehavior.follow(level, fish, player);
         }
@@ -276,7 +278,7 @@ public final class PufferfishWalking {
 
         fish.setAirSupply(fish.getMaxAirSupply());
         @Nullable var holder = fish.getLeashHolder();
-        if (holder == null) return;
+        if (holder == null || holder.level() != server) return;
 
         var stored = PufferfishData.stored(fish);
         var genes = PufferfishGenes.of(stored);

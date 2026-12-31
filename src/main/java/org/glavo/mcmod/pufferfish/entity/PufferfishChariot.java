@@ -818,10 +818,12 @@ public final class PufferfishChariot extends VehicleEntity {
             tickPhysics();
         } else {
             // Real connected player clients drive movement via ServerboundMoveVehiclePacket.
-            tickSittingCatAutoSeat();
             if (!onGround()) {
                 peakFallDistance = Math.max(peakFallDistance, fallDistance);
             }
+        }
+        if (tickCount % 10 == 0) {
+            tickSittingCatAutoSeat();
         }
 
         var currentPos = position();
@@ -928,8 +930,6 @@ public final class PufferfishChariot extends VehicleEntity {
 
     /// Simulates movement, steering, fluid buoyancy, and gravity.
     private void tickPhysics() {
-        tickSittingCatAutoSeat();
-
         var driver = getControllingPassenger();
         boolean driven = driver != null && specs.wheelCount() > 0;
         if (!driven) {

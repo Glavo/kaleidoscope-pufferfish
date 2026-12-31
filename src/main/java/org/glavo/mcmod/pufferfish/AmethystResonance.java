@@ -26,6 +26,8 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.animal.Cat;
 import net.minecraft.world.entity.animal.Pufferfish;
 import net.minecraft.world.entity.decoration.ArmorStand;
+import net.minecraft.world.entity.decoration.LeashFenceKnotEntity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
@@ -254,7 +256,7 @@ public final class AmethystResonance {
             var candidate = fish.blockPosition().immutable();
             if (!visited.contains(candidate) && scheduled.add(candidate) && !isAlreadyQueued(queue, candidate)) {
                 queue.add(new PendingResonance(now + RELAY_DELAY_TICKS, candidate,
-                        fish.getUUID(), hop + 1, visited, tracker));
+                        owner == null ? fish.getUUID() : owner.getUUID(), hop + 1, visited, tracker));
             }
         }
     }
@@ -278,6 +280,14 @@ public final class AmethystResonance {
         if (owner != null) {
             if (entity == owner || owner.isAlliedTo(entity)) return false;
             if (entity instanceof TamableAnimal pet && pet.isTame() && owner.getUUID().equals(pet.getOwnerUUID())) return false;
+            if (owner instanceof Pufferfish fish
+                    && org.glavo.mcmod.pufferfish.walking.PufferfishWalking.protects(fish, entity)) {
+                return false;
+            }
+            if (owner instanceof LeashFenceKnotEntity
+                    && (entity instanceof Player || entity instanceof TamableAnimal pet && pet.isTame())) {
+                return false;
+            }
         }
         return true;
     }

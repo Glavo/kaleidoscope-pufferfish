@@ -160,9 +160,10 @@ public final class PufferfishUmbrellaBehavior {
         if (!(player.level() instanceof ServerLevel level)) return;
         double power = Math.min(16, event.getDistance() * 1.5) * value(SLAM_DAMAGE);
         var origin = player.position();
+        var umbrellaDamage = PufferfishUmbrellas.damageSource(level, player);
         for (var target : level.getEntitiesOfClass(LivingEntity.class, player.getBoundingBox().inflate(3.5),
                 e -> hostileTarget(player, e) && e.distanceToSqr(player) <= 3.5 * 3.5)) {
-            if (target.hurt(player.damageSources().thorns(player), (float) power)) {
+            if (target.hurt(umbrellaDamage, (float) power)) {
                 target.knockback(1.2, origin.x - target.getX(), origin.z - target.getZ());
                 target.hurtMarked = true;
             }

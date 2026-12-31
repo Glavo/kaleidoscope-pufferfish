@@ -123,6 +123,13 @@ public final class DuelBellBlock extends BaseEntityBlock implements SimpleWaterl
             return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
         }
         if (stack.is(PufferfishDuelRegistry.DUEL_FLAG.get())) {
+            if (player.isShiftKeyDown()) {
+                if (!level.isClientSide()) {
+                    bell.clearRegistrations(player);
+                    PufferfishDuelFlagItem.clearSelection(stack);
+                }
+                return ItemInteractionResult.sidedSuccess(level.isClientSide());
+            }
             var redId = PufferfishDuelFlagItem.selectedRedId(stack);
             if (redId == null) return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
             if (!level.isClientSide()) {

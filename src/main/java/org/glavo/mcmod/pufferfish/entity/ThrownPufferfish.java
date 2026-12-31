@@ -209,6 +209,8 @@ public class ThrownPufferfish extends ThrowableItemProjectile {
         if (isRemoved() || isReturning()) {
             return;
         }
+        // Snapshot the weapon before onHitEntity can consume its last point via volatile wear.
+        var impactItem = getItem().copyWithCount(1);
         super.onHit(result);
         if (!level().isClientSide()) {
             Vec3 position = result.getLocation();
@@ -216,7 +218,7 @@ public class ThrownPufferfish extends ThrowableItemProjectile {
                 // Keep the recovered item outside the block's collision surface.
                 position = position.add(Vec3.atLowerCornerOf(blockHit.getDirection().getNormal()).scale(0.25));
             }
-            PufferfishWindBurst.burst(this, position);
+            PufferfishWindBurst.burst(this, impactItem, position);
             if (!creativeThrow && level() instanceof ServerLevel server) {
                 var worn = getItem().copyWithCount(1);
                 org.glavo.mcmod.pufferfish.PufferfishDurability.damage(worn, server,

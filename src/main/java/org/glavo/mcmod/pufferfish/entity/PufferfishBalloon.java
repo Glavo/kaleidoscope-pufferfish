@@ -858,8 +858,9 @@ public final class PufferfishBalloon extends VehicleEntity implements Leashable 
         boolean inWater = isInWater();
 
         // Tethered harbor mooring keeps the balloon bobbing softly above its anchor point.
-        if (isLeashed() && getLeashHolder() != null) {
-            var anchor = getLeashHolder().position();
+        @Nullable var leashHolder = isLeashed() ? getLeashHolder() : null;
+        if (leashHolder != null && leashHolder.level() == level()) {
+            var anchor = leashHolder.position();
             double targetY = specs.equipped() && !specs.heavy() ? anchor.y + 3.6 + Math.sin(tickCount * 0.06) * 0.35 : anchor.y;
             double dx = anchor.x - getX();
             double dz = anchor.z - getZ();

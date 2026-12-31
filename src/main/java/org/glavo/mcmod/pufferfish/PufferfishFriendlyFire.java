@@ -21,6 +21,7 @@ import org.glavo.mcmod.pufferfish.entity.PufferfishFlailHead;
 import org.glavo.mcmod.pufferfish.umbrella.PufferfishUmbrellaBehavior;
 import org.glavo.mcmod.pufferfish.umbrella.PufferfishUmbrellaCombat;
 import org.glavo.mcmod.pufferfish.umbrella.PufferfishUmbrellaItem;
+import org.glavo.mcmod.pufferfish.umbrella.PufferfishUmbrellas;
 import org.glavo.mcmod.pufferfish.entity.ThrownPufferfish;
 
 public final class PufferfishFriendlyFire {
@@ -77,6 +78,7 @@ public final class PufferfishFriendlyFire {
         if (isPufferfishSource(source.getDirectEntity()) || isPufferfishSource(source.getEntity())
                 || source.is(PufferfishContactDamage.DAMAGE_TYPE) || source.is(ThrownPufferfish.DAMAGE_TYPE)
                 || source.is(PufferfishChariots.RAM_DAMAGE_TYPE)
+                || source.is(PufferfishUmbrellas.DAMAGE_TYPE)
                 || source.is(org.glavo.mcmod.pufferfish.weather.PufferfishWeather.RAIN_BURST_DAMAGE_TYPE)) return true;
         if (source.is(DamageTypes.PLAYER_ATTACK) || source.is(DamageTypes.MOB_ATTACK) || source.is(DamageTypes.MOB_ATTACK_NO_AGGRO)) {
             @org.jetbrains.annotations.Nullable var weapon = source.getWeaponItem();

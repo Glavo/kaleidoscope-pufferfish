@@ -171,10 +171,11 @@ public class PlacedPufferfishBlock extends BaseEntityBlock implements SimpleWate
         super.attack(state, level, pos, player);
     }
 
-    /// Redstone pufferfish displays and lamps act as redstone signal sources.
+    /// Only placed pufferfish displays and redstone pufferfish lamps act as redstone signal sources.
     @Override
     protected boolean isSignalSource(BlockState state) {
-        return true;
+        return state.is(PufferfishBlocks.PLACED_FISH.get())
+                || PufferfishLamps.isLamp(this) && PufferfishLamps.fish(this).is(PufferfishItems.REDSTONE.get());
     }
 
     /// Outputs weak power 15 for redstone lamps, or proximity-scaled power for placed redstone fish.

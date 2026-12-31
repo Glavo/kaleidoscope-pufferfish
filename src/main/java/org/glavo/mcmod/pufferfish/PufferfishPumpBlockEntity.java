@@ -200,6 +200,7 @@ public final class PufferfishPumpBlockEntity extends BlockEntity {
         if (!pump.isEmpty()) tag.put("Pump", pump.save(registries));
         tag.putInt("Pressure", pressure);
         tag.putInt("ReleaseTicks", releaseTicks);
+        tag.putBoolean("ReachedHighPressure", reachedHighPressure);
     }
 
     @Override
@@ -209,9 +210,11 @@ public final class PufferfishPumpBlockEntity extends BlockEntity {
         fish = PufferfishPumpItem.accepts(storedFish) ? storedFish.copyWithCount(1) : ItemStack.EMPTY;
         var storedPump = ItemStack.parseOptional(registries, tag.getCompound("Pump"));
         pump = storedPump.is(PufferfishItems.PUMP.get()) ? storedPump.copyWithCount(1) : PufferfishItems.PUMP.toStack();
+        int maxPressure = Math.max(0, org.glavo.mcmod.pufferfish.genetics.PufferfishGeneEffects.burstPressure(fish) - 1);
         pressure = PufferfishItems.isPufferfish(fish) && !fish.isDamaged()
-                ? Math.clamp(tag.getInt("Pressure"), 0, BURST_PRESSURE - 1) : 0;
+                ? Math.clamp(tag.getInt("Pressure"), 0, maxPressure) : 0;
         releaseTicks = pressure == 0 ? 0 : Math.clamp(tag.getInt("ReleaseTicks"), 1, RELEASE_DELAY);
+        reachedHighPressure = pressure > 0 && tag.getBoolean("ReachedHighPressure");
     }
 
     @Override public CompoundTag getUpdateTag(HolderLookup.Provider registries) { return saveWithoutMetadata(registries); }

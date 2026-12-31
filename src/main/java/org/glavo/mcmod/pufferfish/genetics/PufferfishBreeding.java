@@ -142,6 +142,14 @@ public final class PufferfishBreeding {
         }
     }
 
+    /// Performs a read-only check so the client cancels breeding-food right-clicks without eating bowl foods.
+    public static boolean canAcceptBreedingFood(Pufferfish fish, ItemStack stack) {
+        if (!stack.is(BREEDING_FOOD)) return false;
+        var current = state(fish);
+        if (current.isJuvenile()) return true;
+        return fish.getHealth() >= fish.getMaxHealth() && !current.onCooldown() && !current.inLove();
+    }
+
     /// Attempts to enter courtship or accelerate juvenile growth when a player feeds a breeding food.
     public static boolean tryFeedForBreeding(ServerLevel level, Pufferfish fish, Player player, ItemStack stack) {
         if (!stack.is(BREEDING_FOOD)) return false;

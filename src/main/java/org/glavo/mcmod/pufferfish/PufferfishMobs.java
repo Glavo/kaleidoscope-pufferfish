@@ -213,13 +213,20 @@ public final class PufferfishMobs {
         if (!(event.getTarget() instanceof Pufferfish fish) || !fish.isAlive()
                 || player.isSpectator() || !player.mayBuild()) return;
         var stack = event.getItemStack();
-        if (fish.level() instanceof ServerLevel server
-                && org.glavo.mcmod.pufferfish.genetics.PufferfishBreeding.tryFeedForBreeding(server, fish, player, stack)) {
-            if (!player.hasInfiniteMaterials()) {
-                var remainder = stack.getCraftingRemainingItem().copy();
-                player.setItemInHand(event.getHand(), ItemUtils.createFilledResult(stack, player, remainder));
+        if (fish.level() instanceof ServerLevel server) {
+            if (org.glavo.mcmod.pufferfish.genetics.PufferfishBreeding.tryFeedForBreeding(server, fish, player, stack)) {
+                if (!player.hasInfiniteMaterials()) {
+                    var food = stack.getFoodProperties(fish);
+                    var remainder = (food != null ? food.usingConvertsTo().orElseGet(stack::getCraftingRemainingItem)
+                            : stack.getCraftingRemainingItem()).copy();
+                    player.setItemInHand(event.getHand(), ItemUtils.createFilledResult(stack, player, remainder));
+                }
+                event.setCancellationResult(InteractionResult.sidedSuccess(false));
+                event.setCanceled(true);
+                return;
             }
-            event.setCancellationResult(InteractionResult.sidedSuccess(false));
+        } else if (org.glavo.mcmod.pufferfish.genetics.PufferfishBreeding.canAcceptBreedingFood(fish, stack)) {
+            event.setCancellationResult(InteractionResult.sidedSuccess(true));
             event.setCanceled(true);
             return;
         }
