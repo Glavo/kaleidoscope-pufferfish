@@ -56,13 +56,26 @@ public final class PufferfishTooltips {
             lines.add(Component.translatable("tooltip.pufferfish_please.gene_body", genes.body().displayName())
                     .withStyle(ChatFormatting.GRAY));
         }
-        if (genes.primary() != null) {
-            lines.add(Component.translatable("tooltip.pufferfish_please.gene_trait",
-                    genes.primary().trait().displayName(genes.primary().grade())).withStyle(ChatFormatting.GRAY));
-        }
-        if (genes.secondary() != null) {
-            lines.add(Component.translatable("tooltip.pufferfish_please.gene_trait",
-                    genes.secondary().trait().displayName(genes.secondary().grade())).withStyle(ChatFormatting.GRAY));
+        var traits = genes.traits();
+        if (traits.size() <= 2) {
+            for (var allele : traits) {
+                lines.add(Component.translatable("tooltip.pufferfish_please.gene_trait",
+                        allele.trait().displayName(allele.grade())).withStyle(ChatFormatting.GRAY));
+            }
+        } else {
+            // Wrap dominant trait badges at up to three entries per row for compact multi-trait cards.
+            for (int start = 0; start < traits.size(); start += 3) {
+                int end = Math.min(traits.size(), start + 3);
+                var row = new java.util.ArrayList<Component>(end - start);
+                for (int i = start; i < end; i++) {
+                    var allele = traits.get(i);
+                    row.add(allele.trait().displayName(allele.grade()));
+                }
+                var formatted = net.minecraft.network.chat.ComponentUtils.formatList(row, Component.literal(" · "));
+                lines.add(start == 0
+                        ? Component.translatable("tooltip.pufferfish_please.gene_traits_line", formatted).withStyle(ChatFormatting.GRAY)
+                        : Component.literal("  ").append(formatted).withStyle(ChatFormatting.GRAY));
+            }
         }
         if (genes.recessive() != null) {
             lines.add(genes.recessiveRevealed()
@@ -79,11 +92,14 @@ public final class PufferfishTooltips {
             if (genes.body() != org.glavo.mcmod.pufferfish.genetics.PufferfishBodyGene.NORMAL) {
                 lines.add(Component.translatable(genes.body().summaryKey()).withStyle(ChatFormatting.DARK_GRAY));
             }
-            if (genes.primary() != null) {
-                lines.add(Component.translatable(genes.primary().trait().summaryKey()).withStyle(ChatFormatting.DARK_GRAY));
-            }
-            if (genes.secondary() != null) {
-                lines.add(Component.translatable(genes.secondary().trait().summaryKey()).withStyle(ChatFormatting.DARK_GRAY));
+            for (var allele : traits) {
+                var detail = Component.translatable(allele.trait().summaryKey()).copy().withStyle(ChatFormatting.DARK_GRAY);
+                @Nullable var rival = allele.trait().rival();
+                if (rival != null) {
+                    detail.append(Component.translatable("tooltip.pufferfish_please.gene_conflict_hint", rival.displayName())
+                            .withStyle(ChatFormatting.DARK_GRAY));
+                }
+                lines.add(detail);
             }
         } else {
             lines.add(Component.translatable("tooltip.pufferfish_please.gene_shift_hint")

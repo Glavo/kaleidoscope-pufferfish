@@ -44,15 +44,15 @@ public final class PufferfishHealth {
         int plump = genes.traitGrade(PufferfishTrait.PLUMP);
 
         double cultivationHealth = cultivation == null ? 0.0 : cultivation.level().healthMultiplier() - 1.0;
-        double geneHealth = body.healthMultiplier()
+        double geneHealth = Math.max(0.35, body.healthMultiplier()
                 * (swift == 2 ? 0.72 : swift == 1 ? 0.85 : 1.0)
-                * (lucky == 2 ? 0.75 : lucky == 1 ? 0.85 : 1.0) - 1.0;
+                * (lucky == 2 ? 0.75 : lucky == 1 ? 0.85 : 1.0)) - 1.0;
         double geneArmor = thick == 2 ? 6.0 : thick == 1 ? 3.0 : 0.0;
-        double geneSpeed = body.swimSpeedMultiplier()
+        double geneSpeed = Math.max(0.45, body.swimSpeedMultiplier()
                 * (swift == 2 ? 1.40 : swift == 1 ? 1.20 : 1.0)
-                * (thick == 2 ? 0.82 : thick == 1 ? 0.90 : 1.0) - 1.0;
-        double geneAttack = body.weaponDamageMultiplier()
-                * (plump == 2 ? 0.65 : plump == 1 ? 0.80 : 1.0) - 1.0;
+                * (thick == 2 ? 0.82 : thick == 1 ? 0.90 : 1.0)) - 1.0;
+        double geneAttack = Math.max(0.40, body.weaponDamageMultiplier()
+                * (plump == 2 ? 0.65 : plump == 1 ? 0.80 : 1.0)) - 1.0;
 
         float fraction = fish.getMaxHealth() > 0.0F ? fish.getHealth() / fish.getMaxHealth() : 1.0F;
         boolean healthChanged = applyPermanent(fish, Attributes.MAX_HEALTH, MODIFIER, cultivationHealth, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);

@@ -276,73 +276,213 @@ public final class PufferfishBreeding {
         return baby;
     }
 
-    /// Computes child body size, homozygous grade-II purification, dominant slots and recessive/mutation slots.
+    /// Computes child body size, resolved exclusion pairs, unlimited independent trait inheritance,
+    /// homozygous grade-II purification, and heterozygous recessive/mutation assignment.
     public static PufferfishGenes inheritGenes(PufferfishGenes a, PufferfishGenes b, boolean gourmet,
                                                RandomSource random, Level level, BlockPos pos) {
         var body = inheritBody(a, b, random);
         var poolA = buildPool(a);
         var poolB = buildPool(b);
-        var combined = new EnumMap<PufferfishTrait, Integer>(PufferfishTrait.class);
-        for (var entry : poolA.entrySet()) combined.merge(entry.getKey(), entry.getValue(), Integer::sum);
-        for (var entry : poolB.entrySet()) combined.merge(entry.getKey(), entry.getValue(), Integer::sum);
+        var combinedWeights = new EnumMap<PufferfishTrait, Integer>(PufferfishTrait.class);
+        for (var entry : poolA.entrySet()) combinedWeights.merge(entry.getKey(), entry.getValue(), Integer::sum);
+        for (var entry : poolB.entrySet()) combinedWeights.merge(entry.getKey(), entry.getValue(), Integer::sum);
 
-        List<PufferfishTrait> chosen = new ArrayList<>(2);
-        if (a.lineageLocked() && a.primary() != null && !chosen.contains(a.primary().trait())) {
-            chosen.add(a.primary().trait());
-        }
-        if (b.lineageLocked() && b.primary() != null && !chosen.contains(b.primary().trait()) && chosen.size() < 2) {
-            chosen.add(b.primary().trait());
+        @Nullable PufferfishTrait lockA = a.lineageLocked() && a.highestPriorityTrait() != null
+                ? a.highestPriorityTrait().trait() : null;
+        @Nullable PufferfishTrait lockB = b.lineageLocked() && b.highestPriorityTrait() != null
+                ? b.highestPriorityTrait().trait() : null;
+
+        List<PufferfishTrait> displacedRivals = new ArrayList<>();
+        // If two lineage-locked cores belong to the same exclusion group, break the tie 50/50 first.
+        if (lockA != null && lockB != null && lockA.conflictsWith(lockB)) {
+            if (random.nextBoolean()) {
+                displacedRivals.add(lockB);
+                lockB = null;
+            } else {
+                displacedRivals.add(lockA);
+                lockA = null;
+            }
         }
 
-        boolean bothLockedTwo = a.lineageLocked() && b.lineageLocked()
-                && a.primary() != null && b.primary() != null && a.primary().trait() != b.primary().trait();
-        int targetDominantCount = 0;
-        if (!combined.isEmpty()) {
-            double secondChance = bothLockedTwo ? 1.0 : gourmet ? 0.60 : 0.45;
-            targetDominantCount = combined.size() >= 2 && random.nextDouble() < secondChance ? 2 : 1;
-        }
-        while (chosen.size() < Math.max(chosen.size(), targetDominantCount)) {
-            @Nullable var pick = pickWeightedExcluding(combined, chosen, random);
-            if (pick == null) break;
-            chosen.add(pick);
+        // Resolve each mutually exclusive pair so opposing traits never co-express dominantly.
+        List<PufferfishTrait> candidates = new ArrayList<>();
+        for (var group : PufferfishTrait.ExclusionGroup.values()) {
+            if (group == PufferfishTrait.ExclusionGroup.NONE) {
+                for (var trait : PufferfishTrait.values()) {
+                    if (trait.exclusionGroup() == PufferfishTrait.ExclusionGroup.NONE && combinedWeights.containsKey(trait)) {
+                        candidates.add(trait);
+                    }
+                }
+                continue;
+            }
+            @Nullable PufferfishTrait first = null;
+            @Nullable PufferfishTrait second = null;
+            for (var trait : PufferfishTrait.values()) {
+                if (trait.exclusionGroup() != group) continue;
+                if (first == null) first = trait;
+                else second = trait;
+            }
+            boolean hasFirst = first != null && combinedWeights.containsKey(first);
+            boolean hasSecond = second != null && combinedWeights.containsKey(second);
+            if (!hasFirst && !hasSecond) continue;
+            if (hasFirst && !hasSecond) {
+                if (!displacedRivals.contains(first)) candidates.add(first);
+                continue;
+            }
+            if (!hasFirst) {
+                if (!displacedRivals.contains(second)) candidates.add(second);
+                continue;
+            }
+            if (displacedRivals.contains(first)) {
+                candidates.add(second);
+            } else if (displacedRivals.contains(second)) {
+                candidates.add(first);
+            } else if (first == lockA || first == lockB) {
+                candidates.add(first);
+                displacedRivals.add(second);
+            } else if (second == lockA || second == lockB) {
+                candidates.add(second);
+                displacedRivals.add(first);
+            } else {
+                int wFirst = competitionWeight(first, a, b, poolA, poolB, lockA, lockB);
+                int wSecond = competitionWeight(second, a, b, poolA, poolB, lockA, lockB);
+                if (random.nextInt(wFirst + wSecond) < wFirst) {
+                    candidates.add(first);
+                    displacedRivals.add(second);
+                } else {
+                    candidates.add(second);
+                    displacedRivals.add(first);
+                }
+            }
         }
 
         var result = PufferfishGenes.DEFAULT.withBody(body);
         double purifyChance = gourmet
                 ? Math.min(0.95, 0.65 + PufferfishGeneticsConfig.value(PufferfishGeneticsConfig.GOURMET_BONUS_CHANCE))
                 : 0.65;
-        for (var trait : chosen) {
-            boolean shared = poolA.containsKey(trait) && poolB.containsKey(trait);
+        List<PufferfishTrait> expressed = new ArrayList<>();
+        List<PufferfishTrait> unexpressed = new ArrayList<>();
+        for (var trait : candidates) {
+            boolean inA = poolA.containsKey(trait);
+            boolean inB = poolB.containsKey(trait);
+            boolean shared = inA && inB;
             int gradeA = a.traitGrade(trait);
             int gradeB = b.traitGrade(trait);
-            int grade;
-            if (shared) {
-                if (gradeA == 2 && gradeB == 2) {
-                    grade = random.nextDouble() < 0.95 ? 2 : 1;
-                } else {
-                    grade = random.nextDouble() < purifyChance ? 2 : 1;
-                }
+            boolean dominantInA = gradeA > 0;
+            boolean dominantInB = gradeB > 0;
+            boolean lockedCore = trait == lockA || trait == lockB;
+
+            double expressChance;
+            if (lockedCore) {
+                expressChance = 1.0;
+            } else if (shared) {
+                expressChance = (gourmet || a.lineageLocked() || b.lineageLocked()) ? 0.92 : 0.85;
+            } else if (dominantInA || dominantInB) {
+                double lockBonus = (dominantInA && a.lineageLocked()) || (dominantInB && b.lineageLocked()) ? 0.20 : 0.0;
+                expressChance = Math.min(0.85, 0.50 + (gourmet ? 0.12 : 0.0) + lockBonus);
             } else {
-                grade = Math.max(1, Math.max(gradeA, gradeB));
+                expressChance = 0.25 + (gourmet ? 0.10 : 0.0);
             }
-            result = result.withTrait(trait, grade);
+
+            if (random.nextDouble() < expressChance) {
+                int grade = resolveInheritedGrade(shared, gradeA, gradeB, purifyChance, random);
+                result = result.withTrait(trait, grade);
+                expressed.add(trait);
+            } else {
+                unexpressed.add(trait);
+            }
         }
 
-        @Nullable var recessivePick = pickWeightedExcluding(combined, chosen, random);
-        if (recessivePick != null && random.nextDouble() < 0.50) {
-            result = result.withRecessive(recessivePick, false);
-        } else {
+        // Prevent rare all-miss streaks when at least one parent carried a dominant trait.
+        if (expressed.isEmpty() && (!a.traits().isEmpty() || !b.traits().isEmpty()) && !candidates.isEmpty()) {
+            var best = candidates.getFirst();
+            int bestWeight = competitionWeight(best, a, b, poolA, poolB, lockA, lockB);
+            for (int i = 1; i < candidates.size(); i++) {
+                var candidate = candidates.get(i);
+                int weight = competitionWeight(candidate, a, b, poolA, poolB, lockA, lockB);
+                if (weight > bestWeight) {
+                    best = candidate;
+                    bestWeight = weight;
+                }
+            }
+            boolean shared = poolA.containsKey(best) && poolB.containsKey(best);
+            int grade = resolveInheritedGrade(shared, a.traitGrade(best), b.traitGrade(best), purifyChance, random);
+            result = result.withTrait(best, grade);
+            expressed.add(best);
+            unexpressed.remove(best);
+        }
+
+        boolean recessiveAssigned = false;
+        if (!displacedRivals.isEmpty() && random.nextDouble() < 0.65) {
+            @Nullable var rival = pickWeightedFrom(displacedRivals, combinedWeights, expressed, random);
+            if (rival != null) {
+                result = result.withRecessive(rival, false);
+                recessiveAssigned = true;
+            }
+        }
+        if (!recessiveAssigned && !unexpressed.isEmpty() && random.nextDouble() < 0.50) {
+            @Nullable var carrier = pickWeightedFrom(unexpressed, combinedWeights, expressed, random);
+            if (carrier != null) {
+                result = result.withRecessive(carrier, false);
+                recessiveAssigned = true;
+            }
+        }
+        if (!recessiveAssigned) {
             double mutationChance = PufferfishGeneticsConfig.value(PufferfishGeneticsConfig.MUTATION_CHANCE)
                     + (gourmet ? PufferfishGeneticsConfig.value(PufferfishGeneticsConfig.GOURMET_BONUS_CHANCE) : 0.0)
                     + (PufferfishWeather.activeType(level) != PufferfishWeatherType.NONE ? 0.08 : 0.0);
             if (random.nextDouble() < mutationChance) {
-                @Nullable var mutated = rollTraitForEnvironment(level, pos, random, chosen);
+                @Nullable var mutated = rollTraitForEnvironment(level, pos, random, expressed);
                 if (mutated != null) {
                     result = result.withRecessive(mutated, false);
                 }
             }
         }
         return result;
+    }
+
+    /// Resolves the expressed grade for an inherited trait, purifying shared alleles toward grade II.
+    private static int resolveInheritedGrade(boolean shared, int gradeA, int gradeB,
+                                             double purifyChance, RandomSource random) {
+        if (!shared) return Math.max(1, Math.max(gradeA, gradeB));
+        if (gradeA == 2 && gradeB == 2) return random.nextDouble() < 0.95 ? 2 : 1;
+        return random.nextDouble() < purifyChance ? 2 : 1;
+    }
+
+    /// Computes competition weight used to arbitrate exclusion-group conflicts and empty-roll fallback.
+    private static int competitionWeight(PufferfishTrait trait, PufferfishGenes a, PufferfishGenes b,
+                                         Map<PufferfishTrait, Integer> poolA, Map<PufferfishTrait, Integer> poolB,
+                                         @Nullable PufferfishTrait lockA, @Nullable PufferfishTrait lockB) {
+        int weight = 0;
+        if (trait == lockA || trait == lockB) weight += 100;
+        boolean inA = poolA.containsKey(trait);
+        boolean inB = poolB.containsKey(trait);
+        if (inA && inB) weight += 6;
+        int gradeA = a.traitGrade(trait);
+        int gradeB = b.traitGrade(trait);
+        int bestGrade = Math.max(gradeA, gradeB);
+        if (bestGrade == 2) weight += 4;
+        else if (bestGrade == 1) weight += 3;
+        else weight += 1;
+        return weight;
+    }
+
+    /// Samples one weighted trait strictly from the given subset while excluding already expressed traits.
+    @Nullable
+    private static PufferfishTrait pickWeightedFrom(List<PufferfishTrait> subset, Map<PufferfishTrait, Integer> weights,
+                                                    List<PufferfishTrait> excluded, RandomSource random) {
+        int total = 0;
+        for (var trait : subset) {
+            if (!excluded.contains(trait)) total += weights.getOrDefault(trait, 1);
+        }
+        if (total <= 0) return null;
+        int roll = random.nextInt(total);
+        for (var trait : subset) {
+            if (excluded.contains(trait)) continue;
+            roll -= weights.getOrDefault(trait, 1);
+            if (roll < 0) return trait;
+        }
+        return null;
     }
 
     /// Selects child body index using locked bias, extreme-tier breakthrough odds or triangular cross-interpolation.
@@ -381,11 +521,12 @@ public final class PufferfishBreeding {
         return PufferfishBodyGene.byIndex(locked + step);
     }
 
-    /// Builds a single parent's trait inheritance weight table.
+    /// Builds a single parent's trait inheritance weight table across all dominant traits and its recessive carrier.
     private static Map<PufferfishTrait, Integer> buildPool(PufferfishGenes genes) {
         var pool = new EnumMap<PufferfishTrait, Integer>(PufferfishTrait.class);
-        if (genes.primary() != null) pool.merge(genes.primary().trait(), 3, Integer::sum);
-        if (genes.secondary() != null) pool.merge(genes.secondary().trait(), 2, Integer::sum);
+        for (var allele : genes.traits()) {
+            pool.merge(allele.trait(), allele.grade() == 2 ? 4 : 3, Integer::sum);
+        }
         if (genes.recessive() != null) pool.merge(genes.recessive(), 2, Integer::sum);
         return pool;
     }

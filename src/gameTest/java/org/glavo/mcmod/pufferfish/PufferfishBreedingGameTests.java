@@ -219,4 +219,57 @@ public final class PufferfishBreedingGameTests {
             helper.succeed();
         });
     }
+
+    /// Parents carrying five compatible traits produce offspring breaking past the old two-slot cap up to all five traits.
+    @GameTest(template = "empty")
+    public static void unlimitedTraitsBreakPastTwoSlotLimit(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var pos = helper.absolutePos(new BlockPos(2, 2, 2));
+        var random = RandomSource.create(20260501L);
+        var parentA = PufferfishGenes.DEFAULT
+                .withTrait(PufferfishTrait.THICK_SKINNED, 2)
+                .withTrait(PufferfishTrait.VENOMOUS, 2)
+                .withTrait(PufferfishTrait.VOLATILE, 2)
+                .withTrait(PufferfishTrait.LUMINOUS, 2)
+                .withTrait(PufferfishTrait.LUCKY, 2);
+        var parentB = parentA;
+
+        int threeOrMore = 0;
+        int allFive = 0;
+        for (int i = 0; i < 120; i++) {
+            var child = PufferfishBreeding.inheritGenes(parentA, parentB, true, random, level, pos);
+            int count = child.traits().size();
+            if (count >= 3) threeOrMore++;
+            if (count == 5) allFive++;
+        }
+        helper.assertTrue(threeOrMore > 100 && allFive > 40,
+                "Expected offspring with >=3 and 5 compatible traits, got >=3:" + threeOrMore + " ==5:" + allFive);
+        helper.succeed();
+    }
+
+    /// Opposing parents never co-express mutually exclusive traits and frequently carry the displaced rival recessively.
+    @GameTest(template = "empty")
+    public static void conflictingParentsResolvePairAndPassHeterozygousRecessive(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var pos = helper.absolutePos(new BlockPos(2, 2, 2));
+        var random = RandomSource.create(20260502L);
+        var thickParent = PufferfishGenes.DEFAULT.withTrait(PufferfishTrait.THICK_SKINNED, 2);
+        var swiftParent = PufferfishGenes.DEFAULT.withTrait(PufferfishTrait.SWIFT, 2);
+
+        int heterozygousCount = 0;
+        for (int i = 0; i < 100; i++) {
+            var child = PufferfishBreeding.inheritGenes(thickParent, swiftParent, false, random, level, pos);
+            boolean hasThick = child.hasTrait(PufferfishTrait.THICK_SKINNED);
+            boolean hasSwift = child.hasTrait(PufferfishTrait.SWIFT);
+            helper.assertTrue(!(hasThick && hasSwift),
+                    "Conflicting traits must never co-express dominantly in offspring");
+            if ((hasThick && child.recessive() == PufferfishTrait.SWIFT)
+                    || (hasSwift && child.recessive() == PufferfishTrait.THICK_SKINNED)) {
+                heterozygousCount++;
+            }
+        }
+        helper.assertTrue(heterozygousCount > 25,
+                "Expected frequent heterozygous recessive rival carriers, got " + heterozygousCount + "/100");
+        helper.succeed();
+    }
 }

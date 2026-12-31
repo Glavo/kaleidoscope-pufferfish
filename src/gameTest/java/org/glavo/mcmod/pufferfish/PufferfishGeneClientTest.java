@@ -74,6 +74,36 @@ public final class PufferfishGeneClientTest {
         if (!revealedText.contains(hiddenName) || !revealedText.contains(lockLabel)) {
             throw new IllegalStateException("Revealed tooltip missing recessive name or lineage lock label: " + revealedText);
         }
+
+        // Five compatible traits wrap at three badges per row, show conflict hints on Shift, and hide recessives.
+        var multi = new ItemStack(Items.PUFFERFISH);
+        PufferfishGenes.set(multi, PufferfishGenes.DEFAULT
+                .withBody(PufferfishBodyGene.COLOSSAL)
+                .withTrait(PufferfishTrait.THICK_SKINNED, 2)
+                .withTrait(PufferfishTrait.VENOMOUS, 2)
+                .withTrait(PufferfishTrait.VOLATILE, 2)
+                .withTrait(PufferfishTrait.LUMINOUS, 1)
+                .withTrait(PufferfishTrait.LUCKY, 1)
+                .withRecessive(PufferfishTrait.SWIFT, false));
+        List<Component> multiCollapsed = new ArrayList<>();
+        PufferfishTooltips.appendGeneLines(multi, multiCollapsed, false);
+        String multiCollapsedText = String.join("\n", multiCollapsed.stream().map(Component::getString).toList());
+        String rivalName = PufferfishTrait.SWIFT.displayName().getString();
+        if (multiCollapsedText.contains(rivalName)) {
+            throw new IllegalStateException("Multi-trait tooltip leaked unrevealed recessive rival: " + multiCollapsedText);
+        }
+        long badgeRows = multiCollapsed.stream().map(Component::getString).filter(line -> line.contains(" · ")).count();
+        if (badgeRows < 2) {
+            throw new IllegalStateException("Expected 5 dominant traits to wrap into 2 badge rows: " + multiCollapsedText);
+        }
+        List<Component> multiExpanded = new ArrayList<>();
+        PufferfishTooltips.appendGeneLines(multi, multiExpanded, true);
+        String multiExpandedText = String.join("\n", multiExpanded.stream().map(Component::getString).toList());
+        String conflictHint = Component.translatable("tooltip.pufferfish_please.gene_conflict_hint",
+                PufferfishTrait.SWIFT.displayName()).getString();
+        if (!multiExpandedText.contains(conflictHint)) {
+            throw new IllegalStateException("Expanded tooltip missing conflict hint: " + multiExpandedText);
+        }
     }
 
     /// Renders colossal and pygmy fish through placed displays, chariots and balloons using real BufferSource checks.

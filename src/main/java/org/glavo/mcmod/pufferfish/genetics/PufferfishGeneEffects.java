@@ -93,8 +93,8 @@ public final class PufferfishGeneEffects {
         int plump = genes.traitGrade(PufferfishTrait.PLUMP);
         int lucky = genes.traitGrade(PufferfishTrait.LUCKY);
 
-        // Head slot bonuses and trade-offs.
-        double headSpeed = body.headSpeedMultiplier() * (swift == 2 ? 1.10 : swift == 1 ? 1.05 : 1.0) - 1.0;
+        // Head slot bonuses and trade-offs with safety floor preventing complete immobilization.
+        double headSpeed = Math.max(0.70, body.headSpeedMultiplier() * (swift == 2 ? 1.10 : swift == 1 ? 1.05 : 1.0)) - 1.0;
         if (headSpeed != 0.0) {
             event.addModifier(Attributes.MOVEMENT_SPEED,
                     new AttributeModifier(HEAD_SPEED, headSpeed, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL),
@@ -130,17 +130,17 @@ public final class PufferfishGeneEffects {
                     EquipmentSlotGroup.OFFHAND);
         }
 
-        // Main-hand weapon combat trade-offs (multiplicative over base attack stats).
-        double damageMult = body.weaponDamageMultiplier()
+        // Main-hand weapon combat trade-offs with lower-bound safety floors.
+        double damageMult = Math.max(0.45, body.weaponDamageMultiplier()
                 * (plump == 2 ? 0.78 : plump == 1 ? 0.88 : 1.0)
-                * (lucky == 2 ? 0.82 : lucky == 1 ? 0.90 : 1.0) - 1.0;
+                * (lucky == 2 ? 0.82 : lucky == 1 ? 0.90 : 1.0)) - 1.0;
         if (damageMult != 0.0) {
             event.addModifier(Attributes.ATTACK_DAMAGE,
                     new AttributeModifier(MAIN_DAMAGE, damageMult, AttributeModifier.Operation.ADD_MULTIPLIED_BASE),
                     EquipmentSlotGroup.MAINHAND);
         }
-        double attackSpeedMult = body.attackSpeedMultiplier()
-                * (thick == 2 ? 0.85 : thick == 1 ? 0.92 : 1.0) - 1.0;
+        double attackSpeedMult = Math.max(0.50, body.attackSpeedMultiplier()
+                * (thick == 2 ? 0.85 : thick == 1 ? 0.92 : 1.0)) - 1.0;
         if (attackSpeedMult != 0.0) {
             event.addModifier(Attributes.ATTACK_SPEED,
                     new AttributeModifier(MAIN_SPEED, attackSpeedMult, AttributeModifier.Operation.ADD_MULTIPLIED_BASE),
@@ -205,36 +205,29 @@ public final class PufferfishGeneEffects {
         }
     }
 
-    /// Emits subtle ambient particles matching a living pufferfish's active functional traits.
+    /// Rotates through active trait particles one trait per cycle to keep multi-trait fish readable.
     private static void emitTraitParticles(ServerLevel server, LivingEntity entity, PufferfishGenes genes) {
+        var traits = genes.traits();
+        if (traits.isEmpty()) return;
         double x = entity.getX();
         double y = entity.getY() + entity.getBbHeight() * 0.6;
         double z = entity.getZ();
-        if (genes.hasTrait(PufferfishTrait.BUOYANT) && server.random.nextInt(2) == 0) {
-            server.sendParticles(ParticleTypes.BUBBLE_POP, x, y + 0.2, z, 1, 0.2, 0.15, 0.2, 0.02);
-        }
-        if (genes.hasTrait(PufferfishTrait.LUMINOUS)) {
-            server.sendParticles(ParticleTypes.END_ROD, x, y, z, 1, 0.2, 0.15, 0.2, 0.01);
-        }
-        if (genes.hasTrait(PufferfishTrait.VENOMOUS) && server.random.nextInt(2) == 0) {
-            server.sendParticles(
+        var active = traits.get(Math.floorMod(entity.tickCount / 20, traits.size())).trait();
+        switch (active) {
+            case BUOYANT -> server.sendParticles(ParticleTypes.BUBBLE_POP, x, y + 0.2, z, 1, 0.2, 0.15, 0.2, 0.02);
+            case LUMINOUS -> server.sendParticles(ParticleTypes.END_ROD, x, y, z, 1, 0.2, 0.15, 0.2, 0.01);
+            case VENOMOUS -> server.sendParticles(
                     net.minecraft.core.particles.ColorParticleOption.create(ParticleTypes.ENTITY_EFFECT, 0xFF4F8A24),
                     x, y, z, 1, 0.2, 0.15, 0.2, 0.01);
-        }
-        if (genes.hasTrait(PufferfishTrait.THICK_SKINNED) && server.random.nextInt(3) == 0) {
-            server.sendParticles(ParticleTypes.CRIT, x, y, z, 1, 0.2, 0.15, 0.2, 0.02);
-        }
-        if (genes.hasTrait(PufferfishTrait.SWIFT) && entity.getDeltaMovement().horizontalDistanceSqr() > 0.002) {
-            server.sendParticles(ParticleTypes.SPLASH, x, y, z, 2, 0.15, 0.1, 0.15, 0.02);
-        }
-        if (genes.hasTrait(PufferfishTrait.VOLATILE) && server.random.nextInt(2) == 0) {
-            server.sendParticles(ParticleTypes.CLOUD, x, y + 0.1, z, 1, 0.15, 0.1, 0.15, 0.02);
-        }
-        if (genes.hasTrait(PufferfishTrait.PLUMP) && server.random.nextInt(3) == 0) {
-            server.sendParticles(ParticleTypes.WAX_OFF, x, y, z, 1, 0.2, 0.15, 0.2, 0.01);
-        }
-        if (genes.hasTrait(PufferfishTrait.LUCKY) && server.random.nextInt(3) == 0) {
-            server.sendParticles(ParticleTypes.HAPPY_VILLAGER, x, y + 0.1, z, 1, 0.2, 0.15, 0.2, 0.01);
+            case THICK_SKINNED -> server.sendParticles(ParticleTypes.CRIT, x, y, z, 1, 0.2, 0.15, 0.2, 0.02);
+            case SWIFT -> {
+                if (entity.getDeltaMovement().horizontalDistanceSqr() > 0.002) {
+                    server.sendParticles(ParticleTypes.SPLASH, x, y, z, 2, 0.15, 0.1, 0.15, 0.02);
+                }
+            }
+            case VOLATILE -> server.sendParticles(ParticleTypes.CLOUD, x, y + 0.1, z, 1, 0.15, 0.1, 0.15, 0.02);
+            case PLUMP -> server.sendParticles(ParticleTypes.WAX_OFF, x, y, z, 1, 0.2, 0.15, 0.2, 0.01);
+            case LUCKY -> server.sendParticles(ParticleTypes.HAPPY_VILLAGER, x, y + 0.1, z, 1, 0.2, 0.15, 0.2, 0.01);
         }
     }
 
@@ -409,13 +402,9 @@ public final class PufferfishGeneEffects {
 
     /// Merges one item's dominant trait grades into a per-trait ordinal array without slot truncation.
     public static void mergeTraitGrades(int[] target, PufferfishGenes genes) {
-        if (genes.primary() != null) {
-            int idx = genes.primary().trait().ordinal();
-            target[idx] = Math.max(target[idx], genes.primary().grade());
-        }
-        if (genes.secondary() != null) {
-            int idx = genes.secondary().trait().ordinal();
-            target[idx] = Math.max(target[idx], genes.secondary().grade());
+        for (var allele : genes.traits()) {
+            int idx = allele.trait().ordinal();
+            target[idx] = Math.max(target[idx], allele.grade());
         }
     }
 
@@ -454,7 +443,7 @@ public final class PufferfishGeneEffects {
         int luminous = genes.traitGrade(PufferfishTrait.LUMINOUS);
         if (luminous == 2) mult *= 0.85;
         else if (luminous == 1) mult *= 0.90;
-        return mult;
+        return Math.max(0.35, mult);
     }
 
     /// Returns the cultivation XP multiplier conferred by plump traits (1.0 / 1.2 / 1.4).

@@ -3,15 +3,22 @@
 
 package org.glavo.mcmod.pufferfish;
 
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.Ingredient;
@@ -27,6 +34,7 @@ import org.glavo.mcmod.pufferfish.genetics.PufferfishBodyGene;
 import org.glavo.mcmod.pufferfish.genetics.PufferfishGeneEffects;
 import org.glavo.mcmod.pufferfish.genetics.PufferfishGenes;
 import org.glavo.mcmod.pufferfish.genetics.PufferfishTrait;
+import org.glavo.mcmod.pufferfish.test.TestPlayers;
 import org.jetbrains.annotations.NotNullByDefault;
 
 /// Verifies sparse gene storage, per-form scaling, buffs, double yields, food buffs, burst limits and display auras.
@@ -155,7 +163,7 @@ public final class PufferfishGeneticsGameTests {
         var fish = new ItemStack(Items.PUFFERFISH);
         PufferfishGenes.set(fish, PufferfishGenes.DEFAULT
                 .withTrait(PufferfishTrait.BUOYANT, 1)
-                .withTrait(PufferfishTrait.VENOMOUS, 1));
+                .withTrait(PufferfishTrait.LUCKY, 1));
         entity.setFish(fish);
 
         var player = helper.makeMockPlayer(GameType.SURVIVAL);
@@ -177,6 +185,13 @@ public final class PufferfishGeneticsGameTests {
 
         PufferfishGeneEffects.tickPlacedDisplay(level, pos, fish);
         helper.assertTrue(player.hasEffect(MobEffects.JUMP), "Buoyant display should grant Jump Boost to nearby player");
+        helper.assertTrue(player.hasEffect(MobEffects.LUCK), "Lucky display should grant Luck to nearby player");
+
+        // Switch display to venomous (mutually exclusive with buoyant) and verify enemy-only poison.
+        var venomFish = new ItemStack(Items.PUFFERFISH);
+        PufferfishGenes.set(venomFish, PufferfishGenes.DEFAULT.withTrait(PufferfishTrait.VENOMOUS, 1));
+        entity.setFish(venomFish);
+        PufferfishGeneEffects.tickPlacedDisplay(level, pos, venomFish);
         helper.assertTrue(creeper.hasEffect(MobEffects.POISON), "Venomous display should poison nearby enemy");
         helper.assertTrue(!cat.hasEffect(MobEffects.POISON), "Venomous display must spare cats");
         helper.assertTrue(!liveFish.hasEffect(MobEffects.POISON), "Venomous display must spare pufferfish");
@@ -192,6 +207,194 @@ public final class PufferfishGeneticsGameTests {
         creeper.discard();
         cat.discard();
         liveFish.discard();
+        helper.succeed();
+    }
+
+    /// Five compatible dominant traits coexist, canonicalize regardless of insertion order, and round-trip via CODEC.
+    @GameTest(template = "empty")
+    public static void fiveCompatibleTraitsCoexistAndStackRegardlessOfOrder(GameTestHelper helper) {
+        var forward = PufferfishGenes.DEFAULT
+                .withBody(PufferfishBodyGene.COLOSSAL)
+                .withTrait(PufferfishTrait.THICK_SKINNED, 2)
+                .withTrait(PufferfishTrait.VENOMOUS, 2)
+                .withTrait(PufferfishTrait.VOLATILE, 2)
+                .withTrait(PufferfishTrait.LUMINOUS, 2)
+                .withTrait(PufferfishTrait.LUCKY, 2);
+        var reverse = PufferfishGenes.DEFAULT
+                .withBody(PufferfishBodyGene.COLOSSAL)
+                .withTrait(PufferfishTrait.LUCKY, 2)
+                .withTrait(PufferfishTrait.LUMINOUS, 2)
+                .withTrait(PufferfishTrait.VOLATILE, 2)
+                .withTrait(PufferfishTrait.VENOMOUS, 2)
+                .withTrait(PufferfishTrait.THICK_SKINNED, 2);
+
+        helper.assertTrue(forward.traits().size() == 5, "Expected 5 compatible dominant traits");
+        var stackA = new ItemStack(Items.PUFFERFISH);
+        var stackB = new ItemStack(Items.PUFFERFISH);
+        PufferfishGenes.set(stackA, forward);
+        PufferfishGenes.set(stackB, reverse);
+        helper.assertTrue(ItemStack.isSameItemSameComponents(stackA, stackB),
+                "Canonical trait ordering must make reversed insertions stack identically");
+
+        var encoded = PufferfishGenes.CODEC.encodeStart(NbtOps.INSTANCE, forward).getOrThrow();
+        var decoded = PufferfishGenes.CODEC.parse(NbtOps.INSTANCE, encoded).getOrThrow();
+        helper.assertTrue(decoded.equals(forward), "Pure traits CODEC round-trip must preserve all 5 traits");
+        helper.succeed();
+    }
+
+    /// All three biological exclusion groups reject conflicting additions, reject invalid NBT, and permit recessive carriers.
+    @GameTest(template = "empty")
+    public static void mutualExclusionPairsRejectConflictsAndAllowSwitching(GameTestHelper helper) throws CommandSyntaxException {
+        var pairs = List.of(
+                new PufferfishTrait[] {PufferfishTrait.THICK_SKINNED, PufferfishTrait.SWIFT},
+                new PufferfishTrait[] {PufferfishTrait.VOLATILE, PufferfishTrait.PLUMP},
+                new PufferfishTrait[] {PufferfishTrait.BUOYANT, PufferfishTrait.VENOMOUS}
+        );
+        var player = TestPlayers.serverPlayer(helper);
+        var source = player.createCommandSourceStack().withPermission(2);
+        var dispatcher = source.getServer().getCommands().getDispatcher();
+
+        for (var pair : pairs) {
+            var first = pair[0];
+            var second = pair[1];
+            helper.assertTrue(first.conflictsWith(second) && first.rival() == second && second.rival() == first,
+                    "Pair must report mutual conflict: " + first + " / " + second);
+
+            var base = PufferfishGenes.DEFAULT.withTrait(first, 2);
+            helper.assertTrue(base.tryAddTrait(second, 1) == null, "tryAddTrait must reject rival trait");
+            helper.assertTrue(base.conflictingTrait(second) == first, "conflictingTrait must identify active rival");
+
+            // Heterozygous carrier holding an opposing trait in the recessive slot is explicitly allowed.
+            var heterozygous = base.withRecessive(second, false);
+            helper.assertTrue(heterozygous.recessive() == second, "Recessive slot must allow opposing rival trait");
+
+            // withTrait explicitly replaces the rival trait.
+            var replaced = base.withTrait(second, 1);
+            helper.assertTrue(!replaced.hasTrait(first) && replaced.traitGrade(second) == 1,
+                    "withTrait must replace mutually exclusive rival");
+
+            boolean rejectedByCtor = false;
+            try {
+                new PufferfishGenes(PufferfishBodyGene.NORMAL,
+                        List.of(new PufferfishGenes.TraitAllele(first, 2), new PufferfishGenes.TraitAllele(second, 1)),
+                        null, false, false);
+            } catch (IllegalArgumentException expected) {
+                rejectedByCtor = true;
+            }
+            helper.assertTrue(rejectedByCtor, "Constructor must reject conflicting dominant traits");
+
+            // Pure CODEC strictly rejects invalid NBT carrying conflicting traits.
+            var badTag = new CompoundTag();
+            var badList = new ListTag();
+            var t1 = new CompoundTag();
+            t1.putString("trait", first.getSerializedName());
+            t1.putInt("grade", 2);
+            var t2 = new CompoundTag();
+            t2.putString("trait", second.getSerializedName());
+            t2.putInt("grade", 1);
+            badList.add(t1);
+            badList.add(t2);
+            badTag.put("traits", badList);
+            helper.assertTrue(PufferfishGenes.CODEC.parse(NbtOps.INSTANCE, badTag).error().isPresent(),
+                    "CODEC must strictly reject conflicting dominant traits in NBT");
+
+            // Command rejects conflict, then succeeds after explicit removal.
+            var held = new ItemStack(Items.PUFFERFISH);
+            PufferfishGenes.set(held, base);
+            player.setItemInHand(InteractionHand.MAIN_HAND, held);
+            boolean commandRejected = false;
+            try {
+                dispatcher.execute("pufferfish gene add @s " + second.getSerializedName() + " 2", source);
+            } catch (CommandSyntaxException expected) {
+                commandRejected = true;
+            }
+            helper.assertTrue(commandRejected && PufferfishGenes.hasTrait(player.getMainHandItem(), first)
+                    && !PufferfishGenes.hasTrait(player.getMainHandItem(), second),
+                    "gene add command must reject conflicting trait without mutating item");
+
+            dispatcher.execute("pufferfish gene remove @s " + first.getSerializedName(), source);
+            dispatcher.execute("pufferfish gene add @s " + second.getSerializedName() + " 2", source);
+            helper.assertTrue(!PufferfishGenes.hasTrait(player.getMainHandItem(), first)
+                    && PufferfishGenes.traitGrade(player.getMainHandItem(), second) == 2,
+                    "Removing rival trait must allow adding its counterpart");
+        }
+        helper.succeed();
+    }
+
+    /// Extreme penalty stacks clamp health, speed, damage, durability and vehicle wear at documented safety floors.
+    @GameTest(template = "empty")
+    public static void extremePenaltyCombinationsRespectSafetyFloors(GameTestHelper helper) {
+        var extreme = PufferfishGenes.DEFAULT
+                .withBody(PufferfishBodyGene.PYGMY)
+                .withTrait(PufferfishTrait.SWIFT, 2)
+                .withTrait(PufferfishTrait.LUCKY, 2)
+                .withTrait(PufferfishTrait.LUMINOUS, 2)
+                .withTrait(PufferfishTrait.VENOMOUS, 2);
+        var stack = new ItemStack(Items.PUFFERFISH);
+        PufferfishGenes.set(stack, extreme);
+
+        int baseDurability = PufferfishMaterial.NORMAL.fishDurability();
+        int minDurability = Math.max(1, (int) Math.round(baseDurability * 0.30));
+        helper.assertTrue(PufferfishDurability.maximum(stack) >= minDurability,
+                "Durability must stay at or above 30% floor: " + PufferfishDurability.maximum(stack));
+        helper.assertTrue(PufferfishGeneEffects.wearDistanceMultiplier(stack) >= 0.35 - 1.0E-6,
+                "Vehicle wear multiplier must stay at or above 0.35 floor");
+
+        var headSpeed = new double[] {0.0};
+        stack.forEachModifier(EquipmentSlot.HEAD, (attribute, modifier) -> {
+            if (modifier.id().equals(PufferfishPlease.id("gene_head_speed"))) headSpeed[0] = modifier.amount();
+        });
+        var mainDamage = new double[] {0.0};
+        var mainSpeed = new double[] {0.0};
+        stack.forEachModifier(EquipmentSlot.MAINHAND, (attribute, modifier) -> {
+            if (modifier.id().equals(PufferfishPlease.id("gene_main_damage"))) mainDamage[0] = modifier.amount();
+            if (modifier.id().equals(PufferfishPlease.id("gene_main_speed"))) mainSpeed[0] = modifier.amount();
+        });
+        helper.assertTrue(headSpeed[0] >= -0.30 - 1.0E-6, "Head speed multiplier fell below 0.70 floor: " + headSpeed[0]);
+        helper.assertTrue(mainDamage[0] >= -0.55 - 1.0E-6, "Main-hand damage multiplier fell below 0.45 floor: " + mainDamage[0]);
+        helper.assertTrue(mainSpeed[0] >= -0.50 - 1.0E-6, "Main-hand attack speed multiplier fell below 0.50 floor: " + mainSpeed[0]);
+
+        var fish = EntityType.PUFFERFISH.create(helper.getLevel());
+        helper.assertTrue(fish != null, "Failed to create live pufferfish for floor check");
+        PufferfishData.set(fish, stack);
+        PufferfishHealth.update(fish);
+        var healthMod = fish.getAttribute(Attributes.MAX_HEALTH).getModifier(PufferfishPlease.id("gene_health"));
+        helper.assertTrue(healthMod != null && healthMod.amount() >= -0.65 - 1.0E-6,
+                "Live health multiplier fell below 0.35 floor");
+        var speedMod = fish.getAttribute(Attributes.MOVEMENT_SPEED).getModifier(PufferfishPlease.id("gene_speed"));
+        helper.assertTrue(speedMod == null || speedMod.amount() >= -0.55 - 1.0E-6,
+                "Live speed multiplier fell below 0.45 floor");
+        var attackAttr = fish.getAttribute(Attributes.ATTACK_DAMAGE);
+        var attackMod = attackAttr == null ? null : attackAttr.getModifier(PufferfishPlease.id("gene_attack"));
+        helper.assertTrue(attackMod == null || attackMod.amount() >= -0.60 - 1.0E-6,
+                "Live attack multiplier fell below 0.40 floor");
+        fish.discard();
+        helper.succeed();
+    }
+
+    /// Cutting a multi-trait pufferfish carries every edible flavor trait onto sashimi and applies all buffs.
+    @GameTest(template = "empty")
+    public static void multiFlavorSashimiPreservesAllEdibleTraits(GameTestHelper helper) {
+        var fish = new ItemStack(Items.PUFFERFISH);
+        PufferfishGenes.set(fish, PufferfishGenes.DEFAULT
+                .withTrait(PufferfishTrait.BUOYANT, 1)
+                .withTrait(PufferfishTrait.SWIFT, 1)
+                .withTrait(PufferfishTrait.PLUMP, 1)
+                .withTrait(PufferfishTrait.LUCKY, 1));
+        var sashimiRecipe = new FishProcessingRecipe(
+                Ingredient.of(Items.PUFFERFISH), Ingredient.of(Items.SHEARS), 1,
+                List.of(PufferfishItems.SASHIMI.toStack()), false);
+        var sashimi = sashimiRecipe.process(fish, RandomSource.create(7L)).getFirst();
+        helper.assertTrue(PufferfishGenes.of(sashimi).traits().size() == 4,
+                "Sashimi must preserve all 4 edible traits, got " + PufferfishGenes.of(sashimi).traits().size());
+
+        var consumer = helper.makeMockPlayer(GameType.SURVIVAL);
+        NeoForge.EVENT_BUS.post(new LivingEntityUseItemEvent.Finish(consumer, sashimi, 0, sashimi.copy()));
+        helper.assertTrue(consumer.hasEffect(MobEffects.SLOW_FALLING)
+                && consumer.hasEffect(MobEffects.MOVEMENT_SPEED)
+                && consumer.hasEffect(MobEffects.REGENERATION)
+                && consumer.hasEffect(MobEffects.LUCK),
+                "Multi-flavor sashimi must trigger all 4 flavor effects");
         helper.succeed();
     }
 }

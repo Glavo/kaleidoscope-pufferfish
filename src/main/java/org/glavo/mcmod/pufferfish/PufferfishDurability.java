@@ -82,7 +82,7 @@ public final class PufferfishDurability {
         int lucky = genes.traitGrade(org.glavo.mcmod.pufferfish.genetics.PufferfishTrait.LUCKY);
         if (lucky == 1) mult *= 0.85;
         else if (lucky == 2) mult *= 0.75;
-        return Math.max(1, (int) Math.round(base * mult));
+        return Math.max(1, (int) Math.round(base * Math.max(0.30, mult)));
     }
 
     public static void activate(ItemStack stack) {

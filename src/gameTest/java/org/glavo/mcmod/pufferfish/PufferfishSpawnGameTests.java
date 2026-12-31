@@ -56,9 +56,7 @@ public final class PufferfishSpawnGameTests {
                                         "Unawakened spawning created unexpected non-gene item data");
                             }
                             var naturalGenes = org.glavo.mcmod.pufferfish.genetics.PufferfishGenes.of(stack);
-                            helper.assertTrue(naturalGenes.traitGrade(org.glavo.mcmod.pufferfish.genetics.PufferfishTrait.SWIFT) < 2
-                                            && (naturalGenes.primary() == null || naturalGenes.primary().grade() == 1)
-                                            && (naturalGenes.secondary() == null || naturalGenes.secondary().grade() == 1),
+                            helper.assertTrue(naturalGenes.traits().stream().allMatch(allele -> allele.grade() == 1),
                                     "Natural spawning must never produce grade II genes");
                         } else {
                             var expected = PufferfishLevel.values()[outcome[1]];

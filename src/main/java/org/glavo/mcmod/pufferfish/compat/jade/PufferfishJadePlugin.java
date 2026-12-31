@@ -69,11 +69,8 @@ public final class PufferfishJadePlugin implements IWailaPlugin {
                 if (genes.body() != org.glavo.mcmod.pufferfish.genetics.PufferfishBodyGene.NORMAL) {
                     parts.add(genes.body().displayName());
                 }
-                if (genes.primary() != null) {
-                    parts.add(genes.primary().trait().displayName(genes.primary().grade()));
-                }
-                if (genes.secondary() != null) {
-                    parts.add(genes.secondary().trait().displayName(genes.secondary().grade()));
+                for (var allele : genes.traits()) {
+                    parts.add(allele.trait().displayName(allele.grade()));
                 }
                 if (genes.recessive() != null) {
                     parts.add(genes.recessiveRevealed()

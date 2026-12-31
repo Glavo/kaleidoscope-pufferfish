@@ -118,7 +118,13 @@ public final class PufferfishCommands {
                                         .executes(context -> geneAddTrait(context.getSource(),
                                                 EntityArgument.getEntities(context, "targets"),
                                                 StringArgumentType.getString(context, "trait"),
-                                                IntegerArgumentType.getInteger(context, "grade"))))))));
+                                                IntegerArgumentType.getInteger(context, "grade")))))))
+                .then(Commands.literal("remove").then(Commands.argument("targets", EntityArgument.entities())
+                        .then(Commands.argument("trait", StringArgumentType.word())
+                                .suggests(PufferfishCommands::suggestTraits)
+                                .executes(context -> geneRemoveTrait(context.getSource(),
+                                        EntityArgument.getEntities(context, "targets"),
+                                        StringArgumentType.getString(context, "trait")))))));
         event.getDispatcher().register(root);
     }
 
@@ -140,8 +146,9 @@ public final class PufferfishCommands {
         var genes = org.glavo.mcmod.pufferfish.genetics.PufferfishGenes.of(target.fish);
         var parts = new ArrayList<Component>();
         parts.add(genes.body().displayName());
-        if (genes.primary() != null) parts.add(genes.primary().trait().displayName(genes.primary().grade()));
-        if (genes.secondary() != null) parts.add(genes.secondary().trait().displayName(genes.secondary().grade()));
+        for (var allele : genes.traits()) {
+            parts.add(allele.trait().displayName(allele.grade()));
+        }
         if (genes.recessive() != null) {
             parts.add(Component.translatable("commands.pufferfish_please.gene.recessive", genes.recessive().displayName()));
         }
@@ -164,7 +171,7 @@ public final class PufferfishCommands {
                 count -> Component.translatable("commands.pufferfish_please.gene.set_body", count, body.displayName()));
     }
 
-    /// Inserts or upgrades a dominant trait (grade 1 or 2) across selected pufferfish targets.
+    /// Inserts or upgrades a dominant trait without slot caps, rejecting mutually exclusive conflicts.
     private static int geneAddTrait(CommandSourceStack source, Collection<? extends Entity> entities,
                                     String traitName, int grade) throws CommandSyntaxException {
         var trait = org.glavo.mcmod.pufferfish.genetics.PufferfishTrait.byName(traitName);
@@ -172,17 +179,41 @@ public final class PufferfishCommands {
             throw new DynamicCommandExceptionType(id ->
                     Component.translatable("commands.pufferfish_please.gene.unknown_trait", id)).create(traitName);
         }
-        return editGenes(source, entities, genes -> {
-            if (genes.primary() != null && genes.secondary() != null
-                    && genes.primary().trait() != trait && genes.secondary().trait() != trait) {
-                var nextRecessive = genes.recessive() == trait ? null : genes.recessive();
-                return new org.glavo.mcmod.pufferfish.genetics.PufferfishGenes(
-                        genes.body(), genes.primary(),
-                        new org.glavo.mcmod.pufferfish.genetics.PufferfishGenes.TraitAllele(trait, grade),
-                        nextRecessive, nextRecessive != null && genes.recessiveRevealed(), genes.lineageLocked());
+        var edits = new ArrayList<Target>();
+        for (var entity : entities) {
+            var target = Target.read(entity);
+            if (target.item.getCount() != 1) throw STACKED_ITEM.create(entity.getDisplayName());
+            var current = org.glavo.mcmod.pufferfish.genetics.PufferfishGenes.of(target.fish);
+            var conflict = current.conflictingTrait(trait);
+            if (conflict != null) {
+                throw new com.mojang.brigadier.exceptions.Dynamic2CommandExceptionType((a, b) ->
+                        Component.translatable("commands.pufferfish_please.gene.conflict", a, b))
+                        .create(trait.displayName(), conflict.displayName());
             }
-            return genes.withTrait(trait, grade);
-        }, count -> Component.translatable("commands.pufferfish_please.gene.add_trait", count, trait.displayName(grade)));
+            var updated = current.tryAddTrait(trait, grade);
+            if (updated == null) {
+                throw new com.mojang.brigadier.exceptions.SimpleCommandExceptionType(
+                        Component.translatable("commands.pufferfish_please.gene.unknown_trait", traitName)).create();
+            }
+            org.glavo.mcmod.pufferfish.genetics.PufferfishGenes.set(target.fish, updated);
+            edits.add(target);
+        }
+        edits.forEach(Target::apply);
+        source.sendSuccess(() -> Component.translatable("commands.pufferfish_please.gene.add_trait",
+                edits.size(), trait.displayName(grade)), true);
+        return edits.size();
+    }
+
+    /// Removes the specified dominant trait from all selected pufferfish targets.
+    private static int geneRemoveTrait(CommandSourceStack source, Collection<? extends Entity> entities,
+                                       String traitName) throws CommandSyntaxException {
+        var trait = org.glavo.mcmod.pufferfish.genetics.PufferfishTrait.byName(traitName);
+        if (trait == null) {
+            throw new DynamicCommandExceptionType(id ->
+                    Component.translatable("commands.pufferfish_please.gene.unknown_trait", id)).create(traitName);
+        }
+        return editGenes(source, entities, genes -> genes.withoutTrait(trait),
+                count -> Component.translatable("commands.pufferfish_please.gene.remove_trait", count, trait.displayName()));
     }
 
     /// Assigns a revealed recessive trait across selected pufferfish targets.
