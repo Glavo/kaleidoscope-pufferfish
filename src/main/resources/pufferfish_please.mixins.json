@@ -28,6 +28,7 @@
     "PufferfishGolemCullingMixin",
     "PufferfishHandLayerMixin",
     "RadiantPufferfishItemMixin",
+    "PufferfishKeyMappingAccessor",
     "PufferfishUmbrellaGlideMixin",
     "PufferfishFlailArmMixin"
   ],

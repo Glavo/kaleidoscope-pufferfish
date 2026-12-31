@@ -58,7 +58,7 @@ final class UmbrellaChain {
                 || PufferfishUmbrellaState.of(chain.weapon).open())) chain.reset();
     }
 
-    /// Server validation limits input to four direction flags and a single miss flag.
+    /// Only the miss flag affects combat here. The high bits are echoed to the initiating client.
     void swing(Player player, PufferfishUmbrellaItem item, byte bits) {
         long now = player.level().getGameTime();
         if ((bits & UmbrellaSwingPayload.AIR) == 0) {
@@ -84,17 +84,9 @@ final class UmbrellaChain {
 
     /// Selection is pure so incoming and post-damage events see the same attack.
     PufferfishUmbrellaMove select(Player player, PufferfishUmbrellaItem item, boolean miss) {
-        var stack = player.getMainHandItem();
-        if (player.getAttackStrengthScale(0.5F) < 0.85F) return PufferfishUmbrellaMove.LIGHT_POKE;
-        if (PufferfishUmbrellaState.of(stack).open()) return PufferfishUmbrellaMove.OPEN_SWEEP;
-        if (!miss) {
-            if (item.smashing(stack, player)) return PufferfishUmbrellaMove.AIR_VAULT;
-            if (ready(player)) return PufferfishUmbrellaMove.RIPOSTE;
-            if (item.style() != PufferfishUmbrellaStyle.TITAN && vaults < 2 && !player.onGround()
-                    && !player.isInWater() && !player.isInLava() && !player.isFallFlying()
-                    && !player.isPassenger() && !player.getAbilities().flying) return PufferfishUmbrellaMove.AIR_VAULT;
-        }
-        return weapon == stack && player.level().getGameTime() <= expires ? next : PufferfishUmbrellaMove.COMBO_1;
+        var step = weapon == player.getMainHandItem() && player.level().getGameTime() <= expires
+                ? next : PufferfishUmbrellaMove.COMBO_1;
+        return PufferfishUmbrellaMove.select(player, item, miss, ready(player), vaults, step);
     }
 
     /// Commits exactly one accepted swing. Air practice never consumes a prepared counter.
@@ -103,7 +95,7 @@ final class UmbrellaChain {
             case LIGHT_POKE -> {}
             case COMBO_1, COMBO_2 -> {
                 weapon = player.getMainHandItem();
-                next = attack == PufferfishUmbrellaMove.COMBO_1 ? PufferfishUmbrellaMove.COMBO_2 : PufferfishUmbrellaMove.COMBO_3;
+                next = attack.nextCut();
                 expires = player.level().getGameTime() + item.style().comboWindow();
             }
             case RIPOSTE -> {

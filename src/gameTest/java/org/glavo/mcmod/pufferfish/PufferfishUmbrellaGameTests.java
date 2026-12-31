@@ -254,7 +254,7 @@ public final class PufferfishUmbrellaGameTests {
         player.attack(helper.spawn(EntityType.CREEPER, new BlockPos(5, 6, 8)));
         draw(player);
         front.invulnerableTime = 0;
-        PufferfishUmbrellaCombat.swing(player, (byte) UmbrellaSwingPayload.LEFT);
+        PufferfishUmbrellaCombat.swing(player, (byte) (UmbrellaSwingPayload.LEFT | UmbrellaSwingPayload.SEQUENCE));
         player.attack(front);
         helper.assertTrue(Math.abs(side.getHealth() - 17.25F) < 0.01 && side.hasEffect(MobEffects.POISON)
                 && player.getDeltaMovement().x > 0.24 && rear.getHealth() == 20, "Invalid second arc or strafe");

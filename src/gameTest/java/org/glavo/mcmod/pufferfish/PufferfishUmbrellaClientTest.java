@@ -49,6 +49,7 @@ public final class PufferfishUmbrellaClientTest {
 
     /// Exercises folded, partially open and extended geometry in both capture and live buffers.
     public static void verify(Minecraft minecraft) {
+        verifyPrediction(minecraft);
         verifyControls(minecraft);
         verifyShelter(minecraft);
         var live = minecraft.renderBuffers().bufferSource();
@@ -214,10 +215,62 @@ public final class PufferfishUmbrellaClientTest {
             return false;
         }
 
+        /// Complete the attack cooldown without ticking the isolated network connection.
+        void chargeAttack() {
+            attackStrengthTicker = 32;
+        }
+
         /// Elapses the requested number of continuous use ticks.
         void hold(int ticks) {
             useItemRemaining -= ticks;
             tickCount += ticks;
+        }
+    }
+
+    /// Sample a real first-person grip, including vanilla's recovery and swing parameters.
+    private static Matrix4f wrist(TestPlayer player, float equip, float swing) {
+        var stack = player.getMainHandItem();
+        var renderer = (PufferfishUmbrellaRenderer) IClientItemExtensions.of(stack).getCustomRenderer();
+        var pose = new PoseStack();
+        renderer.applyForgeHandTransform(pose, player, player.getMainArm(), stack, 0.5F, equip, swing);
+        return pose.last().pose();
+    }
+
+    /// A delayed acknowledgement must neither repeat an attack nor replace a later click.
+    private static void verifyPrediction(Minecraft minecraft) {
+        var player = new TestPlayer(minecraft);
+        player.setOnGround(true);
+        var stack = PufferfishUmbrellas.VARIANTS.get(PufferfishVariant.NORMAL).toStack();
+        player.setItemInHand(InteractionHand.MAIN_HAND, stack);
+        var idle = wrist(player, 0, 0);
+        player.chargeAttack();
+        var style = PufferfishUmbrellaStyle.RANGER;
+        var first = PufferfishUmbrellaPose.predict(player, UmbrellaSwingPayload.AIR);
+        player.tickCount += 2;
+        var moving = wrist(player, 1, 0);
+        var opener = new UmbrellaActionPayload(player.getId(), style, PufferfishUmbrellaMove.COMBO_1, first.dirBits(), false);
+        PufferfishUmbrellaPose.play(player, opener);
+        if (idle.equals(moving, 0.01F) || !wrist(player, 1, 0.35F).equals(moving, 1.0E-5F)) {
+            throw new IllegalStateException("Server confirmation restarted the predicted thrust");
+        }
+        player.tickCount += 12;
+        if (!wrist(player, 1, 0).equals(idle, 1.0E-5F)) throw new IllegalStateException("Cooldown lowered the grip");
+        var second = PufferfishUmbrellaPose.predict(player, UmbrellaSwingPayload.LEFT);
+        player.tickCount += 3;
+        var cutting = wrist(player, 1, 0);
+        PufferfishUmbrellaPose.play(player, opener);
+        if (!wrist(player, 1, 0).equals(cutting, 1.0E-5F)) throw new IllegalStateException("Stale thrust replaced a cut");
+        PufferfishUmbrellaPose.play(player, new UmbrellaActionPayload(player.getId(), style,
+                PufferfishUmbrellaMove.COMBO_2, second.dirBits(), false));
+        if (!wrist(player, 1, 0).equals(cutting, 1.0E-5F)) throw new IllegalStateException("Second cut restarted");
+        player.tickCount += 16;
+        PufferfishUmbrellaPose.play(player, new UmbrellaActionPayload(player.getId(), style,
+                PufferfishUmbrellaMove.COMBO_2, second.dirBits(), false));
+        if (!wrist(player, 0, 0).equals(idle, 1.0E-5F)) throw new IllegalStateException("Late confirmation replayed a cut");
+        new PufferfishUmbrellaState(true, 0).store(stack);
+        player.tickCount += 8;
+        if (!wrist(player, 0, 0).equals(wrist(player, 1, 0.5F), 1.0E-5F)) {
+            throw new IllegalStateException("A vanilla interaction swung the open canopy");
         }
     }
 

@@ -102,7 +102,7 @@ public final class PufferfishUmbrellaCombat {
 
     /// Records input before vanilla resolves the hit. Only misses may advance directly from a packet.
     public static void swing(Player player, byte bits) {
-        if (!(player.level() instanceof ServerLevel) || !enabled() || (bits & ~31) != 0
+        if (!(player.level() instanceof ServerLevel) || !enabled()
                 || !player.isAlive() || player.isSpectator() || player.isUsingItem()
                 || !(player.getMainHandItem().getItem() instanceof PufferfishUmbrellaItem item)) return;
         UmbrellaChain.of(player).swing(player, item, bits);

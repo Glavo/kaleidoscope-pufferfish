@@ -20,13 +20,16 @@ import org.glavo.mcmod.pufferfish.umbrella.PufferfishUmbrellaMove;
 import org.glavo.mcmod.pufferfish.umbrella.PufferfishUmbrellaState;
 import org.glavo.mcmod.pufferfish.umbrella.PufferfishUmbrellaStyle;
 import org.glavo.mcmod.pufferfish.umbrella.UmbrellaActionPayload;
+import org.glavo.mcmod.pufferfish.umbrella.UmbrellaSwingPayload;
 import org.jetbrains.annotations.NotNullByDefault;
 import org.jetbrains.annotations.Nullable;
 
 /// Per-player strike playback and per-hand canopy transitions shared by both camera views.
 @NotNullByDefault
 public final class PufferfishUmbrellaPose {
-    /// Last authoritative attack, independent of vanilla's fixed swing duration.
+    /// Visual predictions are created only for a local player who actually clicks.
+    private static final Map<Player, UmbrellaPrediction> PREDICTIONS = new WeakHashMap<>();
+    /// Current attack, independent of vanilla's fixed swing duration.
     private static final Map<Player, Action> ACTIONS = new WeakHashMap<>();
     /// Hand transitions survive stack replacement during component synchronization.
     private static final Map<Player, Map<HumanoidArm, Motion>> HANDS = new WeakHashMap<>();
@@ -46,6 +49,7 @@ public final class PufferfishUmbrellaPose {
 
     /// Discards old animations on reload or disconnect.
     static void reset() {
+        PREDICTIONS.clear();
         ACTIONS.clear();
         HANDS.clear();
         FRAMES.clear();
@@ -58,15 +62,35 @@ public final class PufferfishUmbrellaPose {
         if (level != null && level.getEntity(cue.entityId()) instanceof Player player) play(player, cue);
     }
 
+    /// Begins a local attack before the network round trip. The request carries no move or damage.
+    public static UmbrellaSwingPayload predict(Player player, int input) {
+        var item = (PufferfishUmbrellaItem) player.getMainHandItem().getItem();
+        var prediction = PREDICTIONS.computeIfAbsent(player, ignored -> new UmbrellaPrediction());
+        var cue = prediction.begin(player, item, input);
+        ACTIONS.put(player, new Action(item, cue, player.tickCount, cue.move().duration(cue.style())));
+        return new UmbrellaSwingPayload(cue.dirBits());
+    }
+
+    /// Keep camera-independent history while a player changes weapons or lands between clicks.
+    static void tick(Player player) {
+        @Nullable var prediction = PREDICTIONS.get(player);
+        if (prediction != null) prediction.tick(player);
+    }
+
     /// Wind cues leave the current strike intact.
     public static void play(Player player, UmbrellaActionPayload cue) {
+        @Nullable var prediction = PREDICTIONS.get(player);
         if (cue.move() == PufferfishUmbrellaMove.WIND_READY) {
+            if (player.isLocalPlayer()) PREDICTIONS.computeIfAbsent(player, ignored -> new UmbrellaPrediction()).confirm(player, cue);
             PufferfishUmbrellaEffects.wind(player);
             return;
         }
         var item = player.getMainHandItem().getItem();
         if (!(item instanceof PufferfishUmbrellaItem umbrella) || umbrella.style() != cue.style()) return;
-        ACTIONS.put(player, new Action(item, cue, player.tickCount, cue.move().duration(cue.style())));
+        int start = prediction == null ? player.tickCount : prediction.confirm(player, cue);
+        int duration = cue.move().duration(cue.style());
+        if (start < 0 || player.tickCount - start >= duration) return;
+        ACTIONS.put(player, new Action(item, cue, start, duration));
     }
 
     /// Stops an attack on a weapon change or use, even if a stack copy is still rendering.
@@ -102,7 +126,8 @@ public final class PufferfishUmbrellaPose {
 
         @Nullable var action = main ? action(player) : null;
         var move = open ? PufferfishUmbrellaMove.OPEN_SWEEP : PufferfishUmbrellaMove.COMBO_1;
-        float progress = main && !player.isUsingItem() ? swing : 0;
+        // Only an untracked swing (e.g. mining) may use vanilla's six-tick animation.
+        float progress = main && !player.isUsingItem() && !open ? swing : 0;
         if (action != null) {
             move = action.cue.move();
             progress = Mth.clamp((now - action.startTick) / action.durationTicks, 0, 1);

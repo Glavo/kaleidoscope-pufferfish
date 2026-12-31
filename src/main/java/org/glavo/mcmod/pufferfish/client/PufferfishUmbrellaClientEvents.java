@@ -13,13 +13,14 @@ import net.neoforged.neoforge.client.event.InputEvent;
 import net.neoforged.neoforge.client.event.MovementInputUpdateEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.network.PacketDistributor;
-import org.glavo.mcmod.pufferfish.umbrella.UmbrellaActionPayload;
+import org.glavo.mcmod.pufferfish.mixin.PufferfishKeyMappingAccessor;
 import org.glavo.mcmod.pufferfish.umbrella.PufferfishUmbrellaConfig;
 import org.glavo.mcmod.pufferfish.umbrella.PufferfishUmbrellaItem;
 import org.glavo.mcmod.pufferfish.umbrella.PufferfishUmbrellaStyle;
+import org.glavo.mcmod.pufferfish.umbrella.UmbrellaActionPayload;
+import org.glavo.mcmod.pufferfish.umbrella.UmbrellaSwingPayload;
 import org.jetbrains.annotations.NotNullByDefault;
 import org.jetbrains.annotations.Nullable;
-import org.glavo.mcmod.pufferfish.umbrella.UmbrellaSwingPayload;
 
 import static org.glavo.mcmod.pufferfish.umbrella.UmbrellaSwingPayload.*;
 
@@ -37,7 +38,7 @@ public final class PufferfishUmbrellaClientEvents {
         NeoForge.EVENT_BUS.addListener(PufferfishUmbrellaEffects::tick);
         NeoForge.EVENT_BUS.addListener(PufferfishUmbrellaClientEvents::movement);
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, PufferfishUmbrellaClientEvents::attack);
-        NeoForge.EVENT_BUS.addListener(PufferfishUmbrellaClientEvents::releaseHeavy);
+        NeoForge.EVENT_BUS.addListener(PufferfishUmbrellaClientEvents::releaseGuard);
     }
 
     /// Capture directions before vanilla sends the attack packet. AttackEntityEvent is too late on the client.
@@ -52,17 +53,21 @@ public final class PufferfishUmbrellaClientEvents {
         int bits = (keys.keyUp.isDown() ? FORWARD : 0) | (keys.keyDown.isDown() ? BACK : 0)
                 | (keys.keyLeft.isDown() ? LEFT : 0) | (keys.keyRight.isDown() ? RIGHT : 0);
         if (hit.getType() == HitResult.Type.MISS) bits |= AIR;
-        PacketDistributor.sendToServer(new UmbrellaSwingPayload((byte) bits));
+        PacketDistributor.sendToServer(PufferfishUmbrellaPose.predict(player, bits));
     }
 
-    /// Vanilla otherwise discards attack clicks during sustained use. End the charge through the normal release packet.
-    private static void releaseHeavy(ClientTickEvent.Pre event) {
+    /// Vanilla discards attack clicks during use. Release first and leave the actual attack to vanilla.
+    private static void releaseGuard(ClientTickEvent.Pre event) {
         var client = Minecraft.getInstance();
         @Nullable var player = client.player;
-        if (client.screen != null || player == null || client.gameMode == null || !player.onGround() || player.isInWater()
+        if (client.screen != null || client.getOverlay() != null || player == null || client.gameMode == null
                 || !(player.getUseItem().getItem() instanceof PufferfishUmbrellaItem item)
-                || item.style() != PufferfishUmbrellaStyle.TITAN || player.getTicksUsingItem() < item.style().chargeTicks()
-                || !client.options.keyAttack.consumeClick()) return;
+                || ((PufferfishKeyMappingAccessor) client.options.keyAttack).pufferfishPlease$clickCount() == 0) return;
+        boolean slam = player.onGround() && !player.isInWater() && !player.isPassenger()
+                && item.style() == PufferfishUmbrellaStyle.TITAN && player.getTicksUsingItem() >= item.style().chargeTicks();
+        if (!slam && (player.getUsedItemHand() != InteractionHand.MAIN_HAND
+                || client.hitResult == null || client.hitResult.getType() == HitResult.Type.BLOCK)) return;
+        if (slam) client.options.keyAttack.consumeClick();
         client.gameMode.releaseUsingItem(player);
         client.options.keyUse.setDown(false);
     }

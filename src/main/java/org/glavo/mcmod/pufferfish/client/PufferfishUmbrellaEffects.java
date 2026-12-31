@@ -47,6 +47,7 @@ final class PufferfishUmbrellaEffects {
     static void tick(PlayerTickEvent.Post event) {
         var player = event.getEntity();
         if (!(player.level() instanceof ClientLevel level) || !player.isAlive() || player.isSpectator()) return;
+        PufferfishUmbrellaPose.tick(player);
         @Nullable var action = PufferfishUmbrellaPose.action(player);
         var held = player.getUseItem();
         boolean spinning = PufferfishUmbrellaItem.isSpinning(player, held);

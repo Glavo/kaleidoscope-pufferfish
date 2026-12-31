@@ -24,6 +24,8 @@ public record UmbrellaSwingPayload(byte dirBits) implements CustomPacketPayload 
     public static final int RIGHT = 8;
     /// A miss has no accompanying vanilla attack packet.
     public static final int AIR = 16;
+    /// Three bits identify the predicted animation. Zero is reserved for actions without a client swing.
+    public static final int SEQUENCE = 0xE0;
     /// Serverbound channel.
     public static final Type<UmbrellaSwingPayload> TYPE = new Type<>(PufferfishPlease.id("umbrella_swing"));
     /// One byte, with no target or damage supplied by the client.

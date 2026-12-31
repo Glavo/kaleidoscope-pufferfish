@@ -3,6 +3,7 @@
 
 package org.glavo.mcmod.pufferfish.umbrella;
 
+import net.minecraft.world.entity.player.Player;
 import org.jetbrains.annotations.NotNullByDefault;
 
 /// Server-selected attacks and one non-attacking momentum cue.
@@ -40,6 +41,31 @@ public enum PufferfishUmbrellaMove {
         this.heavyTicks = heavyTicks;
         this.damage = damage;
         this.heavyDamage = heavyDamage;
+    }
+
+    /// Selects an animation from the same stance and attack charge on either side.
+    public static PufferfishUmbrellaMove select(Player player, PufferfishUmbrellaItem item, boolean miss,
+                                                boolean wind, int vaults, PufferfishUmbrellaMove next) {
+        var stack = player.getMainHandItem();
+        if (player.getAttackStrengthScale(0.5F) < 0.85F) return LIGHT_POKE;
+        if (PufferfishUmbrellaState.of(stack).open()) return OPEN_SWEEP;
+        if (!miss) {
+            if (item.smashing(stack, player)) return AIR_VAULT;
+            if (wind) return RIPOSTE;
+            if (item.style() != PufferfishUmbrellaStyle.TITAN && vaults < 2 && !player.onGround()
+                    && !player.isInWater() && !player.isInLava() && !player.isFallFlying()
+                    && !player.isPassenger() && !player.getAbilities().flying) return AIR_VAULT;
+        }
+        return next;
+    }
+
+    /// Only a charged opener or second cut leads into a later combo stage.
+    public PufferfishUmbrellaMove nextCut() {
+        return switch (this) {
+            case COMBO_1 -> COMBO_2;
+            case COMBO_2 -> COMBO_3;
+            default -> COMBO_1;
+        };
     }
 
     /// Animation duration in game ticks.

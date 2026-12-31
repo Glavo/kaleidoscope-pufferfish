@@ -123,6 +123,9 @@ final class PufferfishUmbrellaSpin {
         for (var enemy : enemies(level, player, 3.2, 150)) {
             if (enemy.hurt(source, base * 0.85F)) PufferfishUmbrellaCombat.repel(player, enemy, 1.45);
         }
+        if (player.getMainHandItem() == stack) {
+            UmbrellaActionPayload.send(player, item.style(), PufferfishUmbrellaMove.OPEN_SWEEP, (byte) 0, true);
+        }
         level.playSound(null, player.blockPosition(), SoundEvents.MACE_SMASH_GROUND_HEAVY, SoundSource.PLAYERS, 1, 0.9F);
         level.sendParticles(ParticleTypes.GUST, player.getX(), player.getY(0.5), player.getZ(), 8, 1, 0.2, 1, 0.08);
         stack.hurtAndBreak(2, player, player.getMainHandItem() == stack ? EquipmentSlot.MAINHAND : EquipmentSlot.OFFHAND);

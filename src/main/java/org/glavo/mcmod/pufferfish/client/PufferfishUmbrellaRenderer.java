@@ -46,7 +46,9 @@ public final class PufferfishUmbrellaRenderer extends BlockEntityWithoutLevelRen
         float guard = frame.guard();
         float open = frame.open();
         boolean heavy = frame.style() == PufferfishUmbrellaStyle.TITAN;
-        float lower = player.isUsingItem() || frame.swingProgress() > 0 ? 0 : equip * 0.28F;
+        // Vanilla lowers the main hand with attack recharge even when the item never changed.
+        float lower = player.getItemInHand(arm == player.getMainArm() ? net.minecraft.world.InteractionHand.MAIN_HAND
+                : net.minecraft.world.InteractionHand.OFF_HAND).is(stack.getItem()) ? 0 : equip * 0.28F;
         float breath = 0.012F * Mth.sin((player.tickCount + partial) * 0.23F);
         float x = 0.48F - 0.23F * reach + 0.42F * arc;
         float y = -0.4F + 0.20F * reach + 0.19F * open + 0.26F * frame.lift() - lower;
