@@ -50,7 +50,7 @@ public final class PufferfishGolemHeadLayer extends RenderLayer<IronGolem, IronG
             var stack = i == 0 ? entity.getItemBySlot(EquipmentSlot.HEAD) : fish.get(i - 1);
             if (frustum == null || visible(pose, stack, frustum, camera)) {
                 renderer.render(anchor, pose, buffers, light, entity, age, stack, effects < 8);
-                if (PufferfishItems.isRadiant(stack)) effects++;
+                if (PufferfishItems.isRadiant(stack) || PufferfishItems.isVoid(stack)) effects++;
             }
             pose.translate(0, -height(stack), 0);
         }

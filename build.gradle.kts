@@ -394,10 +394,16 @@ val generateShieldResources = tasks.register<Sync>("generateShieldResources") {
 }
 
 val generateUmbrellaResources = tasks.register<Sync>("generateUmbrellaResources") {
-    inputs.property("modId", modId)
+    val namespace = modId
+    val umbrellaIds = allSkinVariants.map { color ->
+        val prefix = if (color.isEmpty()) "" else "${color}_"
+        "$namespace:${prefix}pufferfish_skin_umbrella"
+    }
+    val destination = layout.buildDirectory.dir("generated/resources/pufferfishUmbrellas")
+    inputs.property("modId", namespace)
     inputs.property("variants", allSkinVariants)
     filteringCharset = "UTF-8"
-    into(layout.buildDirectory.dir("generated/resources/pufferfishUmbrellas"))
+    into(destination)
     for (color in allSkinVariants) {
         val prefix = if (color.isEmpty()) "" else "${color}_"
         val skinName = "${prefix}pufferfish_skin"
@@ -413,6 +419,14 @@ val generateUmbrellaResources = tasks.register<Sync>("generateUmbrellaResources"
                 rename { target.substringAfterLast('/') }
             }
         }
+    }
+    doLast {
+        val tagFile = destination.get().file("data/$namespace/tags/item/pufferfish_umbrellas.json").asFile
+        tagFile.parentFile.mkdirs()
+        tagFile.writeText(JsonOutput.prettyPrint(JsonOutput.toJson(mapOf(
+            "replace" to false,
+            "values" to umbrellaIds
+        ))) + "\n")
     }
 }
 
@@ -683,6 +697,9 @@ neoForge.ideSyncTask(generateStructures)
 neoForge.ideSyncTask(generateGameTestStructures)
 neoForge.ideSyncTask(generateMobResources)
 neoForge.ideSyncTask(generateFlailResources)
+neoForge.ideSyncTask(generateMaterialFishRecipes)
+neoForge.ideSyncTask(generatePieModels)
+neoForge.ideSyncTask(generateAspicModels)
 neoForge.ideSyncTask(generateModMetadata)
 neoForge.ideSyncTask(generateItemModels)
 neoForge.ideSyncTask(generateSkinResources)

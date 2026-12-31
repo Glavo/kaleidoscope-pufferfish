@@ -282,28 +282,27 @@ public final class PelagicShoalEffects extends DimensionSpecialEffects {
             float wave1 = 0.72F + 0.28F * Mth.sin(a1 * 2.0F + drift);
             // Outer pale cyan halo and brighter pale gold core band.
             addRingRibbon(buffer, matrix, radius, c0, s0, c1, s1, -11.0F, -2.5F,
-                    0.56F, 0.84F, 1.0F, 0.0F, alpha * 0.42F * wave0);
+                    0.56F, 0.84F, 1.0F, 0.0F, 0.0F, alpha * 0.42F * wave0, alpha * 0.42F * wave1);
             addRingRibbon(buffer, matrix, radius, c0, s0, c1, s1, -2.5F, 2.5F,
-                    1.0F, 0.88F, 0.68F, alpha * 0.58F * wave0, alpha * 0.58F * wave1);
+                    1.0F, 0.88F, 0.68F, alpha * 0.58F * wave0, alpha * 0.58F * wave1,
+                    alpha * 0.58F * wave0, alpha * 0.58F * wave1);
             addRingRibbon(buffer, matrix, radius, c0, s0, c1, s1, 2.5F, 11.0F,
-                    0.56F, 0.84F, 1.0F, alpha * 0.42F * wave0, 0.0F);
+                    0.56F, 0.84F, 1.0F, alpha * 0.42F * wave0, alpha * 0.42F * wave1, 0.0F, 0.0F);
         }
         var mesh = buffer.build();
         if (mesh != null) BufferUploader.drawWithShader(mesh);
     }
 
-    /// Emits one quad segment along a tilted ring ribbon.
+    /// Emits one quad segment along a tilted ring ribbon with independent endpoint alphas.
     private static void addRingRibbon(com.mojang.blaze3d.vertex.VertexConsumer buffer, Matrix4f matrix, float radius,
                                       float c0, float s0, float c1, float s1, float yLow, float yHigh,
-                                      float r, float g, float b, float aLow, float aHigh) {
+                                      float r, float g, float b, float aLow0, float aLow1, float aHigh0, float aHigh1) {
         float x0 = c0 * radius, z0 = s0 * radius;
         float x1 = c1 * radius, z1 = s1 * radius;
-        float low = yLow <= -10.0F ? 0.0F : aLow;
-        float high = yHigh >= 10.0F ? 0.0F : aHigh;
-        buffer.addVertex(matrix, x0, yLow, z0).setColor(r, g, b, low);
-        buffer.addVertex(matrix, x1, yLow, z1).setColor(r, g, b, low);
-        buffer.addVertex(matrix, x1, yHigh, z1).setColor(r, g, b, high);
-        buffer.addVertex(matrix, x0, yHigh, z0).setColor(r, g, b, high);
+        buffer.addVertex(matrix, x0, yLow, z0).setColor(r, g, b, aLow0);
+        buffer.addVertex(matrix, x1, yLow, z1).setColor(r, g, b, aLow1);
+        buffer.addVertex(matrix, x1, yHigh, z1).setColor(r, g, b, aHigh1);
+        buffer.addVertex(matrix, x0, yHigh, z0).setColor(r, g, b, aHigh0);
     }
 
     /// Draws sweeping cyan-violet aurora ribbons overhead during nights and Starlight Tide.
@@ -452,6 +451,12 @@ public final class PelagicShoalEffects extends DimensionSpecialEffects {
     @Override
     public boolean tickRain(ClientLevel level, int ticks, Camera camera) {
         return ClientWeatherState.displayType(level.dimension()) != PufferfishWeatherType.NONE;
+    }
+
+    /// Resets fog interpolation state when leaving a world so the next session starts cleanly.
+    public void loggingOut(net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent.LoggingOut event) {
+        lastSample = Double.NEGATIVE_INFINITY;
+        distance = 0.0F;
     }
 
     /// Interpolates across biome borders without overwriting reduced vision from status effects.

@@ -32,7 +32,8 @@ public final class FishProcessingTableRenderer implements BlockEntityRenderer<Fi
         pose.translate(entity.isBrushingAnimation() ? Math.sin(motion * Math.PI * 2) * 0.025 : 0, -motion * 0.025, 0);
         if (wholeFish) {
             pose.scale(0.7F, 0.7F, 0.7F);
-            fish.renderHead(stack, pose, buffers, light, overlay, entity.getLevel().getGameTime() + partialTick, 0);
+            float time = entity.getLevel() == null ? 0 : entity.getLevel().getGameTime() + partialTick;
+            fish.renderHead(stack, pose, buffers, light, overlay, time, 0);
         } else {
             boolean skin = org.glavo.mcmod.pufferfish.PufferfishSkinBlock.isSkin(stack);
             pose.translate(0, skin ? 0.16 : -0.12, 0);

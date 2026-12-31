@@ -56,6 +56,10 @@ public final class PufferfishShieldRenderer extends BlockEntityWithoutLevelRende
             pose.translate(0, 0, z);
             pose.scale(1, 1.4F, 1);
             RadiantPufferfishVisuals.renderCentered(pose, buffers, overlay);
+        } else if (PufferfishItems.isVoid(stack)) {
+            pose.translate(0, 0, z);
+            pose.scale(1, 1.4F, 1);
+            VoidPufferfishVisuals.renderCentered(pose, buffers, overlay);
         }
         pose.popPose();
     }

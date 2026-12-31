@@ -161,6 +161,10 @@ public class PufferfishPlease {
                         output.accept(PufferfishColors.dye(new ItemStack(Items.PUFFERFISH_BUCKET), color));
                     }
                     PufferfishMobs.VARIANTS.values().forEach(variant -> output.accept(variant.bucket()));
+                    PufferfishMobs.VARIANTS.values().forEach(variant -> output.accept(variant.egg()));
+                    for (var color : PufferfishVariant.DYED.keySet()) {
+                        output.accept(PufferfishMobs.dyedEgg(color));
+                    }
 
                     output.accept(PufferfishItems.SASHIMI);
                     output.accept(PufferfishItems.RAW_BAOZI);
@@ -271,6 +275,7 @@ public class PufferfishPlease {
         RECIPE_TYPES.register(bus);
         INGREDIENTS.register(bus);
         TABS.register(bus);
+        bus.addListener(PufferfishPlease::addCreativeTabContents);
         bus.addListener(FlailAttackPayload::register);
         bus.addListener(ChariotInputPayload::register);
         bus.addListener(BalloonInputPayload::register);
@@ -360,6 +365,13 @@ public class PufferfishPlease {
         NeoForge.EVENT_BUS.addListener(AmethystResonance::tick);
         NeoForge.EVENT_BUS.addListener(SculkPufferfishBehavior::blockDarkness);
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, SculkPufferfishBehavior::devourSoul);
+    }
+
+    /// Appends all material pufferfish spawn eggs to the vanilla Spawn Eggs creative tab.
+    private static void addCreativeTabContents(net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent event) {
+        if (event.getTabKey() == net.minecraft.world.item.CreativeModeTabs.SPAWN_EGGS) {
+            PufferfishMobs.VARIANTS.values().forEach(variant -> event.accept(variant.egg()));
+        }
     }
 
     public static ResourceLocation id(String path) {

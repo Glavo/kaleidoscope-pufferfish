@@ -23,17 +23,22 @@ public final class MaterialPufferfishRenderer extends PufferfishRenderer {
             @Override
             public void render(PoseStack pose, MultiBufferSource buffers, int light, Pufferfish entity, float limbSwing,
                     float limbSwingAmount, float partialTick, float age, float yaw, float pitch) {
-                if (!PufferfishItems.isRadiant(((MaterialPufferfish) entity).fish()) || entity.isInvisible()) return;
+                var stack = ((MaterialPufferfish) entity).fish();
+                boolean radiant = PufferfishItems.isRadiant(stack);
+                boolean isVoid = PufferfishItems.isVoid(stack);
+                if ((!radiant && !isVoid) || entity.isInvisible()) return;
                 int puff = entity.getPuffState();
                 pose.pushPose();
                 pose.translate(0, (22.0 - puff * 2) / 16, 0);
                 float scale = puff == 0 ? 0.5F : puff == 1 ? 0.7F : 1;
                 pose.scale(scale, scale, scale);
-                RadiantPufferfishVisuals.renderCentered(pose, buffers, OverlayTexture.NO_OVERLAY);
+                if (radiant) RadiantPufferfishVisuals.renderCentered(pose, buffers, OverlayTexture.NO_OVERLAY);
+                else VoidPufferfishVisuals.renderCentered(pose, buffers, OverlayTexture.NO_OVERLAY);
                 if (((MaterialPufferfish) entity).attackPhase() == MaterialPufferfish.PULSE) {
                     pose.scale(1.25F, 1.25F, 1.25F);
                     pose.mulPose(com.mojang.math.Axis.YP.rotationDegrees(45));
-                    RadiantPufferfishVisuals.renderCentered(pose, buffers, OverlayTexture.NO_OVERLAY);
+                    if (radiant) RadiantPufferfishVisuals.renderCentered(pose, buffers, OverlayTexture.NO_OVERLAY);
+                    else VoidPufferfishVisuals.renderCentered(pose, buffers, OverlayTexture.NO_OVERLAY);
                 }
                 pose.popPose();
             }

@@ -72,6 +72,7 @@ public final class PufferfishEngineRenderer implements BlockEntityRenderer<Puffe
             fishModel.setupAnim(null, 0, 0, angle / 6, 0, 0);
             fishModel.renderToBuffer(pose, buffers.getBuffer(RenderType.entityCutoutNoCull(texture)), light, OverlayTexture.NO_OVERLAY);
             org.glavo.mcmod.pufferfish.client.RadiantPufferfishVisuals.render(fish, pose, buffers, OverlayTexture.NO_OVERLAY);
+            org.glavo.mcmod.pufferfish.client.VoidPufferfishVisuals.render(fish, pose, buffers, OverlayTexture.NO_OVERLAY);
             pose.popPose();
         }
         if (engine.hasWater()) {

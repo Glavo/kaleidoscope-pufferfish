@@ -39,7 +39,7 @@ public final class PufferfishUmbrellaModel {
     private static String metal(PufferfishMaterial material) {
         return switch (material) {
             case GOLDEN, RADIANT -> "gold_block";
-            case NETHERITE, HEAVY, STURDY, SCULK -> "netherite_block";
+            case NETHERITE, HEAVY, STURDY, SCULK, VOID -> "netherite_block";
             case IRON, DIAMOND, AMETHYST -> "iron_block";
             default -> "copper_block";
         };

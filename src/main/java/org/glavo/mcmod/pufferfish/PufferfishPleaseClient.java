@@ -47,6 +47,7 @@ public class PufferfishPleaseClient {
     public PufferfishPleaseClient(IEventBus bus) {
         var shoal = new PelagicShoalEffects();
         bus.addListener(shoal::register);
+        NeoForge.EVENT_BUS.addListener(shoal::loggingOut);
         NeoForge.EVENT_BUS.addListener(EventPriority.LOW, shoal::renderFog);
         NeoForge.EVENT_BUS.addListener(org.glavo.mcmod.pufferfish.client.ShoalGrandeurEffects::loggingOut);
         NeoForge.EVENT_BUS.addListener(org.glavo.mcmod.pufferfish.client.ShoalGrandeurEffects::tick);

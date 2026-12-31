@@ -45,6 +45,9 @@ public final class DeflatedPufferfishItemRenderer extends BlockEntityWithoutLeve
                 // Keep the full animated aura within the slot, independently of puff-state magnification.
                 pose.scale(0.6F, -0.6F, -0.6F);
                 RadiantPufferfishVisuals.renderCentered(pose, buffers, overlay);
+            } else if (PufferfishItems.isVoid(stack)) {
+                pose.scale(0.6F, -0.6F, -0.6F);
+                VoidPufferfishVisuals.renderCentered(pose, buffers, overlay);
             }
         } else {
             pose.scale(1.25F, 1.25F, 1.25F);

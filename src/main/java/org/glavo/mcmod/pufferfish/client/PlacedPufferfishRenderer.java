@@ -16,6 +16,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
 import org.glavo.mcmod.pufferfish.PlacedPufferfishBlock;
 import org.glavo.mcmod.pufferfish.PlacedPufferfishBlockEntity;
+import org.glavo.mcmod.pufferfish.PufferfishLamps;
 
 public final class PlacedPufferfishRenderer implements BlockEntityRenderer<PlacedPufferfishBlockEntity> {
     private final DeflatingPufferfishModel<Entity> model;
@@ -32,7 +33,8 @@ public final class PlacedPufferfishRenderer implements BlockEntityRenderer<Place
     @Override
     public void render(PlacedPufferfishBlockEntity blockEntity, float partialTick, PoseStack pose, MultiBufferSource buffers, int light, int overlay) {
         var state = blockEntity.getBlockState();
-        light = LightTexture.pack(Math.max(LightTexture.block(light), state.getLightEmission()),
+        int blockLight = PufferfishLamps.isLamp(state.getBlock()) ? state.getLightEmission() : blockEntity.lightEmission();
+        light = LightTexture.pack(Math.max(LightTexture.block(light), blockLight),
                 LightTexture.sky(light));
         render(blockEntity.fish(), state, pose, buffers, light, overlay);
     }
