@@ -108,11 +108,11 @@ public final class PufferfishUmbrellaItem extends Item {
         if (!(stack.getItem() instanceof PufferfishUmbrellaItem item) || !PufferfishUmbrellaConfig.enabled()) return;
         boolean open = PufferfishUmbrellaState.of(stack).open();
         double speed = switch (item.variant.material()) {
-            case NORMAL, COPPER -> 1.6;
+            case NORMAL, COPPER -> 1.75;
             case GOLDEN -> 2.0;
-            case IRON, REDSTONE, AMETHYST -> 1.5;
-            case HEAVY -> 0.85;
-            default -> 1.45;
+            case IRON, REDSTONE, AMETHYST -> 1.70;
+            case HEAVY -> 1.05;
+            default -> 1.65;
         };
         double total = item.baseDamage(stack) * (open ? (item.style() == PufferfishUmbrellaStyle.TITAN ? 0.60 : 0.55) : 1.0);
         event.addModifier(Attributes.ATTACK_DAMAGE, new AttributeModifier(BASE_ATTACK_DAMAGE_ID,

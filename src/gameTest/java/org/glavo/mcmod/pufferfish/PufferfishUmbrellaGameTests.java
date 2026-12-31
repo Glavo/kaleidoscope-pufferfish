@@ -236,6 +236,23 @@ public final class PufferfishUmbrellaGameTests {
         player.setOnGround(true);
     }
 
+    /// Ordinary light cuts link on the tenth tick. A heavy follow-up takes sixteen ticks.
+    @GameTest(template = "chariot_arena")
+    public static void umbrellaFollowUpTiming(GameTestHelper helper) {
+        for (var variant : List.of(PufferfishVariant.NORMAL, PufferfishVariant.AMETHYST,
+                PufferfishVariant.VOID, PufferfishVariant.HEAVY)) {
+            var player = fighter(helper, variant);
+            draw(player);
+            player.resetAttackStrengthTicker();
+            int interval = variant == PufferfishVariant.HEAVY ? 16 : 10;
+            for (int tick = 1; tick < interval; tick++) player.tick();
+            helper.assertTrue(player.getAttackStrengthScale(0.5F) < 0.85F, "Early follow-up: " + variant);
+            player.tick();
+            helper.assertTrue(player.getAttackStrengthScale(0.5F) >= 0.85F, "Late follow-up: " + variant);
+        }
+        helper.succeed();
+    }
+
     /// A light poke cannot skip the arc, and only the finisher pierces the far target.
     @GameTest(template = "chariot_arena")
     public static void umbrellaRangerCombo(GameTestHelper helper) {
