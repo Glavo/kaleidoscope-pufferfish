@@ -113,6 +113,17 @@ public final class ShoalGate {
     /// All passage state belongs to the logical server.
     private ShoalGate() {}
 
+    /// Removes open passages cached for an unloaded server level.
+    public static void clearLevel(ServerLevel level) {
+        OPEN.remove(level);
+    }
+
+    /// Clears all open passage and crouch recall state on server stop.
+    public static void clearAll() {
+        OPEN.clear();
+        CROUCHING.clear();
+    }
+
     /// Hooks non-consuming pearl use and travel after all levels have finished ticking.
     public static void register(IEventBus modBus) {
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, ShoalGate::usePearl);

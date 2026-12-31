@@ -50,11 +50,30 @@ public final class PufferfishDuelManager {
 
     /// Active matches keyed per ServerLevel and match UUID.
     private static final Map<ServerLevel, Map<UUID, DuelMatch>> MATCHES = new WeakHashMap<>();
-    /// Saved pre-match health per stunned pufferfish UUID so non-lethal losers restore after dizziness.
-    private static final Map<ServerLevel, Map<UUID, Float>> PENDING_RESTORES = new WeakHashMap<>();
     /// Optional bell notification listener invoked when a bound match finishes or aborts.
     @Nullable
     private static MatchOutcomeListener outcomeListener;
+
+    /// Removes active matches and clears boss bars when a server level unloads.
+    public static void clearLevel(ServerLevel level) {
+        @Nullable var map = MATCHES.remove(level);
+        if (map == null) return;
+        for (var match : map.values()) {
+            match.redBar.removeAllPlayers();
+            match.blueBar.removeAllPlayers();
+        }
+    }
+
+    /// Removes all active matches and detaches all spectator boss bars on server shutdown.
+    public static void clearAll() {
+        for (var map : MATCHES.values()) {
+            for (var match : map.values()) {
+                match.redBar.removeAllPlayers();
+                match.blueBar.removeAllPlayers();
+            }
+        }
+        MATCHES.clear();
+    }
 
     /// Static referee coordinator.
     private PufferfishDuelManager() {}
@@ -97,9 +116,9 @@ public final class PufferfishDuelManager {
         var redPrev = PufferfishDuels.state(red);
         var bluePrev = PufferfishDuels.state(blue);
         PufferfishDuels.setState(red, new PufferfishDuelState(id, PufferfishDuelState.CORNER_RED, blue.getUUID(),
-                mode.ordinal(), lethal, COUNTDOWN_TICKS, 0, redPrev.nextRewardGameTime()));
+                mode.ordinal(), lethal, COUNTDOWN_TICKS, 0, redPrev.nextRewardGameTime(), 0.0F));
         PufferfishDuels.setState(blue, new PufferfishDuelState(id, PufferfishDuelState.CORNER_BLUE, red.getUUID(),
-                mode.ordinal(), lethal, COUNTDOWN_TICKS, 0, bluePrev.nextRewardGameTime()));
+                mode.ordinal(), lethal, COUNTDOWN_TICKS, 0, bluePrev.nextRewardGameTime(), 0.0F));
         if (red.isLeashed()) red.dropLeash(true, true);
         if (blue.isLeashed()) blue.dropLeash(true, true);
 
@@ -240,16 +259,15 @@ public final class PufferfishDuelManager {
                 loser.setPuffState(0);
                 level.sendParticles(ParticleTypes.CRIT, loser.getX(), loser.getY() + loser.getBbHeight() + 0.15, loser.getZ(),
                         10, 0.25, 0.15, 0.25, 0.04);
-                PENDING_RESTORES.computeIfAbsent(level, ignored -> new HashMap<>()).put(loser.getUUID(), loserRestore);
                 var loserPrev = PufferfishDuels.state(loser);
                 PufferfishDuels.setState(loser, new PufferfishDuelState(null, 0, null, 0, false, 0, STUN_TICKS,
-                        Math.max(loserPrev.nextRewardGameTime(), now + rewardCooldown)));
+                        Math.max(loserPrev.nextRewardGameTime(), now + rewardCooldown), loserRestore));
             } else {
                 clearMembership(loser);
             }
             var winnerPrev = PufferfishDuels.state(winner);
             PufferfishDuels.setState(winner, new PufferfishDuelState(null, 0, null, 0, false, 0, 0,
-                    Math.max(winnerPrev.nextRewardGameTime(), now + rewardCooldown)));
+                    Math.max(winnerPrev.nextRewardGameTime(), now + rewardCooldown), 0.0F));
 
             broadcastNearby(level, match.center, Component.translatable("message.pufferfish_please.duel_winner",
                     winner.getDisplayName(), loser.getDisplayName()));
@@ -284,13 +302,10 @@ public final class PufferfishDuelManager {
         return true;
     }
 
-    /// Restores saved health once a defeated fish finishes its dizzy stun window.
-    static void completeStunRestore(ServerLevel level, Pufferfish fish) {
-        @Nullable var map = PENDING_RESTORES.get(level);
-        if (map == null) return;
-        @Nullable Float health = map.remove(fish.getUUID());
-        if (health != null && fish.isAlive()) {
-            fish.setHealth(Math.max(1.0F, Math.min(fish.getMaxHealth(), health)));
+    /// Restores saved pre-match health from entity duel state once a defeated fish finishes dizziness.
+    static void completeStunRestore(Pufferfish fish, float restoreHealth) {
+        if (restoreHealth > 0.0F && fish.isAlive()) {
+            fish.setHealth(Math.max(1.0F, Math.min(fish.getMaxHealth(), restoreHealth)));
         }
     }
 
@@ -308,7 +323,7 @@ public final class PufferfishDuelManager {
     private static void clearMembership(@Nullable Pufferfish fish) {
         if (fish == null) return;
         var prev = PufferfishDuels.state(fish);
-        PufferfishDuels.setState(fish, new PufferfishDuelState(null, 0, null, 0, false, 0, 0, prev.nextRewardGameTime()));
+        PufferfishDuels.setState(fish, new PufferfishDuelState(null, 0, null, 0, false, 0, 0, prev.nextRewardGameTime(), 0.0F));
     }
 
     /// Keeps both fighters facing each other roughly four blocks apart during the pre-match countdown.
@@ -332,9 +347,9 @@ public final class PufferfishDuelManager {
         var rp = PufferfishDuels.state(red);
         var bp = PufferfishDuels.state(blue);
         PufferfishDuels.setState(red, new PufferfishDuelState(match.id, PufferfishDuelState.CORNER_RED, blue.getUUID(),
-                match.mode.ordinal(), match.lethal, match.countdownTicks, 0, rp.nextRewardGameTime()));
+                match.mode.ordinal(), match.lethal, match.countdownTicks, 0, rp.nextRewardGameTime(), 0.0F));
         PufferfishDuels.setState(blue, new PufferfishDuelState(match.id, PufferfishDuelState.CORNER_BLUE, red.getUUID(),
-                match.mode.ordinal(), match.lethal, match.countdownTicks, 0, bp.nextRewardGameTime()));
+                match.mode.ordinal(), match.lethal, match.countdownTicks, 0, bp.nextRewardGameTime(), 0.0F));
     }
 
     /// Checks whether a fighter stepped outside the sumo ring cylinder or left the water.

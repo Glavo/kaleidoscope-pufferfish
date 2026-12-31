@@ -6,12 +6,15 @@ package org.glavo.mcmod.pufferfish.duel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.animal.Pufferfish;
+import net.neoforged.neoforge.common.NeoForgeMod;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
+import net.neoforged.neoforge.event.entity.living.MobEffectEvent;
 import net.neoforged.neoforge.event.tick.EntityTickEvent;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
 import org.jetbrains.annotations.NotNullByDefault;
@@ -113,7 +116,8 @@ public final class PufferfishDuels {
         }
         var current = fish.getExistingDataOrNull(org.glavo.mcmod.pufferfish.PufferfishPlease.DUEL_STATE);
         if (current != null && current.isDueling() && PufferfishDuelManager.match(server, current.matchId()) == null) {
-            setState(fish, new PufferfishDuelState(null, 0, null, 0, false, 0, 0, current.nextRewardGameTime()));
+            setState(fish, new PufferfishDuelState(null, 0, null, 0, false, 0, 0,
+                    current.nextRewardGameTime(), current.restoreHealth()));
         }
     }
 
@@ -136,10 +140,12 @@ public final class PufferfishDuels {
                 server.sendParticles(ParticleTypes.CRIT, fish.getX(), fish.getY() + fish.getBbHeight() + 0.15, fish.getZ(),
                         2, 0.2, 0.1, 0.2, 0.02);
             }
+            float pendingRestore = nextStun == 0 ? 0.0F : current.restoreHealth();
             setState(fish, new PufferfishDuelState(current.matchId(), current.corner(), current.opponentId(),
-                    current.mode(), current.lethal(), current.countdownTicks(), nextStun, current.nextRewardGameTime()));
+                    current.mode(), current.lethal(), current.countdownTicks(), nextStun,
+                    current.nextRewardGameTime(), pendingRestore));
             if (nextStun == 0) {
-                PufferfishDuelManager.completeStunRestore(server, fish);
+                PufferfishDuelManager.completeStunRestore(fish, current.restoreHealth());
             }
         }
         if (fish.tickCount % 40 == 0 && fish.isInWater()) {
@@ -160,14 +166,33 @@ public final class PufferfishDuels {
         }
     }
 
-    /// Clamps lethal hits in sparring matches and scales sumo damage down while keeping knockback intact.
+    /// Blocks harmful status effects from landing on defeated fighters during post-match stun recovery.
+    public static void onEffectApplicable(MobEffectEvent.Applicable event) {
+        if (!(event.getEntity() instanceof Pufferfish fish) || fish.level().isClientSide()) return;
+        @Nullable var instance = event.getEffectInstance();
+        if (instance != null && state(fish).isStunned() && !instance.getEffect().value().isBeneficial()) {
+            event.setResult(MobEffectEvent.Applicable.Result.DO_NOT_APPLY);
+        }
+    }
+
+    /// Clamps lethal direct hits and active duel DoTs in sparring matches, and scales sumo damage down.
     public static void onDamagePre(LivingDamageEvent.Pre event) {
         if (!(event.getEntity() instanceof Pufferfish victim) || !(victim.level() instanceof ServerLevel server)) return;
-        @Nullable var attacker = event.getSource().getEntity() instanceof Pufferfish p ? p : null;
-        if (attacker == null || !areOpponents(attacker, victim)) return;
         var current = state(victim);
+        if (!current.isFighting()) return;
         @Nullable var match = PufferfishDuelManager.match(server, current.matchId());
         if (match == null || match.finished) return;
+
+        var source = event.getSource();
+        @Nullable Pufferfish winner = null;
+        if (source.getEntity() instanceof Pufferfish attacker && areOpponents(attacker, victim)) {
+            winner = attacker;
+        } else if (source.getEntity() == null
+                && (source.is(DamageTypes.WITHER) || source.is(NeoForgeMod.POISON_DAMAGE) || source.is(DamageTypes.MAGIC))) {
+            @Nullable var opp = opponent(victim);
+            if (opp != null && opp.isAlive()) winner = opp;
+        }
+        if (winner == null) return;
 
         float damage = event.getNewDamage();
         if (match.mode == PufferfishDuelMode.SUMO) {
@@ -179,7 +204,7 @@ public final class PufferfishDuels {
         if (!match.lethal && victim.getHealth() - damage <= 1.0F) {
             event.setNewDamage(0.0F);
             victim.setHealth(1.0F);
-            PufferfishDuelManager.finish(server, match, attacker, victim, false);
+            PufferfishDuelManager.finish(server, match, winner, victim, false);
         }
     }
 

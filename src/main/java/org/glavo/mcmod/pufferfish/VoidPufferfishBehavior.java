@@ -80,6 +80,18 @@ public final class VoidPufferfishBehavior {
     /// Static hooks only.
     private VoidPufferfishBehavior() {}
 
+    /// Drops active breath clouds belonging to an unloaded server level.
+    public static void clearLevel(ServerLevel level) {
+        RIFTS.remove(level);
+    }
+
+    /// Clears all static anchor, breath-cloud and dodge caches on server stop.
+    public static void clearAll() {
+        ANCHORS.clear();
+        RIFTS.clear();
+        NEXT_DODGE.clear();
+    }
+
     /// Registers passive protections and server ticks.
     public static void register() {
         NeoForge.EVENT_BUS.addListener(VoidPufferfishBehavior::protect);
@@ -439,7 +451,8 @@ public final class VoidPufferfishBehavior {
         double closest = Double.POSITIVE_INFINITY;
         var from = start.add(0, player.getBbHeight() * 0.5, 0);
         var to = end.add(0, player.getBbHeight() * 0.5, 0);
-        for (var mob : level.getEntitiesOfClass(LivingEntity.class, new AABB(from, to).inflate(1), e -> hostile(e, player))) {
+        for (var mob : level.getEntitiesOfClass(LivingEntity.class, new AABB(from, to).inflate(1),
+                e -> e != struck && hostile(e, player))) {
             var box = mob.getBoundingBox().inflate(0.35);
             if (!box.contains(from) && box.clip(from, to).isEmpty()) continue;
             double distance = mob.distanceToSqr(start);

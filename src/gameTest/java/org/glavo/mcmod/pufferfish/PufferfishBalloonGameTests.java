@@ -185,8 +185,8 @@ public final class PufferfishBalloonGameTests {
         helper.succeed();
     }
 
-    /// Pumping repairs damaged envelopes, raises pressure up to 4, and bursts safely at 5 sparing cats and live fish.
-    @GameTest(template = "chariot_arena")
+    /// Pumping repairs damaged envelopes, respects rebound cooldown, raises pressure 1..4, and bursts safely at 5.
+    @GameTest(template = "chariot_arena", timeoutTicks = 80)
     public static void balloonPumpRepairOverpressureAndSafeBurst(GameTestHelper helper) {
         var level = helper.getLevel();
         var balloon = spawnBalloon(helper, 8.5, 2.0, 12.5);
@@ -203,37 +203,45 @@ public final class PufferfishBalloonGameTests {
         helper.assertTrue(balloon.balloonFish().getDamageValue() < fish.getDamageValue() && balloon.pressure() == 0,
                 "Pump did not repair damaged balloon envelope");
 
-        // Fresh full envelope pumps through pressure 1..4 and bursts on the 5th pump.
+        // Fresh full envelope rejects immediate spam within REBOUND_TICKS, then pumps through 1..4 and bursts on 5th stroke.
         balloon.setBalloonFish(new ItemStack(Items.PUFFERFISH));
+        balloon.interact(player, InteractionHand.MAIN_HAND);
+        helper.assertTrue(balloon.pressure() == 0, "Pump bypassed REBOUND_TICKS cooldown");
+
         for (int expected = 1; expected <= 4; expected++) {
-            balloon.interact(player, InteractionHand.MAIN_HAND);
-            helper.assertTrue(balloon.pressure() == expected, "Expected overpressure " + expected);
+            int targetPressure = expected;
+            helper.runAfterDelay(expected * 9L, () -> {
+                balloon.interact(player, InteractionHand.MAIN_HAND);
+                helper.assertTrue(balloon.pressure() == targetPressure, "Expected overpressure " + targetPressure);
+            });
         }
 
-        var cat = EntityType.CAT.create(level);
-        var liveFish = EntityType.PUFFERFISH.create(level);
-        var zombie = new Zombie(level);
-        helper.assertTrue(cat != null && liveFish != null, "Failed to spawn burst test entities");
-        cat.setPos(balloon.position().add(1.0, 2.0, 0.0));
-        liveFish.setPos(balloon.position().add(-1.0, 2.0, 0.0));
-        zombie.setPos(balloon.position().add(0.0, 2.5, 1.0));
-        level.addFreshEntity(cat);
-        level.addFreshEntity(liveFish);
-        level.addFreshEntity(zombie);
-        float catHealth = cat.getHealth();
-        float fishHealth = liveFish.getHealth();
+        helper.runAfterDelay(45L, () -> {
+            var cat = EntityType.CAT.create(level);
+            var liveFish = EntityType.PUFFERFISH.create(level);
+            var zombie = new Zombie(level);
+            helper.assertTrue(cat != null && liveFish != null, "Failed to spawn burst test entities");
+            cat.setPos(balloon.position().add(1.0, 2.0, 0.0));
+            liveFish.setPos(balloon.position().add(-1.0, 2.0, 0.0));
+            zombie.setPos(balloon.position().add(0.0, 2.5, 1.0));
+            level.addFreshEntity(cat);
+            level.addFreshEntity(liveFish);
+            level.addFreshEntity(zombie);
+            float catHealth = cat.getHealth();
+            float fishHealth = liveFish.getHealth();
 
-        balloon.interact(player, InteractionHand.MAIN_HAND);
-        helper.assertTrue(!balloon.specs().equipped(), "5th pump did not burst the balloon");
-        helper.assertTrue(cat.getHealth() == catHealth && liveFish.getHealth() == fishHealth,
-                "Balloon burst harmed a cat or live pufferfish");
-        helper.assertTrue(zombie.getHealth() < zombie.getMaxHealth(), "Balloon burst did not damage nearby hostile mob");
+            balloon.interact(player, InteractionHand.MAIN_HAND);
+            helper.assertTrue(!balloon.specs().equipped(), "5th pump did not burst the balloon");
+            helper.assertTrue(cat.getHealth() == catHealth && liveFish.getHealth() == fishHealth,
+                    "Balloon burst harmed a cat or live pufferfish");
+            helper.assertTrue(zombie.getHealth() < zombie.getMaxHealth(), "Balloon burst did not damage nearby hostile mob");
 
-        cat.discard();
-        liveFish.discard();
-        zombie.discard();
-        balloon.discard();
-        helper.succeed();
+            cat.discard();
+            liveFish.discard();
+            zombie.discard();
+            balloon.discard();
+            helper.succeed();
+        });
     }
 
     /// Rain pufferfish shelter protects passengers riding under an inflated balloon umbrella.

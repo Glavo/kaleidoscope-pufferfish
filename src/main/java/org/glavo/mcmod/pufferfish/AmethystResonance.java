@@ -68,6 +68,20 @@ public final class AmethystResonance {
     /// Static resonance utility class.
     private AmethystResonance() {}
 
+    /// Drops scheduled relays and cooldown tables for an unloaded server level.
+    public static void clearLevel(ServerLevel level) {
+        POS_COOLDOWNS.remove(level);
+        ENTITY_COOLDOWNS.remove(level);
+        QUEUE.remove(level);
+    }
+
+    /// Clears all resonance queues and cooldown maps on server stop.
+    public static void clearAll() {
+        POS_COOLDOWNS.clear();
+        ENTITY_COOLDOWNS.clear();
+        QUEUE.clear();
+    }
+
     /// Triggers an amethyst sonic resonance starting at hop 0 with a fresh visited set.
     public static boolean trigger(ServerLevel level, BlockPos origin, @Nullable Entity source) {
         return trigger(level, origin, source, 0, new HashSet<>(), null);

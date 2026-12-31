@@ -134,13 +134,15 @@ public final class PufferfishDuelGoal extends Goal {
         if (wall.getType() == HitResult.Type.MISS && (bounds.contains(start) || bounds.clip(start, end).isPresent())) {
             float damage = Math.max(1.5F, 2.5F * (float) genes.body().weaponDamageMultiplier());
             if (target.hurt(fish.damageSources().mobAttack(fish), damage)) {
-                PufferfishCombat.applyPassiveEffect(stored, target, fish);
-                double baseKb = 0.55 + PufferfishGeneEffects.weaponKnockbackBonus(stored);
-                if (PufferfishDuels.isSumo(fish)) baseKb = Math.max(0.9, baseKb * 1.6);
-                target.knockback(baseKb, fish.getX() - target.getX(), fish.getZ() - target.getZ());
-                int volatileGrade = genes.traitGrade(PufferfishTrait.VOLATILE);
-                if (volatileGrade > 0 && fish.level() instanceof net.minecraft.server.level.ServerLevel server) {
-                    PufferfishGeneEffects.volatileBurst(server, target.blockPosition(), fish, volatileGrade);
+                if (!PufferfishDuels.state(target).isStunned()) {
+                    PufferfishCombat.applyPassiveEffect(stored, target, fish);
+                    double baseKb = 0.55 + PufferfishGeneEffects.weaponKnockbackBonus(stored);
+                    if (PufferfishDuels.isSumo(fish)) baseKb = Math.max(0.9, baseKb * 1.6);
+                    target.knockback(baseKb, fish.getX() - target.getX(), fish.getZ() - target.getZ());
+                    int volatileGrade = genes.traitGrade(PufferfishTrait.VOLATILE);
+                    if (volatileGrade > 0 && fish.level() instanceof net.minecraft.server.level.ServerLevel server) {
+                        PufferfishGeneEffects.volatileBurst(server, target.blockPosition(), fish, volatileGrade);
+                    }
                 }
                 fish.playSound(SoundEvents.PUFFER_FISH_STING, 0.9F, 1.1F);
             }

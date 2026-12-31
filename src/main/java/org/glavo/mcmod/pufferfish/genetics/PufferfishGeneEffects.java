@@ -80,6 +80,11 @@ public final class PufferfishGeneEffects {
     /// Static gene effects dispatcher.
     private PufferfishGeneEffects() {}
 
+    /// Clears cached volatile retaliation cooldowns on server stop.
+    public static void clearAll() {
+        VOLATILE_RETALIATION_COOLDOWNS.clear();
+    }
+
     /// Applies body and functional trait attribute modifiers to pufferfish weapons and headgear.
     public static void attributes(ItemAttributeModifierEvent event) {
         var stack = event.getItemStack();

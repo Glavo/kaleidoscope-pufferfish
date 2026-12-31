@@ -24,7 +24,8 @@ public record PufferfishDuelState(
         boolean lethal,
         int countdownTicks,
         int stunTicks,
-        long nextRewardGameTime
+        long nextRewardGameTime,
+        float restoreHealth
 ) {
     /// Corner constant representing no active duel side.
     public static final int CORNER_NONE = 0;
@@ -35,9 +36,9 @@ public record PufferfishDuelState(
 
     /// Idle non-dueling state.
     public static final PufferfishDuelState DEFAULT =
-            new PufferfishDuelState(null, CORNER_NONE, null, 0, false, 0, 0, 0L);
+            new PufferfishDuelState(null, CORNER_NONE, null, 0, false, 0, 0, 0L, 0.0F);
 
-    /// Persistent codec keeping reward cooldown safe across ticks while match IDs are cleaned up on reload.
+    /// Persistent codec keeping reward cooldown and pending stun restore health safe across reloads.
     public static final Codec<PufferfishDuelState> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             UUIDUtil.CODEC.optionalFieldOf("match_id").forGetter(state -> Optional.ofNullable(state.matchId)),
             Codec.INT.optionalFieldOf("corner", 0).forGetter(PufferfishDuelState::corner),
@@ -46,10 +47,11 @@ public record PufferfishDuelState(
             Codec.BOOL.optionalFieldOf("lethal", false).forGetter(PufferfishDuelState::lethal),
             Codec.INT.optionalFieldOf("countdown_ticks", 0).forGetter(PufferfishDuelState::countdownTicks),
             Codec.INT.optionalFieldOf("stun_ticks", 0).forGetter(PufferfishDuelState::stunTicks),
-            Codec.LONG.optionalFieldOf("next_reward_time", 0L).forGetter(PufferfishDuelState::nextRewardGameTime)
-    ).apply(instance, (matchId, corner, opponentId, mode, lethal, countdown, stun, nextReward) ->
+            Codec.LONG.optionalFieldOf("next_reward_time", 0L).forGetter(PufferfishDuelState::nextRewardGameTime),
+            Codec.FLOAT.optionalFieldOf("restore_health", 0.0F).forGetter(PufferfishDuelState::restoreHealth)
+    ).apply(instance, (matchId, corner, opponentId, mode, lethal, countdown, stun, nextReward, restoreHealth) ->
             new PufferfishDuelState(matchId.orElse(null), corner, opponentId.orElse(null),
-                    mode, lethal, countdown, stun, nextReward)));
+                    mode, lethal, countdown, stun, nextReward, restoreHealth)));
 
     /// Network stream codec synchronizing duel corner, timers and stun visuals to clients.
     public static final StreamCodec<ByteBuf, PufferfishDuelState> STREAM_CODEC = StreamCodec.of(
@@ -62,6 +64,7 @@ public record PufferfishDuelState(
                 ByteBufCodecs.VAR_INT.encode(buffer, state.countdownTicks);
                 ByteBufCodecs.VAR_INT.encode(buffer, state.stunTicks);
                 ByteBufCodecs.VAR_LONG.encode(buffer, state.nextRewardGameTime);
+                ByteBufCodecs.FLOAT.encode(buffer, state.restoreHealth);
             },
             buffer -> new PufferfishDuelState(
                     ByteBufCodecs.optional(UUIDUtil.STREAM_CODEC).decode(buffer).orElse(null),
@@ -71,23 +74,25 @@ public record PufferfishDuelState(
                     ByteBufCodecs.BOOL.decode(buffer),
                     ByteBufCodecs.VAR_INT.decode(buffer),
                     ByteBufCodecs.VAR_INT.decode(buffer),
-                    ByteBufCodecs.VAR_LONG.decode(buffer)
+                    ByteBufCodecs.VAR_LONG.decode(buffer),
+                    ByteBufCodecs.FLOAT.decode(buffer)
             )
     );
 
-    /// Sanitizes corner, mode and timer fields.
+    /// Sanitizes corner, mode, timer and restore-health fields.
     public PufferfishDuelState {
         corner = Math.max(0, Math.min(2, corner));
         mode = mode == PufferfishDuelMode.SUMO.ordinal() ? mode : 0;
         countdownTicks = Math.max(0, countdownTicks);
         stunTicks = Math.max(0, stunTicks);
         nextRewardGameTime = Math.max(0L, nextRewardGameTime);
+        restoreHealth = Float.isFinite(restoreHealth) && restoreHealth >= 0.0F ? restoreHealth : 0.0F;
     }
 
-    /// Returns whether all membership and timer fields are empty.
+    /// Returns whether all membership, timer and cooldown fields are empty.
     public boolean isEmpty() {
         return matchId == null && corner == CORNER_NONE && opponentId == null
-                && stunTicks == 0 && nextRewardGameTime == 0L;
+                && stunTicks == 0 && nextRewardGameTime == 0L && restoreHealth == 0.0F;
     }
 
     /// Returns whether this pufferfish currently belongs to an active duel match.

@@ -702,7 +702,7 @@ public final class PufferfishBreeding {
         for (var trait : PufferfishTrait.values()) weights.put(trait, 1);
         var biome = level.getBiome(pos);
         String biomeName = biome.unwrapKey().map(k -> k.location().getPath()).orElse("");
-        if (biomeName.equals("mirror_sea") || biomeName.equals("starlight_sea")) {
+        if (biomeName.equals("mirror_sea") || biomeName.equals("starlight_pelagia")) {
             weights.merge(PufferfishTrait.BUOYANT, 3, Integer::sum);
             weights.merge(PufferfishTrait.LUMINOUS, 3, Integer::sum);
             weights.merge(PufferfishTrait.LUCKY, 2, Integer::sum);

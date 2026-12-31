@@ -289,8 +289,27 @@ public class PufferfishPlease {
         NeoForge.EVENT_BUS.addListener(org.glavo.mcmod.pufferfish.duel.PufferfishDuels::onLevelTick);
         NeoForge.EVENT_BUS.addListener(org.glavo.mcmod.pufferfish.duel.PufferfishDuels::onEntityTick);
         NeoForge.EVENT_BUS.addListener(org.glavo.mcmod.pufferfish.duel.PufferfishDuels::onIncomingDamage);
+        NeoForge.EVENT_BUS.addListener(org.glavo.mcmod.pufferfish.duel.PufferfishDuels::onEffectApplicable);
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, org.glavo.mcmod.pufferfish.duel.PufferfishDuels::onDamagePre);
         NeoForge.EVENT_BUS.addListener(org.glavo.mcmod.pufferfish.duel.PufferfishDuels::onDamagePost);
+        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.level.LevelEvent.Unload event) -> {
+            if (event.getLevel() instanceof net.minecraft.server.level.ServerLevel server) {
+                org.glavo.mcmod.pufferfish.duel.PufferfishDuelManager.clearLevel(server);
+                VoidPufferfishBehavior.clearLevel(server);
+                RedstonePufferfishBehavior.clearLevel(server);
+                AmethystResonance.clearLevel(server);
+                org.glavo.mcmod.pufferfish.shoal.ShoalGate.clearLevel(server);
+            }
+        });
+        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.server.ServerStoppingEvent event) -> {
+            org.glavo.mcmod.pufferfish.duel.PufferfishDuelManager.clearAll();
+            VoidPufferfishBehavior.clearAll();
+            RedstonePufferfishBehavior.clearAll();
+            AmethystResonance.clearAll();
+            org.glavo.mcmod.pufferfish.umbrella.PufferfishUmbrellaCombat.clearAll();
+            org.glavo.mcmod.pufferfish.genetics.PufferfishGeneEffects.clearAll();
+            org.glavo.mcmod.pufferfish.shoal.ShoalGate.clearAll();
+        });
         NeoForge.EVENT_BUS.addListener(org.glavo.mcmod.pufferfish.genetics.PufferfishGeneEffects::attributes);
         NeoForge.EVENT_BUS.addListener(org.glavo.mcmod.pufferfish.genetics.PufferfishGeneEffects::tickPlayer);
         NeoForge.EVENT_BUS.addListener(org.glavo.mcmod.pufferfish.genetics.PufferfishGeneEffects::tickMob);

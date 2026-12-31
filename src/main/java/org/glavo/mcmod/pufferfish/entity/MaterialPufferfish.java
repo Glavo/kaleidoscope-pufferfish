@@ -404,6 +404,10 @@ public final class MaterialPufferfish extends Pufferfish {
         if (level().isClientSide || !isAlive() || !readyToAttack() || !canFight(target) || !hasLineOfSight(target)) return false;
         attackCooldown = cooldown;
         if (target.hurt(attackDamageSource(), (float) getAttributeValue(Attributes.ATTACK_DAMAGE))) {
+            // Skip follow-up debuffs and waves if a sparring hit already ended the duel and stunned the loser.
+            if (target instanceof Pufferfish fish && org.glavo.mcmod.pufferfish.duel.PufferfishDuels.state(fish).isStunned()) {
+                return true;
+            }
             applyAttackEffect(target);
             if (kind() == PufferfishMobConfig.Kind.AMETHYST && getPuffState() > 0 && level() instanceof ServerLevel server) {
                 org.glavo.mcmod.pufferfish.AmethystResonance.trigger(server, blockPosition(), this);
@@ -438,6 +442,9 @@ public final class MaterialPufferfish extends Pufferfish {
         for (var target : level().getEntitiesOfClass(LivingEntity.class, getBoundingBox().inflate(3), this::canFight)) {
             if (distanceToSqr(target) <= 9 && hasLineOfSight(target)
                     && target.hurt(attackDamageSource(), (float) getAttributeValue(Attributes.ATTACK_DAMAGE))) {
+                if (target instanceof Pufferfish fish && org.glavo.mcmod.pufferfish.duel.PufferfishDuels.state(fish).isStunned()) {
+                    continue;
+                }
                 applyAttackEffect(target);
                 target.knockback(0.6, getX() - target.getX(), getZ() - target.getZ());
             }

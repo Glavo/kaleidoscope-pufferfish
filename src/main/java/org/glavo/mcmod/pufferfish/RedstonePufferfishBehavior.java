@@ -30,10 +30,22 @@ import org.joml.Vector3f;
 public final class RedstonePufferfishBehavior {
     /// Dust particle color matching redstone wire glow.
     public static final DustParticleOptions REDSTONE_DUST = new DustParticleOptions(new Vector3f(1.0F, 0.15F, 0.08F), 1.0F);
-    /// Active 20-tick skin pressure pulses keyed by level and block position.
-    private static final Map<Level, Map<BlockPos, Long>> SKIN_PULSES = new WeakHashMap<>();
+    /// Active 20-tick skin pressure pulses keyed by server level and block position.
+    private static final Map<ServerLevel, Map<BlockPos, Long>> SKIN_PULSES = new WeakHashMap<>();
     /// Temporarily powered rails and redstone lamps energized by passing redstone chariot wheels.
     private static final Map<ServerLevel, Map<BlockPos, Long>> TRACK_PULSES = new WeakHashMap<>();
+
+    /// Drops cached skin and track pulse entries for an unloaded server level.
+    public static void clearLevel(ServerLevel level) {
+        SKIN_PULSES.remove(level);
+        TRACK_PULSES.remove(level);
+    }
+
+    /// Clears all cached redstone pulse tables on server stop.
+    public static void clearAll() {
+        SKIN_PULSES.clear();
+        TRACK_PULSES.clear();
+    }
 
     /// Static redstone helper class.
     private RedstonePufferfishBehavior() {}
@@ -61,27 +73,25 @@ public final class RedstonePufferfishBehavior {
 
     /// Triggers a 20-tick power-15 pulse from a stepped-on redstone pufferfish skin.
     public static void pulseSkin(Level level, BlockPos pos) {
-        if (level.isClientSide) return;
+        if (!(level instanceof ServerLevel server)) return;
         var immutable = pos.immutable();
-        var pulses = SKIN_PULSES.computeIfAbsent(level, ignored -> new HashMap<>());
+        var pulses = SKIN_PULSES.computeIfAbsent(server, ignored -> new HashMap<>());
         boolean already = pulses.containsKey(immutable);
-        pulses.put(immutable, level.getGameTime() + 20L);
+        pulses.put(immutable, server.getGameTime() + 20L);
         if (!already) {
-            notifyAround(level, immutable);
+            notifyAround(server, immutable);
         }
-        if (level instanceof ServerLevel server) {
-            server.sendParticles(REDSTONE_DUST, immutable.getX() + 0.5, immutable.getY() + 0.2, immutable.getZ() + 0.5,
-                    4, 0.25, 0.08, 0.25, 0.02);
-        }
+        server.sendParticles(REDSTONE_DUST, immutable.getX() + 0.5, immutable.getY() + 0.2, immutable.getZ() + 0.5,
+                4, 0.25, 0.08, 0.25, 0.02);
     }
 
     /// Returns the active pulse strength for a redstone skin block at the supplied position.
     public static int skinPower(BlockGetter getter, BlockPos pos) {
-        if (!(getter instanceof Level level)) return 0;
-        @Nullable var pulses = SKIN_PULSES.get(level);
+        if (!(getter instanceof ServerLevel server)) return 0;
+        @Nullable var pulses = SKIN_PULSES.get(server);
         if (pulses == null) return 0;
         @Nullable Long expiry = pulses.get(pos);
-        return expiry != null && expiry > level.getGameTime() ? 15 : 0;
+        return expiry != null && expiry > server.getGameTime() ? 15 : 0;
     }
 
     /// Emits redstone static sparks, light knockback, and brief neighbor updates when redstone gear retaliates.
@@ -109,27 +119,33 @@ public final class RedstonePufferfishBehavior {
                 for (int dy = -1; dy <= 0; dy++) {
                     var pos = center.offset(dx, dy, dz);
                     var state = server.getBlockState(pos);
+                    var immutable = pos.immutable();
                     if (state.is(Blocks.POWERED_RAIL)) {
                         if (!state.getValue(PoweredRailBlock.POWERED)) {
                             var powered = state.setValue(PoweredRailBlock.POWERED, true);
                             // Write through the chunk section or skip neighbor self-clear so the temporary pulse stays lit.
-                            var chunk = server.getChunkAt(pos);
-                            var section = chunk.getSection(chunk.getSectionIndex(pos.getY()));
-                            section.setBlockState(pos.getX() & 15, pos.getY() & 15, pos.getZ() & 15, powered);
+                            var chunk = server.getChunkAt(immutable);
+                            var section = chunk.getSection(chunk.getSectionIndex(immutable.getY()));
+                            section.setBlockState(immutable.getX() & 15, immutable.getY() & 15, immutable.getZ() & 15, powered);
                             chunk.setUnsaved(true);
-                            server.sendBlockUpdated(pos, state, powered, 2);
+                            server.sendBlockUpdated(immutable, state, powered, 2);
+                            map.put(immutable, expiry);
+                        } else if (map.containsKey(immutable)) {
+                            map.put(immutable, expiry);
                         }
-                        map.put(pos.immutable(), expiry);
                     } else if (state.is(Blocks.REDSTONE_LAMP)) {
                         if (!state.getValue(RedstoneLampBlock.LIT)) {
                             var lit = state.setValue(RedstoneLampBlock.LIT, true);
-                            var chunk = server.getChunkAt(pos);
-                            var section = chunk.getSection(chunk.getSectionIndex(pos.getY()));
-                            section.setBlockState(pos.getX() & 15, pos.getY() & 15, pos.getZ() & 15, lit);
+                            var chunk = server.getChunkAt(immutable);
+                            var section = chunk.getSection(chunk.getSectionIndex(immutable.getY()));
+                            section.setBlockState(immutable.getX() & 15, immutable.getY() & 15, immutable.getZ() & 15, lit);
                             chunk.setUnsaved(true);
-                            server.sendBlockUpdated(pos, state, lit, 2);
+                            server.sendBlockUpdated(immutable, state, lit, 2);
+                            server.getChunkSource().getLightEngine().checkBlock(immutable);
+                            map.put(immutable, expiry);
+                        } else if (map.containsKey(immutable)) {
+                            map.put(immutable, expiry);
                         }
-                        map.put(pos.immutable(), expiry);
                     }
                 }
             }
@@ -148,6 +164,7 @@ public final class RedstonePufferfishBehavior {
                     if (entry.getValue() <= now) {
                         var pos = entry.getKey();
                         iter.remove();
+                        if (!level.hasChunkAt(pos)) continue;
                         notifyAround(level, pos);
                     }
                 }

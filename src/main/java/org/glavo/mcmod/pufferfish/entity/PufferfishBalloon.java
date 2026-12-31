@@ -99,6 +99,9 @@ public final class PufferfishBalloon extends VehicleEntity implements Leashable 
     /// Synchronized valve state (-1 descending, 0 hovering, 1 ascending).
     private static final EntityDataAccessor<Integer> VALVE_STATE =
             SynchedEntityData.defineId(PufferfishBalloon.class, EntityDataSerializers.INT);
+    /// Synchronized thermal updraft flag enabling client prediction above Nether heat sources.
+    private static final EntityDataAccessor<Boolean> OVER_THERMAL_HEAT =
+            SynchedEntityData.defineId(PufferfishBalloon.class, EntityDataSerializers.BOOLEAN);
 
     /// Cached specifications derived from the currently equipped envelope.
     private BalloonSpecs specs = BalloonSpecs.EMPTY;
@@ -148,8 +151,8 @@ public final class PufferfishBalloon extends VehicleEntity implements Leashable 
     private boolean inputDescend;
     /// Cooldown preventing heavy-balloon groan spam when holding Space on land.
     private int heavyGroanCooldown;
-    /// Cached thermal lift check result updated periodically on the server or client.
-    private boolean overThermalHeat;
+    /// Game time of the last accepted manual pump stroke against this balloon.
+    private long lastPumpTick = Long.MIN_VALUE;
 
     /// Constructs a pufferfish balloon entity.
     public PufferfishBalloon(EntityType<? extends PufferfishBalloon> type, Level level) {
@@ -163,6 +166,7 @@ public final class PufferfishBalloon extends VehicleEntity implements Leashable 
         builder.define(BALLOON_FISH, ItemStack.EMPTY);
         builder.define(PRESSURE, 0);
         builder.define(VALVE_STATE, 0);
+        builder.define(OVER_THERMAL_HEAT, false);
     }
 
     /// Returns a defensive copy of the equipped pufferfish envelope.
@@ -442,13 +446,26 @@ public final class PufferfishBalloon extends VehicleEntity implements Leashable 
         return InteractionResult.sidedSuccess(level().isClientSide);
     }
 
-    /// Inflates a damaged envelope, raises turbo pressure, or triggers a high-altitude burst at level 5.
+    /// Inflates a damaged envelope, raises turbo pressure, or triggers a high-altitude burst at the gene-adjusted cap.
     private void pumpBalloon(ServerLevel server, Player player, InteractionHand hand, ItemStack pump) {
         var fish = balloonFish();
         if (fish.isEmpty()) return;
+        long now = server.getGameTime();
+        if (lastPumpTick != Long.MIN_VALUE && now - lastPumpTick < PufferfishPumpBlockEntity.REBOUND_TICKS) {
+            return;
+        }
+        lastPumpTick = now;
         if (PufferfishPumpItem.canInflate(fish)) {
             int maxDamage = fish.getMaxDamage();
             int restore = (maxDamage + 9) / 10;
+            if (org.glavo.mcmod.pufferfish.genetics.PufferfishGenes.hasTrait(fish,
+                    org.glavo.mcmod.pufferfish.genetics.PufferfishTrait.VOLATILE)) {
+                restore *= 2;
+            }
+            int thick = org.glavo.mcmod.pufferfish.genetics.PufferfishGenes.traitGrade(fish,
+                    org.glavo.mcmod.pufferfish.genetics.PufferfishTrait.THICK_SKINNED);
+            if (thick == 2) restore = Math.max(1, (int) Math.round(restore * 0.70));
+            else if (thick == 1) restore = Math.max(1, (int) Math.round(restore * 0.80));
             fish.setDamageValue(Math.max(0, fish.getDamageValue() - restore));
             setBalloonFish(fish);
             setPressure(0);
@@ -458,9 +475,6 @@ public final class PufferfishBalloon extends VehicleEntity implements Leashable 
             if (player instanceof ServerPlayer serverPlayer) {
                 PufferfishAdvancements.INFLATE_PUFFERFISH.get().trigger(serverPlayer);
             }
-            if (!player.getAbilities().instabuild) {
-                pump.hurtAndBreak(1, server, player, item -> player.onEquippedItemBroken(item, LivingEntity.getSlotForHand(hand)));
-            }
             return;
         }
 
@@ -468,9 +482,6 @@ public final class PufferfishBalloon extends VehicleEntity implements Leashable 
         int burstLimit = org.glavo.mcmod.pufferfish.genetics.PufferfishGeneEffects.burstPressure(fish);
         if (next >= burstLimit && PufferfishBalloonConfig.value(PufferfishBalloonConfig.OVERPRESSURE_BURST_ENABLED)) {
             burstBalloon(server, player);
-            if (!player.getAbilities().instabuild) {
-                pump.hurtAndBreak(1, server, player, item -> player.onEquippedItemBroken(item, LivingEntity.getSlotForHand(hand)));
-            }
             return;
         }
         setPressure(Math.min(next, burstLimit - 1));
@@ -478,9 +489,6 @@ public final class PufferfishBalloon extends VehicleEntity implements Leashable 
                 0.85F, 0.85F + 0.14F * pressure());
         server.sendParticles(ParticleTypes.CLOUD, getX(), getY() + balloonCenterY(specs.visualScale()), getZ(),
                 8, 0.6, 0.4, 0.6, 0.06);
-        if (!player.getAbilities().instabuild) {
-            pump.hurtAndBreak(1, server, player, item -> player.onEquippedItemBroken(item, LivingEntity.getSlotForHand(hand)));
-        }
     }
 
     /// Triggers a nondestructive high-altitude envelope blowout, ejecting the fish near breakage.
@@ -498,6 +506,7 @@ public final class PufferfishBalloon extends VehicleEntity implements Leashable 
             }
         }
         var center = position().add(0.0, balloonCenterY(specs.visualScale()), 0.0);
+        var poison = specs.poison();
         setBalloonFish(ItemStack.EMPTY);
 
         server.gameEvent(this, GameEvent.EXPLODE, center);
@@ -505,8 +514,10 @@ public final class PufferfishBalloon extends VehicleEntity implements Leashable 
         server.sendParticles(ParticleTypes.EXPLOSION, center.x, center.y, center.z, 1, 0, 0, 0, 0);
         server.sendParticles(ParticleTypes.CLOUD, center.x, center.y, center.z, 32, 0.8, 0.6, 0.8, 0.18);
 
-        var damageSource = damageSources().explosion(this, actor != null ? actor : getControllingPassenger());
-        var poison = specs.poison();
+        @Nullable Player blame = actor instanceof Player p ? p
+                : (getControllingPassenger() instanceof Player pilot ? pilot : null);
+        var damageSource = PufferfishPumpBlockEntity.burstDamageSource(server, blame, center);
+        var effectSource = actor != null ? actor : this;
         for (var target : server.getEntitiesOfClass(LivingEntity.class, new AABB(center, center).inflate(BURST_RADIUS),
                 entity -> entity.isAlive() && !entity.isSpectator()
                         && !(entity instanceof Cat) && !(entity instanceof Pufferfish)
@@ -514,8 +525,12 @@ public final class PufferfishBalloon extends VehicleEntity implements Leashable 
             double dist = Math.sqrt(target.distanceToSqr(center));
             double strength = Math.max(0.0, 1.0 - dist / BURST_RADIUS);
             if (strength <= 0.0) continue;
-            if (target.hurt(damageSource, (float) (6.0 * strength)) && poison != null) {
-                poison.apply(target, actor != null ? actor : this, PufferfishCombat.STATUS_EFFECT_DURATION_TICKS);
+            if (target.hurt(damageSource, (float) (6.0 * strength))) {
+                if (PufferfishItems.isRadiant(fish)) {
+                    PufferfishCombat.applyPassiveEffect(fish, target, effectSource);
+                } else if (poison != null) {
+                    poison.apply(target, effectSource, PufferfishCombat.STATUS_EFFECT_DURATION_TICKS);
+                }
             }
             var push = target.position().subtract(center);
             if (push.lengthSqr() > 1.0E-5) {
@@ -624,7 +639,37 @@ public final class PufferfishBalloon extends VehicleEntity implements Leashable 
         this.lerpZ = z;
         this.lerpYRot = yRot;
         this.lerpXRot = xRot;
-        this.lerpSteps = 10;
+        this.lerpSteps = Math.max(1, steps);
+    }
+
+    /// Preserves pending X interpolation coordinate when partial packets arrive.
+    @Override
+    public double lerpTargetX() {
+        return lerpSteps > 0 ? lerpX : getX();
+    }
+
+    /// Preserves pending Y interpolation coordinate when partial packets arrive.
+    @Override
+    public double lerpTargetY() {
+        return lerpSteps > 0 ? lerpY : getY();
+    }
+
+    /// Preserves pending Z interpolation coordinate when partial packets arrive.
+    @Override
+    public double lerpTargetZ() {
+        return lerpSteps > 0 ? lerpZ : getZ();
+    }
+
+    /// Preserves pending yaw interpolation angle when partial packets arrive.
+    @Override
+    public float lerpTargetYRot() {
+        return lerpSteps > 0 ? (float) lerpYRot : getYRot();
+    }
+
+    /// Preserves pending pitch interpolation angle when partial packets arrive.
+    @Override
+    public float lerpTargetXRot() {
+        return lerpSteps > 0 ? (float) lerpXRot : getXRot();
     }
 
     @Override
@@ -656,7 +701,7 @@ public final class PufferfishBalloon extends VehicleEntity implements Leashable 
         }
 
         if (tickCount % 20 == 0) {
-            overThermalHeat = checkThermalHeat(server);
+            entityData.set(OVER_THERMAL_HEAT, checkThermalHeat(server));
             tryOxidizeCopper(server);
         }
 
@@ -862,7 +907,7 @@ public final class PufferfishBalloon extends VehicleEntity implements Leashable 
             // Standard buoyant pufferfish hot-air balloon.
             double speedMult = PufferfishBalloonConfig.value(PufferfishBalloonConfig.ASCEND_SPEED_MULTIPLIER);
             double pressureMult = 1.0 + 0.18 * pressure();
-            double thermalMult = specs.netherite() && overThermalHeat
+            double thermalMult = specs.netherite() && entityData.get(OVER_THERMAL_HEAT)
                     && PufferfishBalloonConfig.value(PufferfishBalloonConfig.NETHER_THERMAL_BONUS_ENABLED) ? 1.25 : 1.0;
             int maxAlt = specs.maxAltitude(level(), PufferfishBalloonConfig.value(PufferfishBalloonConfig.CEILING_OFFSET));
             double climbRate = specs.climbSpeed() * speedMult * pressureMult * thermalMult;
@@ -897,7 +942,7 @@ public final class PufferfishBalloon extends VehicleEntity implements Leashable 
         if (driven && !isLeashed()) {
             double hMult = PufferfishBalloonConfig.value(PufferfishBalloonConfig.SPEED_MULTIPLIER);
             double pressureMult = 1.0 + 0.10 * pressure();
-            double thermalMult = specs.netherite() && overThermalHeat
+            double thermalMult = specs.netherite() && entityData.get(OVER_THERMAL_HEAT)
                     && PufferfishBalloonConfig.value(PufferfishBalloonConfig.NETHER_THERMAL_BONUS_ENABLED) ? 1.25 : 1.0;
             double weatherMult = specs.radiant()
                     && PufferfishWeather.isActive(level(), PufferfishWeatherType.STARLIGHT_TIDE) ? 1.15 : 1.0;
@@ -1017,7 +1062,8 @@ public final class PufferfishBalloon extends VehicleEntity implements Leashable 
                         && !(entity instanceof Cat) && !(entity instanceof Pufferfish)
                         && (driver == null || (entity != driver && !driver.isAlliedTo(entity)
                         && !(entity instanceof TamableAnimal pet && pet.isTame() && driver.getUUID().equals(pet.getOwnerUUID())))))) {
-            target.hurt(damageSources().mobAttack(driver != null ? driver : target), (float) Math.min(10.0, speed * 32.0));
+            target.hurt(driver != null ? damageSources().mobAttack(driver) : damageSources().fallingBlock(this),
+                    (float) Math.min(10.0, speed * 32.0));
         }
     }
 
