@@ -90,8 +90,7 @@ public final class PufferfishFlailModel {
         if (PufferfishItems.isRadiant(stack) || PufferfishItems.isVoid(stack)) {
             pose.pushPose();
             pose.scale(0.8F * scale, -0.8F * scale, -0.8F * scale);
-            if (PufferfishItems.isVoid(stack)) VoidPufferfishVisuals.renderCentered(pose, buffers, overlay);
-            else RadiantPufferfishVisuals.renderCentered(pose, buffers, overlay);
+            PufferfishVisualOverlays.renderCentered(stack, pose, buffers, overlay);
             pose.popPose();
         }
     }

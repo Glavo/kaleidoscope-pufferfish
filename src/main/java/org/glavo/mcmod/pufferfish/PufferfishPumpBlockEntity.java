@@ -7,31 +7,22 @@ import org.jetbrains.annotations.Nullable;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.damagesource.DamageSource;
-import net.minecraft.world.damagesource.DamageTypes;
-import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.animal.Pufferfish;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.Explosion;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.gameevent.GameEvent;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /// Stores the complete inserted fish and preserves the pump item's metadata.
-public final class PufferfishPumpBlockEntity extends BlockEntity {
+public final class PufferfishPumpBlockEntity extends SyncingBlockEntity {
     public static final int REBOUND_TICKS = 8;
     public static final int BURST_PRESSURE = 5;
     private static final int RELEASE_DELAY = 40;
@@ -81,15 +72,7 @@ public final class PufferfishPumpBlockEntity extends BlockEntity {
         lastPress = time;
         level.blockEvent(worldPosition, getBlockState().getBlock(), 1, 0);
         if (PufferfishPumpItem.canInflate(fish)) {
-            int repair = (fish.getMaxDamage() + 9) / 10;
-            if (org.glavo.mcmod.pufferfish.genetics.PufferfishGenes.hasTrait(fish,
-                    org.glavo.mcmod.pufferfish.genetics.PufferfishTrait.VOLATILE)) {
-                repair *= 2;
-            }
-            int thick = org.glavo.mcmod.pufferfish.genetics.PufferfishGenes.traitGrade(fish,
-                    org.glavo.mcmod.pufferfish.genetics.PufferfishTrait.THICK_SKINNED);
-            if (thick == 2) repair = Math.max(1, (int) Math.round(repair * 0.70));
-            else if (thick == 1) repair = Math.max(1, (int) Math.round(repair * 0.80));
+            int repair = PufferfishOverpressureHelper.repairAmount(fish);
             fish.setDamageValue(Math.max(0, fish.getDamageValue() - repair));
             pressure = releaseTicks = 0;
             reachedHighPressure = false;
@@ -139,24 +122,12 @@ public final class PufferfishPumpBlockEntity extends BlockEntity {
         reachedHighPressure = false;
         changed();
         var center = worldPosition.getCenter();
-        var source = burstDamageSource(server, player, center);
         server.gameEvent(player, GameEvent.EXPLODE, center);
         server.playSound(null, worldPosition, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.BLOCKS, 1, 1.3F);
         server.sendParticles(ParticleTypes.EXPLOSION, center.x, center.y, center.z, 1, 0, 0, 0, 0);
         server.sendParticles(ParticleTypes.CLOUD, center.x, center.y, center.z, 24, 0.3, 0.3, 0.3, 0.15);
-        for (var target : server.getEntitiesOfClass(LivingEntity.class, new AABB(center, center).inflate(3),
-                entity -> entity.isAlive() && !entity.isSpectator() && !(entity instanceof Pufferfish)
-                        && !(entity instanceof net.minecraft.world.entity.animal.Cat))) {
-            double strength = (1 - Math.sqrt(target.distanceToSqr(center)) / 3) * Explosion.getSeenPercent(center, target);
-            if (strength <= 0 || !target.hurt(source, (float) (6 * strength))) continue;
-            PufferfishCombat.applyPassiveEffect(released, target, player);
-            var direction = target.position().subtract(center);
-            target.knockback(strength, -direction.x, -direction.z);
-            target.hurtMarked = true;
-        }
-        PufferfishDurability.activate(released);
-        int maximum = released.getMaxDamage();
-        released.setDamageValue(maximum - Math.max(1, maximum / 10));
+        PufferfishOverpressureHelper.applyShockwaveBurst(server, center, 3.0, player, player, released);
+        PufferfishOverpressureHelper.depleteForBurst(released);
         double angle = server.random.nextDouble() * Math.PI * 2;
         var drop = new ItemEntity(server, center.x, center.y + 0.2, center.z, released,
                 Math.cos(angle) * 0.24, 0.35, Math.sin(angle) * 0.24);
@@ -176,21 +147,11 @@ public final class PufferfishPumpBlockEntity extends BlockEntity {
     }
 
     public static DamageSource burstDamageSource(ServerLevel server, @Nullable Player player, Vec3 center) {
-        return new DamageSource(server.registryAccess().registryOrThrow(Registries.DAMAGE_TYPE)
-                .getHolderOrThrow(DamageTypes.EXPLOSION), null, player, center) {
-            @Override
-            public Component getLocalizedDeathMessage(LivingEntity victim) {
-                String key = "death.attack.pufferfish_please.pufferfish_burst";
-                return player == null || player == victim
-                        ? Component.translatable(key, victim.getDisplayName())
-                        : Component.translatable(key + ".player", victim.getDisplayName(), player.getDisplayName());
-            }
-        };
+        return PufferfishOverpressureHelper.burstDamageSource(server, player, center);
     }
 
     private void changed() {
-        setChanged();
-        if (level != null) level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
+        syncChanged();
     }
 
     @Override
@@ -216,7 +177,4 @@ public final class PufferfishPumpBlockEntity extends BlockEntity {
         releaseTicks = pressure == 0 ? 0 : Math.clamp(tag.getInt("ReleaseTicks"), 1, RELEASE_DELAY);
         reachedHighPressure = pressure > 0 && tag.getBoolean("ReachedHighPressure");
     }
-
-    @Override public CompoundTag getUpdateTag(HolderLookup.Provider registries) { return saveWithoutMetadata(registries); }
-    @Override public ClientboundBlockEntityDataPacket getUpdatePacket() { return ClientboundBlockEntityDataPacket.create(this); }
 }

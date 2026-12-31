@@ -59,7 +59,7 @@ public final class RainPufferfishRenderer extends EntityRenderer<RainPufferfish>
         var texture = PufferfishTextures.entity(fish);
         model.renderToBuffer(pose, buffers.getBuffer(RenderType.entityCutoutNoCull(texture)),
                 packedLight, OverlayTexture.NO_OVERLAY, 0xFFFFFFFF);
-        RadiantPufferfishVisuals.render(fish, pose, buffers, OverlayTexture.NO_OVERLAY);
+        PufferfishVisualOverlays.render(fish, pose, buffers, OverlayTexture.NO_OVERLAY);
         pose.popPose();
 
         super.render(entity, entityYaw, partialTick, pose, buffers, packedLight);

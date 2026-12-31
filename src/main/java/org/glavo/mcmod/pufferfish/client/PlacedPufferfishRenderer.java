@@ -54,8 +54,7 @@ public final class PlacedPufferfishRenderer implements BlockEntityRenderer<Place
         model.prepare(stack);
         model.setupAnim(null, 0, 0, 0, 0, 0);
         model.renderToBuffer(pose, buffers.getBuffer(RenderType.entityCutoutNoCull(texture)), light, overlay);
-        RadiantPufferfishVisuals.render(stack, pose, buffers, overlay);
-        VoidPufferfishVisuals.render(stack, pose, buffers, overlay);
+        PufferfishVisualOverlays.render(stack, pose, buffers, overlay);
         pose.popPose();
     }
 }

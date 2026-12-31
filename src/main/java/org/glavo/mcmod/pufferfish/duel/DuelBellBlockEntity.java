@@ -10,7 +10,6 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -20,16 +19,16 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
+import org.glavo.mcmod.pufferfish.SyncingBlockEntity;
 import org.glavo.mcmod.pufferfish.genetics.PufferfishBreeding;
 import org.jetbrains.annotations.NotNullByDefault;
 import org.jetbrains.annotations.Nullable;
 
 /// Block entity holding dual wager slots, registered fighters, selected duel ruleset and comparator phase.
 @NotNullByDefault
-public final class DuelBellBlockEntity extends BlockEntity {
+public final class DuelBellBlockEntity extends SyncingBlockEntity {
     /// Scan radius in blocks for locating eligible fighters when ringing the bell.
     public static final double SCAN_RADIUS = 8.0;
     /// Celebration duration in ticks outputting comparator strength 15 after a win.
@@ -304,10 +303,7 @@ public final class DuelBellBlockEntity extends BlockEntity {
 
     /// Marks the entity dirty and synchronizes state to nearby clients.
     private void changed() {
-        setChanged();
-        if (level != null) {
-            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_ALL);
-        }
+        syncChanged();
     }
 
     @Override
@@ -334,15 +330,5 @@ public final class DuelBellBlockEntity extends BlockEntity {
         lethal = tag.getBoolean("Lethal");
         celebrationTicks = Math.max(0, Math.min(CELEBRATION_TICKS, tag.getInt("CelebrationTicks")));
         activeMatchId = null;
-    }
-
-    @Override
-    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
-        return saveWithoutMetadata(registries);
-    }
-
-    @Override
-    public ClientboundBlockEntityDataPacket getUpdatePacket() {
-        return ClientboundBlockEntityDataPacket.create(this);
     }
 }

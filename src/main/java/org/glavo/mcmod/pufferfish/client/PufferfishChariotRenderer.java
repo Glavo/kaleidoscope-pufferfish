@@ -127,8 +127,7 @@ public final class PufferfishChariotRenderer extends EntityRenderer<PufferfishCh
             var wheelTexture = PufferfishTextures.entity(wheel);
             wheelModel.renderToBuffer(pose, buffers.getBuffer(RenderType.entityCutoutNoCull(wheelTexture)),
                     packedLight, OverlayTexture.NO_OVERLAY, 0xFFFFFFFF);
-            RadiantPufferfishVisuals.render(wheel, pose, buffers, OverlayTexture.NO_OVERLAY);
-            VoidPufferfishVisuals.render(wheel, pose, buffers, OverlayTexture.NO_OVERLAY);
+            PufferfishVisualOverlays.render(wheel, pose, buffers, OverlayTexture.NO_OVERLAY);
             pose.popPose();
         }
 

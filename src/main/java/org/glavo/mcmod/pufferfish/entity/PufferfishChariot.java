@@ -62,7 +62,6 @@ import org.glavo.mcmod.pufferfish.PufferfishChanneling;
 import org.glavo.mcmod.pufferfish.PufferfishChariotConfig;
 import org.glavo.mcmod.pufferfish.PufferfishChariots;
 import org.glavo.mcmod.pufferfish.PufferfishCombat;
-import org.glavo.mcmod.pufferfish.PufferfishCultivation;
 import org.glavo.mcmod.pufferfish.PufferfishDurability;
 import org.glavo.mcmod.pufferfish.PufferfishEnchantments;
 import org.glavo.mcmod.pufferfish.PufferfishItems;
@@ -172,18 +171,8 @@ public final class PufferfishChariot extends VehicleEntity {
     private boolean inputLeft;
     /// Current right steering input flag.
     private boolean inputRight;
-    /// Interpolation remaining steps for remote clients.
-    private int lerpSteps;
-    /// Target interpolated world X coordinate.
-    private double lerpX;
-    /// Target interpolated world Y coordinate.
-    private double lerpY;
-    /// Target interpolated world Z coordinate.
-    private double lerpZ;
-    /// Target interpolated yaw in degrees.
-    private double lerpYRot;
-    /// Target interpolated pitch in degrees.
-    private double lerpXRot;
+    /// Remote client interpolation state.
+    private final VehicleInterpolation interpolation = new VehicleInterpolation();
     /// Client-side smoothed chassis roll angle in degrees.
     private float clientRoll;
     /// Previous tick client-side roll angle for partial-tick interpolation.
@@ -529,13 +518,7 @@ public final class PufferfishChariot extends VehicleEntity {
         if (lastPumpTick != Long.MIN_VALUE && time - lastPumpTick < PufferfishPumpBlockEntity.REBOUND_TICKS) return false;
         lastPumpTick = time;
         if (PufferfishPumpItem.canInflate(wheel)) {
-            int repair = (wheel.getMaxDamage() + 9) / 10;
-            if (org.glavo.mcmod.pufferfish.genetics.PufferfishGenes.hasTrait(wheel,
-                    org.glavo.mcmod.pufferfish.genetics.PufferfishTrait.VOLATILE)) repair *= 2;
-            int thick = org.glavo.mcmod.pufferfish.genetics.PufferfishGenes.traitGrade(wheel,
-                    org.glavo.mcmod.pufferfish.genetics.PufferfishTrait.THICK_SKINNED);
-            if (thick == 2) repair = Math.max(1, (int) Math.round(repair * 0.70));
-            else if (thick == 1) repair = Math.max(1, (int) Math.round(repair * 0.80));
+            int repair = org.glavo.mcmod.pufferfish.PufferfishOverpressureHelper.repairAmount(wheel);
             wheel.setDamageValue(Math.max(0, wheel.getDamageValue() - repair));
             entityData.set(WHEEL_DATA[slot], wheel);
             setPressure(slot, 0);
@@ -573,21 +556,12 @@ public final class PufferfishChariot extends VehicleEntity {
         var worldPos = position().add(toWorldOffset(local));
         setWheel(slot, ItemStack.EMPTY);
 
-        var source = PufferfishPumpBlockEntity.burstDamageSource(server, player, worldPos);
         server.gameEvent(player, GameEvent.EXPLODE, worldPos);
         server.playSound(null, worldPos.x, worldPos.y, worldPos.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.BLOCKS, 1.0F, 1.3F);
         server.sendParticles(ParticleTypes.EXPLOSION, worldPos.x, worldPos.y, worldPos.z, 1, 0, 0, 0, 0);
         server.sendParticles(ParticleTypes.CLOUD, worldPos.x, worldPos.y, worldPos.z, 24, 0.3, 0.3, 0.3, 0.15);
-
-        for (var target : server.getEntitiesOfClass(LivingEntity.class, new AABB(worldPos, worldPos).inflate(3.0),
-                entity -> org.glavo.mcmod.pufferfish.PufferfishTargetPredicates.canAreaHarm(entity, null))) {
-            double strength = (1.0 - Math.sqrt(target.distanceToSqr(worldPos)) / 3.0) * Explosion.getSeenPercent(worldPos, target);
-            if (strength <= 0.0 || !target.hurt(source, (float) (6.0 * strength))) continue;
-            PufferfishCombat.applyPassiveEffect(released, target, player == null ? this : player);
-            var direction = target.position().subtract(worldPos);
-            target.knockback(strength, -direction.x, -direction.z);
-            target.hurtMarked = true;
-        }
+        org.glavo.mcmod.pufferfish.PufferfishOverpressureHelper.applyShockwaveBurst(
+                server, worldPos, 3.0, player, player == null ? this : player, released);
 
         // Launch the chassis upward on tire blowout.
         setDeltaMovement(getDeltaMovement().x, Math.max(getDeltaMovement().y, 0.55), getDeltaMovement().z);
@@ -595,9 +569,7 @@ public final class PufferfishChariot extends VehicleEntity {
         hurtMarked = true;
 
         // Leave the burst fish near breakage and eject it outward from its axle.
-        PufferfishDurability.activate(released);
-        int maximum = released.getMaxDamage();
-        released.setDamageValue(maximum - Math.max(1, maximum / 10));
+        org.glavo.mcmod.pufferfish.PufferfishOverpressureHelper.depleteForBurst(released);
         double outX = (slot == FRONT_LEFT || slot == REAR_LEFT) ? -1.0 : 1.0;
         double outZ = (slot == FRONT_LEFT || slot == FRONT_RIGHT) ? 0.2 : -0.2;
         var velocity = toWorldOffset(new Vec3(outX, 0.0, outZ).normalize().scale(0.38));
@@ -755,42 +727,37 @@ public final class PufferfishChariot extends VehicleEntity {
 
     @Override
     public void lerpTo(double x, double y, double z, float yRot, float xRot, int steps) {
-        this.lerpX = x;
-        this.lerpY = y;
-        this.lerpZ = z;
-        this.lerpYRot = yRot;
-        this.lerpXRot = xRot;
-        this.lerpSteps = Math.max(1, steps);
+        interpolation.lerpTo(x, y, z, yRot, xRot, steps);
     }
 
     /// Preserves the pending X coordinate when a rotation-only packet arrives.
     @Override
     public double lerpTargetX() {
-        return lerpSteps > 0 ? lerpX : getX();
+        return interpolation.targetX(getX());
     }
 
     /// Preserves the pending Y coordinate when a rotation-only packet arrives.
     @Override
     public double lerpTargetY() {
-        return lerpSteps > 0 ? lerpY : getY();
+        return interpolation.targetY(getY());
     }
 
     /// Preserves the pending Z coordinate when a rotation-only packet arrives.
     @Override
     public double lerpTargetZ() {
-        return lerpSteps > 0 ? lerpZ : getZ();
+        return interpolation.targetZ(getZ());
     }
 
     /// Preserves the pending yaw when a position-only packet arrives.
     @Override
     public float lerpTargetYRot() {
-        return lerpSteps > 0 ? (float) lerpYRot : getYRot();
+        return interpolation.targetYRot(getYRot());
     }
 
     /// Preserves the pending pitch when a position-only packet arrives.
     @Override
     public float lerpTargetXRot() {
-        return lerpSteps > 0 ? (float) lerpXRot : getXRot();
+        return interpolation.targetXRot(getXRot());
     }
 
     @Override
@@ -811,7 +778,7 @@ public final class PufferfishChariot extends VehicleEntity {
         pruneRamCooldowns();
 
         var beforePos = prevTickPos == null ? position() : prevTickPos;
-        if (shouldSimulateOnServer()) {
+        if (VehicleInterpolation.shouldSimulateOnServer(this)) {
             tickPhysics();
         } else {
             // Real connected player clients drive movement via ServerboundMoveVehiclePacket.
@@ -859,21 +826,16 @@ public final class PufferfishChariot extends VehicleEntity {
         }
     }
 
-    /// Returns whether the server should simulate physics directly (unoccupied, non-player, or mock driver).
-    private boolean shouldSimulateOnServer() {
-        return !(getControllingPassenger() instanceof ServerPlayer player && player.connection != null);
-    }
-
     /// Runs client interpolation, local prediction when driven, wheel spin, and radiant trail particles.
     private void tickClient() {
         var before = position();
         if (isControlledByLocalInstance()) {
-            lerpSteps = 0;
+            interpolation.reset();
             tickPhysics();
             // Local drivers ignore relative move packets. Resume decoding at the parking spot after dismount.
             syncPacketPositionCodec(getX(), getY(), getZ());
         } else {
-            tickLerp();
+            interpolation.tick(this);
         }
 
         clientRollO = clientRoll;
@@ -910,19 +872,6 @@ public final class PufferfishChariot extends VehicleEntity {
                 level().addParticle(ParticleTypes.CLOUD, pos.x, pos.y + 0.15, pos.z, 0.0, 0.04, 0.0);
             }
         }
-    }
-
-    /// Smoothly advances remote client position and orientation toward the latest server state.
-    private void tickLerp() {
-        if (lerpSteps <= 0) return;
-        double x = getX() + (lerpX - getX()) / lerpSteps;
-        double y = getY() + (lerpY - getY()) / lerpSteps;
-        double z = getZ() + (lerpZ - getZ()) / lerpSteps;
-        double dYaw = Mth.wrapDegrees(lerpYRot - getYRot());
-        setYRot((float) (getYRot() + dYaw / lerpSteps));
-        setXRot((float) (getXRot() + (lerpXRot - getXRot()) / lerpSteps));
-        lerpSteps--;
-        setPos(x, y, z);
     }
 
     /// Simulates movement, steering, fluid buoyancy, and gravity.
@@ -1353,22 +1302,7 @@ public final class PufferfishChariot extends VehicleEntity {
         for (int i = 0; i < WHEEL_COUNT; i++) {
             var stack = wheel(i);
             if (stack.isEmpty()) continue;
-            boolean changed = false;
-            int remaining = amount;
-            if (stack.isDamaged() && PufferfishEnchantments.storedLevel(stack, Enchantments.MENDING) > 0) {
-                int repair = Math.min(stack.getDamageValue(), remaining * 2);
-                stack.setDamageValue(stack.getDamageValue() - repair);
-                changed = true;
-            }
-            var cultivation = stack.get(PufferfishPlease.CULTIVATION.get());
-            if (cultivation != null) {
-                var updated = cultivation.addExperience(cultivationAward);
-                if (inConduitRange) updated = updated.advanceAtConduit();
-                stack.set(PufferfishPlease.CULTIVATION.get(), updated);
-                PufferfishCultivation.announcePromotion(player, stack, cultivation.level());
-                changed = true;
-            }
-            if (changed) {
+            if (VehicleExperienceHelper.apply(player, stack, amount, inConduitRange, cultivationAward)) {
                 entityData.set(WHEEL_DATA[i], stack);
                 recomputeSpecs();
             }

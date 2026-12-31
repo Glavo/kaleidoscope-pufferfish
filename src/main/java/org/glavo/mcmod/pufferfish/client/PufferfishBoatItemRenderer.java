@@ -43,12 +43,9 @@ public final class PufferfishBoatItemRenderer extends BlockEntityWithoutLevelRen
         else pose.scale(0.34F, -0.34F, -0.34F);
         model.restPaddle();
         model.renderToBuffer(pose, ItemRenderer.getFoilBufferDirect(buffers, model.renderType(texture), true, stack.hasFoil()), light, overlay);
-        if (PufferfishItems.isRadiant(stack)) {
+        if (PufferfishItems.isRadiant(stack) || PufferfishItems.isVoid(stack)) {
             pose.scale(3, 1.1F, 1.2F);
-            RadiantPufferfishVisuals.renderCentered(pose, buffers, overlay);
-        } else if (PufferfishItems.isVoid(stack)) {
-            pose.scale(3, 1.1F, 1.2F);
-            VoidPufferfishVisuals.renderCentered(pose, buffers, overlay);
+            PufferfishVisualOverlays.renderCentered(stack, pose, buffers, overlay);
         }
         pose.popPose();
     }

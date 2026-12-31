@@ -32,13 +32,11 @@ public final class MaterialPufferfishRenderer extends PufferfishRenderer {
                 pose.translate(0, (22.0 - puff * 2) / 16, 0);
                 float scale = puff == 0 ? 0.5F : puff == 1 ? 0.7F : 1;
                 pose.scale(scale, scale, scale);
-                if (radiant) RadiantPufferfishVisuals.renderCentered(pose, buffers, OverlayTexture.NO_OVERLAY);
-                else VoidPufferfishVisuals.renderCentered(pose, buffers, OverlayTexture.NO_OVERLAY);
+                PufferfishVisualOverlays.renderCentered(stack, pose, buffers, OverlayTexture.NO_OVERLAY);
                 if (((MaterialPufferfish) entity).attackPhase() == MaterialPufferfish.PULSE) {
                     pose.scale(1.25F, 1.25F, 1.25F);
                     pose.mulPose(com.mojang.math.Axis.YP.rotationDegrees(45));
-                    if (radiant) RadiantPufferfishVisuals.renderCentered(pose, buffers, OverlayTexture.NO_OVERLAY);
-                    else VoidPufferfishVisuals.renderCentered(pose, buffers, OverlayTexture.NO_OVERLAY);
+                    PufferfishVisualOverlays.renderCentered(stack, pose, buffers, OverlayTexture.NO_OVERLAY);
                 }
                 pose.popPose();
             }

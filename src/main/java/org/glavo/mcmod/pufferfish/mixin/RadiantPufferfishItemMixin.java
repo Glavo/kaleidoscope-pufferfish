@@ -11,7 +11,7 @@ import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import org.glavo.mcmod.pufferfish.PufferfishItems;
-import org.glavo.mcmod.pufferfish.client.RadiantPufferfishVisuals;
+import org.glavo.mcmod.pufferfish.client.PufferfishVisualOverlays;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -25,7 +25,7 @@ public abstract class RadiantPufferfishItemMixin {
         if (!PufferfishItems.isRadiant(stack) || PufferfishItems.isPufferfish(stack) || model.isCustomRenderer()) return;
         pose.pushPose();
         pose.translate(0.5, stack.getItem() instanceof BlockItem ? 0.05 : 0.5, 0.5);
-        RadiantPufferfishVisuals.renderCentered(pose, buffers, overlay);
+        PufferfishVisualOverlays.renderCentered(stack, pose, buffers, overlay);
         pose.popPose();
     }
 }

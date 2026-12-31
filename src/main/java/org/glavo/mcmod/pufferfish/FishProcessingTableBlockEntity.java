@@ -9,7 +9,6 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
@@ -22,14 +21,13 @@ import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.item.BrushItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.neoforged.neoforge.event.entity.living.LivingEntityUseItemEvent;
 
 /// A single recoverable input; processing happens only through explicit tool use, without an idle ticker.
-public final class FishProcessingTableBlockEntity extends BlockEntity {
+public final class FishProcessingTableBlockEntity extends SyncingBlockEntity {
     private ItemStack item = ItemStack.EMPTY;
     private ResourceLocation cuttingRecipe;
     private int cuts;
@@ -218,11 +216,7 @@ public final class FishProcessingTableBlockEntity extends BlockEntity {
     }
 
     private void changed() {
-        setChanged();
-        if (level != null) {
-            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
-            level.updateNeighbourForOutputSignal(worldPosition, getBlockState().getBlock());
-        }
+        syncChangedWithSignal();
     }
 
     @Override protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
@@ -241,6 +235,4 @@ public final class FishProcessingTableBlockEntity extends BlockEntity {
         cuttingRecipe = ResourceLocation.tryParse(tag.getString("CuttingRecipe"));
         cuts = Math.clamp(tag.getInt("Cuts"), 0, 63);
     }
-    @Override public CompoundTag getUpdateTag(HolderLookup.Provider registries) { return saveWithoutMetadata(registries); }
-    @Override public ClientboundBlockEntityDataPacket getUpdatePacket() { return ClientboundBlockEntityDataPacket.create(this); }
 }

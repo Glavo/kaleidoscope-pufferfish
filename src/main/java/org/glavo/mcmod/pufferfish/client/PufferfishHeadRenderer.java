@@ -47,8 +47,7 @@ public final class PufferfishHeadRenderer {
         model.renderToBuffer(pose, buffers.getBuffer(RenderType.entityCutoutNoCull(texture)), light,
                 LivingEntityRenderer.getOverlayCoords(wearer, 0.0F));
         if (renderEffects) {
-            RadiantPufferfishVisuals.render(stack, pose, buffers, LivingEntityRenderer.getOverlayCoords(wearer, 0.0F));
-            VoidPufferfishVisuals.render(stack, pose, buffers, LivingEntityRenderer.getOverlayCoords(wearer, 0.0F));
+            PufferfishVisualOverlays.render(stack, pose, buffers, LivingEntityRenderer.getOverlayCoords(wearer, 0.0F));
         }
         pose.popPose();
     }

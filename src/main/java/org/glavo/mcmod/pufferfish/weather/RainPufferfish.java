@@ -30,7 +30,6 @@ import net.minecraft.world.phys.Vec3;
 import org.glavo.mcmod.pufferfish.PufferfishAdvancements;
 import org.glavo.mcmod.pufferfish.PufferfishCombat;
 import org.glavo.mcmod.pufferfish.PufferfishData;
-import org.glavo.mcmod.pufferfish.PufferfishDurability;
 import org.glavo.mcmod.pufferfish.PufferfishHeadgear;
 import org.glavo.mcmod.pufferfish.PufferfishItems;
 import org.glavo.mcmod.pufferfish.PufferfishMobs;
@@ -234,9 +233,7 @@ public final class RainPufferfish extends Entity {
         }
 
         // Eject the burst fish near breakage so players can reinflate it with a pump.
-        PufferfishDurability.activate(stack);
-        int maxDamage = stack.getMaxDamage();
-        stack.setDamageValue(maxDamage - Math.max(1, maxDamage / 10));
+        org.glavo.mcmod.pufferfish.PufferfishOverpressureHelper.depleteForBurst(stack);
         double angle = server.random.nextDouble() * Math.PI * 2.0;
         var drop = new ItemEntity(server, center.x, center.y + 0.15, center.z, stack,
                 Math.cos(angle) * 0.16, 0.32, Math.sin(angle) * 0.16);

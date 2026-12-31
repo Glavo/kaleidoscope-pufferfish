@@ -6,14 +6,12 @@ package org.glavo.mcmod.pufferfish;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
 /// Stores one complete fish stack for rendering and lossless recovery.
-public final class PlacedPufferfishBlockEntity extends BlockEntity {
+public final class PlacedPufferfishBlockEntity extends SyncingBlockEntity {
     private ItemStack fish = ItemStack.EMPTY;
     /// Active proximity-driven redstone output level (0, 7, or 15) for placed redstone fish.
     private int redstonePower;
@@ -81,17 +79,8 @@ public final class PlacedPufferfishBlockEntity extends BlockEntity {
 
     public void setFish(ItemStack stack) {
         fish = PufferfishItems.isPufferfish(stack) ? stack.copyWithCount(1) : ItemStack.EMPTY;
-        lightEmission = org.glavo.mcmod.pufferfish.genetics.PufferfishGeneEffects.placedLightEmission(
-                fish,
-                fish.is(PufferfishItems.RADIANT.get())
-                        || (fish.is(PufferfishItems.REDSTONE.get()) && redstonePower > 0)
-                        || org.glavo.mcmod.pufferfish.genetics.PufferfishGenes.hasTrait(fish,
-                                org.glavo.mcmod.pufferfish.genetics.PufferfishTrait.LUMINOUS),
-                redstonePower,
-                0);
-        setChanged();
-        if (level != null) level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
         updateLight();
+        syncChanged();
     }
 
     @Override
@@ -100,15 +89,18 @@ public final class PlacedPufferfishBlockEntity extends BlockEntity {
         updateLight();
     }
 
-    private void updateLight() {
+    /// Recomputes the cached block light emission from the current fish and redstone output.
+    private void recomputeLightEmission() {
+        boolean lit = fish.is(PufferfishItems.RADIANT.get())
+                || (fish.is(PufferfishItems.REDSTONE.get()) && redstonePower > 0)
+                || org.glavo.mcmod.pufferfish.genetics.PufferfishGenes.hasTrait(fish,
+                        org.glavo.mcmod.pufferfish.genetics.PufferfishTrait.LUMINOUS);
         lightEmission = org.glavo.mcmod.pufferfish.genetics.PufferfishGeneEffects.placedLightEmission(
-                fish,
-                fish.is(PufferfishItems.RADIANT.get())
-                        || (fish.is(PufferfishItems.REDSTONE.get()) && redstonePower > 0)
-                        || org.glavo.mcmod.pufferfish.genetics.PufferfishGenes.hasTrait(fish,
-                                org.glavo.mcmod.pufferfish.genetics.PufferfishTrait.LUMINOUS),
-                redstonePower,
-                0);
+                fish, lit, redstonePower, 0);
+    }
+
+    private void updateLight() {
+        recomputeLightEmission();
         if (level == null || level.isClientSide || !getBlockState().is(PufferfishBlocks.PLACED_FISH.get())) return;
         boolean lit = lightEmission > 0;
         if (getBlockState().getValue(PlacedPufferfishBlock.LIT) != lit) {
@@ -128,19 +120,6 @@ public final class PlacedPufferfishBlockEntity extends BlockEntity {
         super.loadAdditional(tag, registries);
         var stack = ItemStack.parseOptional(registries, tag.getCompound("Fish"));
         fish = PufferfishItems.isPufferfish(stack) ? stack.copyWithCount(1) : ItemStack.EMPTY;
-        lightEmission = org.glavo.mcmod.pufferfish.genetics.PufferfishGeneEffects.placedLightEmission(
-                fish,
-                fish.is(PufferfishItems.RADIANT.get())
-                        || (fish.is(PufferfishItems.REDSTONE.get()) && redstonePower > 0)
-                        || org.glavo.mcmod.pufferfish.genetics.PufferfishGenes.hasTrait(fish,
-                                org.glavo.mcmod.pufferfish.genetics.PufferfishTrait.LUMINOUS),
-                redstonePower,
-                0);
+        recomputeLightEmission();
     }
-
-    @Override
-    public CompoundTag getUpdateTag(HolderLookup.Provider registries) { return saveWithoutMetadata(registries); }
-
-    @Override
-    public ClientboundBlockEntityDataPacket getUpdatePacket() { return ClientboundBlockEntityDataPacket.create(this); }
 }

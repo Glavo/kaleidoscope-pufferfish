@@ -53,7 +53,6 @@ import org.glavo.mcmod.pufferfish.PufferfishBalloonConfig;
 import org.glavo.mcmod.pufferfish.PufferfishBalloons;
 import org.glavo.mcmod.pufferfish.PufferfishChanneling;
 import org.glavo.mcmod.pufferfish.PufferfishCombat;
-import org.glavo.mcmod.pufferfish.PufferfishCultivation;
 import org.glavo.mcmod.pufferfish.PufferfishDurability;
 import org.glavo.mcmod.pufferfish.PufferfishEnchantments;
 import org.glavo.mcmod.pufferfish.PufferfishItems;
@@ -113,18 +112,8 @@ public final class PufferfishBalloon extends VehicleEntity implements Leashable 
     private boolean flightHintShown;
     /// Cached previous ground/water state for soft landing audio.
     private boolean wasSupported;
-    /// Client-side target interpolation step counter.
-    private int lerpSteps;
-    /// Interpolated client target X coordinate.
-    private double lerpX;
-    /// Interpolated client target Y coordinate.
-    private double lerpY;
-    /// Interpolated client target Z coordinate.
-    private double lerpZ;
-    /// Interpolated client target yaw rotation.
-    private double lerpYRot;
-    /// Interpolated client target pitch rotation.
-    private double lerpXRot;
+    /// Remote client interpolation state.
+    private final VehicleInterpolation interpolation = new VehicleInterpolation();
     /// Smoothed pendulum roll angle for rendering.
     private float swayRoll;
     /// Previous tick pendulum roll angle.
@@ -464,16 +453,7 @@ public final class PufferfishBalloon extends VehicleEntity implements Leashable 
         }
         lastPumpTick = now;
         if (PufferfishPumpItem.canInflate(fish)) {
-            int maxDamage = fish.getMaxDamage();
-            int restore = (maxDamage + 9) / 10;
-            if (org.glavo.mcmod.pufferfish.genetics.PufferfishGenes.hasTrait(fish,
-                    org.glavo.mcmod.pufferfish.genetics.PufferfishTrait.VOLATILE)) {
-                restore *= 2;
-            }
-            int thick = org.glavo.mcmod.pufferfish.genetics.PufferfishGenes.traitGrade(fish,
-                    org.glavo.mcmod.pufferfish.genetics.PufferfishTrait.THICK_SKINNED);
-            if (thick == 2) restore = Math.max(1, (int) Math.round(restore * 0.70));
-            else if (thick == 1) restore = Math.max(1, (int) Math.round(restore * 0.80));
+            int restore = org.glavo.mcmod.pufferfish.PufferfishOverpressureHelper.repairAmount(fish);
             fish.setDamageValue(Math.max(0, fish.getDamageValue() - restore));
             setBalloonFish(fish);
             setPressure(0);
@@ -524,33 +504,11 @@ public final class PufferfishBalloon extends VehicleEntity implements Leashable 
 
         @Nullable Player blame = actor instanceof Player p ? p
                 : (getControllingPassenger() instanceof Player pilot ? pilot : null);
-        var damageSource = PufferfishPumpBlockEntity.burstDamageSource(server, blame, center);
-        var effectSource = actor != null ? actor : this;
-        for (var target : server.getEntitiesOfClass(LivingEntity.class, new AABB(center, center).inflate(BURST_RADIUS),
-                entity -> entity.getVehicle() != this
-                        && org.glavo.mcmod.pufferfish.PufferfishTargetPredicates.canAreaHarm(entity, null))) {
-            double dist = Math.sqrt(target.distanceToSqr(center));
-            double strength = Math.max(0.0, 1.0 - dist / BURST_RADIUS);
-            if (strength <= 0.0) continue;
-            if (target.hurt(damageSource, (float) (6.0 * strength))) {
-                if (PufferfishItems.isRadiant(fish)) {
-                    PufferfishCombat.applyPassiveEffect(fish, target, effectSource);
-                } else if (poison != null) {
-                    poison.apply(target, effectSource, PufferfishCombat.STATUS_EFFECT_DURATION_TICKS);
-                }
-            }
-            var push = target.position().subtract(center);
-            if (push.lengthSqr() > 1.0E-5) {
-                push = push.normalize().scale(0.85 * strength);
-                target.push(push.x, 0.35 * strength, push.z);
-                target.hurtMarked = true;
-            }
-        }
+        org.glavo.mcmod.pufferfish.PufferfishOverpressureHelper.applyRadialBurst(
+                server, center, BURST_RADIUS, this, blame, actor != null ? actor : this, fish, poison);
 
         // Eject the overpressured envelope at 10% durability so it can be recovered and reinflated.
-        PufferfishDurability.activate(fish);
-        int maxDamage = fish.getMaxDamage();
-        fish.setDamageValue(maxDamage - Math.max(1, maxDamage / 10));
+        org.glavo.mcmod.pufferfish.PufferfishOverpressureHelper.depleteForBurst(fish);
         double angle = server.random.nextDouble() * Math.PI * 2.0;
         var drop = new ItemEntity(server, center.x, center.y, center.z, fish,
                 Math.cos(angle) * 0.25, 0.38, Math.sin(angle) * 0.25);
@@ -641,42 +599,37 @@ public final class PufferfishBalloon extends VehicleEntity implements Leashable 
 
     @Override
     public void lerpTo(double x, double y, double z, float yRot, float xRot, int steps) {
-        this.lerpX = x;
-        this.lerpY = y;
-        this.lerpZ = z;
-        this.lerpYRot = yRot;
-        this.lerpXRot = xRot;
-        this.lerpSteps = Math.max(1, steps);
+        interpolation.lerpTo(x, y, z, yRot, xRot, steps);
     }
 
     /// Preserves pending X interpolation coordinate when partial packets arrive.
     @Override
     public double lerpTargetX() {
-        return lerpSteps > 0 ? lerpX : getX();
+        return interpolation.targetX(getX());
     }
 
     /// Preserves pending Y interpolation coordinate when partial packets arrive.
     @Override
     public double lerpTargetY() {
-        return lerpSteps > 0 ? lerpY : getY();
+        return interpolation.targetY(getY());
     }
 
     /// Preserves pending Z interpolation coordinate when partial packets arrive.
     @Override
     public double lerpTargetZ() {
-        return lerpSteps > 0 ? lerpZ : getZ();
+        return interpolation.targetZ(getZ());
     }
 
     /// Preserves pending yaw interpolation angle when partial packets arrive.
     @Override
     public float lerpTargetYRot() {
-        return lerpSteps > 0 ? (float) lerpYRot : getYRot();
+        return interpolation.targetYRot(getYRot());
     }
 
     /// Preserves pending pitch interpolation angle when partial packets arrive.
     @Override
     public float lerpTargetXRot() {
-        return lerpSteps > 0 ? (float) lerpXRot : getXRot();
+        return interpolation.targetXRot(getXRot());
     }
 
     @Override
@@ -739,7 +692,7 @@ public final class PufferfishBalloon extends VehicleEntity implements Leashable 
         }
 
         var before = position();
-        if (shouldSimulateOnServer()) {
+        if (VehicleInterpolation.shouldSimulateOnServer(this)) {
             tickPhysics();
         } else {
             updateValveState();
@@ -775,12 +728,12 @@ public final class PufferfishBalloon extends VehicleEntity implements Leashable 
     private void tickClient() {
         var before = position();
         if (isControlledByLocalInstance()) {
-            lerpSteps = 0;
+            interpolation.reset();
             tickPhysics();
             // Resume relative packet decoding from the current predicted parking spot after dismount.
             syncPacketPositionCodec(getX(), getY(), getZ());
         } else {
-            tickLerp();
+            interpolation.tick(this);
         }
 
         swayRollO = swayRoll;
@@ -820,24 +773,6 @@ public final class PufferfishBalloon extends VehicleEntity implements Leashable 
                         0.0, 0.05, 0.0);
             }
         }
-    }
-
-    /// Interpolates remote client position and orientation smoothly.
-    private void tickLerp() {
-        if (lerpSteps <= 0) return;
-        double x = getX() + (lerpX - getX()) / lerpSteps;
-        double y = getY() + (lerpY - getY()) / lerpSteps;
-        double z = getZ() + (lerpZ - getZ()) / lerpSteps;
-        double dYaw = Mth.wrapDegrees(lerpYRot - getYRot());
-        setYRot((float) (getYRot() + dYaw / lerpSteps));
-        setXRot((float) (getXRot() + (lerpXRot - getXRot()) / lerpSteps));
-        lerpSteps--;
-        setPos(x, y, z);
-    }
-
-    /// Returns whether the server executes physics directly (unoccupied, non-player, or mock driver).
-    private boolean shouldSimulateOnServer() {
-        return !(getControllingPassenger() instanceof ServerPlayer player && player.connection != null);
     }
 
     /// Simulates air buoyancy, ceiling limits, heavy bathyscaphe diving, mooring, and weather winds.
@@ -1079,21 +1014,7 @@ public final class PufferfishBalloon extends VehicleEntity implements Leashable 
         boolean inConduitRange = org.glavo.mcmod.pufferfish.PufferfishConduitSpawning.isInRange(player.level(), player.blockPosition());
         int cultivationAward = (int) Math.min(Integer.MAX_VALUE,
                 Math.round(amount * PufferfishWeather.cultivationMultiplier(player.level())));
-        boolean changed = false;
-        if (stack.isDamaged() && PufferfishEnchantments.storedLevel(stack, Enchantments.MENDING) > 0) {
-            int repair = Math.min(stack.getDamageValue(), amount * 2);
-            stack.setDamageValue(stack.getDamageValue() - repair);
-            changed = true;
-        }
-        var cultivation = stack.get(PufferfishPlease.CULTIVATION.get());
-        if (cultivation != null) {
-            var updated = cultivation.addExperience(cultivationAward);
-            if (inConduitRange) updated = updated.advanceAtConduit();
-            stack.set(PufferfishPlease.CULTIVATION.get(), updated);
-            org.glavo.mcmod.pufferfish.PufferfishCultivation.announcePromotion(player, stack, cultivation.level());
-            changed = true;
-        }
-        if (changed) {
+        if (VehicleExperienceHelper.apply(player, stack, amount, inConduitRange, cultivationAward)) {
             setBalloonFish(stack);
         }
     }
