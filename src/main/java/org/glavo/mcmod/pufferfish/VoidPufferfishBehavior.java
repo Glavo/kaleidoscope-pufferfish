@@ -161,7 +161,7 @@ public final class VoidPufferfishBehavior {
     /// Checks the actual vehicle loadout at the moment of rescue.
     private static boolean vehicle(Entity entity) {
         return entity instanceof PufferfishBoat boat && boat.skinBoatName().equals("void_pufferfish_skin_boat")
-                || entity instanceof PufferfishBalloon balloon && activeFish(balloon.balloonFish())
+                || entity instanceof PufferfishBalloon balloon && activeFish(balloon.balloonFishReadOnly())
                 || entity instanceof PufferfishChariot chariot && chariot.hasVoidWheel();
     }
 
@@ -181,6 +181,9 @@ public final class VoidPufferfishBehavior {
         if (!(entity instanceof Player || entity instanceof Cat || entity instanceof PufferfishBoat
                 || entity instanceof PufferfishBalloon || entity instanceof PufferfishChariot)
                 || entity.isSpectator() || !entity.isAlive()) return;
+        // Skip expensive safe-foothold sampling for ordinary unarmored cats and non-void boats.
+        if (entity instanceof Cat cat && !PufferfishItems.isVoid(cat.getBodyArmorItem())) return;
+        if (entity instanceof PufferfishBoat boat && !boat.skinBoatName().equals("void_pufferfish_skin_boat")) return;
         if (level.getGameTime() % 20 == 0 && entity.onGround() && !entity.isPassenger()
                 && safe(level, entity, entity.position())) {
             ANCHORS.put(entity, new Anchor(level.dimension(), entity.position()));

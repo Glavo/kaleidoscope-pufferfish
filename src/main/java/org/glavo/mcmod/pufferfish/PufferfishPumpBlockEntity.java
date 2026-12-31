@@ -121,7 +121,7 @@ public final class PufferfishPumpBlockEntity extends BlockEntity {
                 }
             }
             entity.changed();
-        } else entity.setChanged();
+        }
     }
 
     private void vent() {

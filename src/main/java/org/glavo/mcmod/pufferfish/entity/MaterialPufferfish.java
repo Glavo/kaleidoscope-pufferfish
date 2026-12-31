@@ -45,7 +45,10 @@ import net.neoforged.neoforge.common.ItemAbilities;
 import org.glavo.mcmod.pufferfish.CopperPufferfish;
 import org.glavo.mcmod.pufferfish.PufferfishCombat;
 import org.glavo.mcmod.pufferfish.PufferfishMobs;
+import org.glavo.mcmod.pufferfish.PufferfishMaterial;
 import org.glavo.mcmod.pufferfish.PufferfishReinforcements;
+import org.glavo.mcmod.pufferfish.PufferfishVariant;
+import org.jetbrains.annotations.Nullable;
 
 /// A swimming material fish whose stored item survives oxidation, capture and release.
 public final class MaterialPufferfish extends Pufferfish {
@@ -61,6 +64,8 @@ public final class MaterialPufferfish extends Pufferfish {
     private int reinforcementCalls;
     private boolean reinforcement;
     private BlockPos guardPos;
+    /// Cached material for the current stored fish item to avoid repeated variant lookups per tick.
+    private @Nullable PufferfishMaterial cachedMaterial;
 
     public MaterialPufferfish(EntityType<? extends MaterialPufferfish> type, Level level, Item item) {
         super(type, level);
@@ -81,10 +86,30 @@ public final class MaterialPufferfish extends Pufferfish {
     public void setFish(ItemStack fish) {
         if (PufferfishMobs.variant(fish) != null) {
             entityData.set(FISH, fish.copyWithCount(1));
+            @Nullable var variant = PufferfishVariant.of(fish);
+            cachedMaterial = variant == null ? null : variant.material();
             if (!level().isClientSide) applyProfile();
             org.glavo.mcmod.pufferfish.PufferfishSize.update(this);
             org.glavo.mcmod.pufferfish.PufferfishHealth.update(this);
         }
+    }
+
+    @Override
+    public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
+        super.onSyncedDataUpdated(key);
+        if (FISH.equals(key)) {
+            @Nullable var variant = PufferfishVariant.of(fish());
+            cachedMaterial = variant == null ? null : variant.material();
+        }
+    }
+
+    /// Returns the cached material of the stored fish, resolving lazily if not yet initialized.
+    public @Nullable PufferfishMaterial material() {
+        if (cachedMaterial == null) {
+            @Nullable var variant = PufferfishVariant.of(fish());
+            cachedMaterial = variant == null ? null : variant.material();
+        }
+        return cachedMaterial;
     }
 
     public PufferfishMobConfig.Kind kind() { return PufferfishMobConfig.kind(fish()); }
@@ -309,7 +334,6 @@ public final class MaterialPufferfish extends Pufferfish {
         super.tick();
         if (!level().isClientSide && isAlive() && tickCount % 20 == 0 && random.nextInt(1100) == 0) oxidize();
         if (!level().isClientSide && isAlive()) {
-            updateDefense();
             if (!isNoAi() && kind() == PufferfishMobConfig.Kind.HEAVY && isInWater() && getPuffState() > 0
                     && attackPhase() != RUSH && attackPhase() != WINDUP) setDeltaMovement(getDeltaMovement().add(0, -0.035, 0));
         }

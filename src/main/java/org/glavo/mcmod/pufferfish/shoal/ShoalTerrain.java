@@ -139,6 +139,13 @@ final class ShoalTerrain {
         return SovereignCitadel.floor(x, z, Mth.clamp((int) Math.round(height), 12, cap));
     }
 
+    /// Angular centers of the arrival bay sea-stack ridges in radians.
+    private static final double[] BAY_CENTERS = {-2.75, -2.05, 2.55, 1.85, -0.58};
+    /// Angular half-widths of the arrival bay sea-stack ridges in radians.
+    private static final double[] BAY_WIDTHS = {0.42, 0.32, 0.38, 0.48, 0.34};
+    /// Peak heights of the arrival bay sea-stack ridges above sea level.
+    private static final double[] BAY_HEIGHTS = {76, 62, 68, 84, 58};
+
     /// Raises dramatic eroded sea-stack ridges encircling the arrival bay while leaving wide ocean gateways.
     private static double bayPeak(RandomState random, int dx, int dz, double distance) {
         double angle = Math.atan2(dz, dx);
@@ -146,13 +153,10 @@ final class ShoalTerrain {
         double radial = ramp(distance, 128, 168) * (1.0 - ramp(distance, 200, 236));
         double peak = 0;
         // West cliff wall, northwest sentinel, southwest gate stack, south-southwest mountain and northeast ridge.
-        double[] centers = {-2.75, -2.05, 2.55, 1.85, -0.58};
-        double[] widths = {0.42, 0.32, 0.38, 0.48, 0.34};
-        double[] heights = {76, 62, 68, 84, 58};
-        for (int i = 0; i < centers.length; i++) {
-            double delta = Math.atan2(Math.sin(angle - centers[i]), Math.cos(angle - centers[i]));
-            double angular = 1.0 - ramp(abs(delta), widths[i] * 0.25, widths[i]);
-            peak = Math.max(peak, heights[i] * angular * radial * (0.78 + 0.32 * Math.max(0.0, ridge)));
+        for (int i = 0; i < BAY_CENTERS.length; i++) {
+            double delta = Math.atan2(Math.sin(angle - BAY_CENTERS[i]), Math.cos(angle - BAY_CENTERS[i]));
+            double angular = 1.0 - ramp(abs(delta), BAY_WIDTHS[i] * 0.25, BAY_WIDTHS[i]);
+            peak = Math.max(peak, BAY_HEIGHTS[i] * angular * radial * (0.78 + 0.32 * Math.max(0.0, ridge)));
         }
         return 126.0 + peak;
     }

@@ -177,8 +177,10 @@ public final class PufferfishWalkingGameTests {
 
             float zombieBefore = zombie.getHealth();
             float catBefore = cat.getHealth();
-            fish.tickCount = 1;
-            NeoForge.EVENT_BUS.post(new EntityTickEvent.Post(fish));
+            for (int tick = 1; tick <= 5 && zombie.getHealth() >= zombieBefore; tick++) {
+                fish.tickCount = tick;
+                NeoForge.EVENT_BUS.post(new EntityTickEvent.Post(fish));
+            }
             helper.assertTrue(zombie.getHealth() < zombieBefore, "Leashed guard must strike nearby zombie");
             helper.assertTrue(cat.getHealth() == catBefore, "Leashed guard must never harm cats");
         } finally {

@@ -30,6 +30,7 @@ import net.minecraft.world.entity.decoration.LeashFenceKnotEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.glavo.mcmod.pufferfish.entity.MaterialPufferfish;
@@ -165,7 +166,11 @@ public final class AmethystResonance {
 
     /// Checks whether a block position holds a placed amethyst pufferfish or amethyst pufferfish lamp.
     public static boolean isAmethystNode(ServerLevel level, BlockPos pos) {
-        var state = level.getBlockState(pos);
+        return isAmethystNode(level, pos, level.getBlockState(pos));
+    }
+
+    /// Checks whether a block position with an already fetched state holds an amethyst display or lamp.
+    public static boolean isAmethystNode(ServerLevel level, BlockPos pos, BlockState state) {
         if (PufferfishLamps.isLamp(state.getBlock()) && PufferfishLamps.fish(state.getBlock()).is(PufferfishItems.AMETHYST.get())) {
             return true;
         }
@@ -238,7 +243,7 @@ public final class AmethystResonance {
                                 SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.BLOCKS, 0.55F, 1.1F + crystalEchoes * 0.2F);
                         crystalEchoes++;
                     }
-                    if (queue != null && isAmethystNode(level, cursor)) {
+                    if (queue != null && isAmethystNode(level, cursor, state)) {
                         var candidate = cursor.immutable();
                         if (!visited.contains(candidate) && scheduled.add(candidate) && !isAlreadyQueued(queue, candidate)) {
                             queue.add(new PendingResonance(now + RELAY_DELAY_TICKS, candidate,

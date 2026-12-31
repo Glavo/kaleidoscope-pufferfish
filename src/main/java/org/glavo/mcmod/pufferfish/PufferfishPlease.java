@@ -72,21 +72,22 @@ public class PufferfishPlease {
             COMPONENTS.register("genes", () -> DataComponentType.<org.glavo.mcmod.pufferfish.genetics.PufferfishGenes>builder()
                     .persistent(org.glavo.mcmod.pufferfish.genetics.PufferfishGenes.CODEC)
                     .networkSynchronized(org.glavo.mcmod.pufferfish.genetics.PufferfishGenes.STREAM_CODEC).build());
-    /// Active breeding courtship, cooldown and juvenile timers on pufferfish entities.
+    /// Active breeding courtship, cooldown and juvenile timers on pufferfish entities (server-only).
     public static final DeferredHolder<AttachmentType<?>, AttachmentType<org.glavo.mcmod.pufferfish.genetics.PufferfishBreeding.State>> BREEDING_STATE =
             ATTACHMENTS.register("breeding_state", () -> AttachmentType.builder(() -> org.glavo.mcmod.pufferfish.genetics.PufferfishBreeding.State.DEFAULT)
-                    .serialize(org.glavo.mcmod.pufferfish.genetics.PufferfishBreeding.State.CODEC)
-                    .sync(org.glavo.mcmod.pufferfish.genetics.PufferfishBreeding.State.STREAM_CODEC).build());
-    /// Leash walking distance, guard cooldown, foraging cooldown and release grace state on pufferfish entities.
+                    .serialize(org.glavo.mcmod.pufferfish.genetics.PufferfishBreeding.State.CODEC).build());
+    /// Leash walking distance, guard cooldown, foraging cooldown and release grace state on pufferfish entities (server-only).
     public static final DeferredHolder<AttachmentType<?>, AttachmentType<org.glavo.mcmod.pufferfish.walking.PufferfishWalking.State>> WALKING_STATE =
             ATTACHMENTS.register("walking_state", () -> AttachmentType.builder(() -> org.glavo.mcmod.pufferfish.walking.PufferfishWalking.State.DEFAULT)
-                    .serialize(org.glavo.mcmod.pufferfish.walking.PufferfishWalking.State.CODEC)
-                    .sync(org.glavo.mcmod.pufferfish.walking.PufferfishWalking.State.STREAM_CODEC).build());
-    /// Transient duel membership, corner badge and stun state on pufferfish entities.
+                    .serialize(org.glavo.mcmod.pufferfish.walking.PufferfishWalking.State.CODEC).build());
+    /// Transient client-visible flag suppressing dry-land flopping right after unleashing a pufferfish.
+    public static final DeferredHolder<AttachmentType<?>, AttachmentType<Boolean>> WALKING_GRACE =
+            ATTACHMENTS.register("walking_grace", () -> AttachmentType.builder(() -> Boolean.FALSE)
+                    .sync(net.minecraft.network.codec.ByteBufCodecs.BOOL).build());
+    /// Server-side duel membership, corner badge, stun state and pending restore health on pufferfish entities.
     public static final DeferredHolder<AttachmentType<?>, AttachmentType<org.glavo.mcmod.pufferfish.duel.PufferfishDuelState>> DUEL_STATE =
             ATTACHMENTS.register("duel_state", () -> AttachmentType.builder(() -> org.glavo.mcmod.pufferfish.duel.PufferfishDuelState.DEFAULT)
-                    .serialize(org.glavo.mcmod.pufferfish.duel.PufferfishDuelState.CODEC)
-                    .sync(org.glavo.mcmod.pufferfish.duel.PufferfishDuelState.STREAM_CODEC).build());
+                    .serialize(org.glavo.mcmod.pufferfish.duel.PufferfishDuelState.CODEC).build());
     /// Persistent canopy lock and temporary charge.
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<PufferfishUmbrellaState>> UMBRELLA_STATE =
             COMPONENTS.register("umbrella_state", () -> DataComponentType.<PufferfishUmbrellaState>builder()

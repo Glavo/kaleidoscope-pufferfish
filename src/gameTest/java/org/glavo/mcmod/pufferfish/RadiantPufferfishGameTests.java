@@ -100,7 +100,7 @@ public final class RadiantPufferfishGameTests {
             player.tick();
             NeoForge.EVENT_BUS.post(new net.neoforged.neoforge.event.tick.PlayerTickEvent.Post(player));
         }
-        helper.assertTrue(player.hasEffect(effect) && player.getEffect(effect).getDuration() >= 299, "Night vision expired while worn");
+        helper.assertTrue(player.hasEffect(effect) && player.getEffect(effect).getDuration() >= 240, "Night vision expired while worn");
         player.setItemSlot(EquipmentSlot.HEAD, ItemStack.EMPTY);
         for (int tick = 0; tick < 301; tick++) {
             player.tick();

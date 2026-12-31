@@ -174,6 +174,11 @@ public final class PufferfishBalloon extends VehicleEntity implements Leashable 
         return entityData.get(BALLOON_FISH).copy();
     }
 
+    /// Returns the raw synchronized stack without copying for read-only callers.
+    public ItemStack balloonFishReadOnly() {
+        return entityData.get(BALLOON_FISH);
+    }
+
     /// Returns the raw synchronized stack without copying for internal read-only checks.
     private ItemStack balloonFishRaw() {
         return entityData.get(BALLOON_FISH);

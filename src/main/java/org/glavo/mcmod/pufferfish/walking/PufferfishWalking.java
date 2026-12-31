@@ -5,15 +5,12 @@ package org.glavo.mcmod.pufferfish.walking;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import io.netty.buffer.ByteBuf;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -100,12 +97,21 @@ public final class PufferfishWalking {
         return current == null ? State.DEFAULT : current;
     }
 
-    /// Persists or removes the walking state attachment on a pufferfish.
+    /// Persists or removes the walking state attachment and syncs only edge transitions of the grace flag.
     public static void setState(Pufferfish fish, State next) {
         if (next.isEmpty()) {
             fish.removeData(PufferfishPlease.WALKING_STATE);
         } else {
             fish.setData(PufferfishPlease.WALKING_STATE, next);
+        }
+        boolean hadGrace = Boolean.TRUE.equals(fish.getExistingDataOrNull(PufferfishPlease.WALKING_GRACE));
+        boolean hasGrace = next.unleashGraceTicks() > 0;
+        if (hadGrace != hasGrace) {
+            if (hasGrace) {
+                fish.setData(PufferfishPlease.WALKING_GRACE, Boolean.TRUE);
+            } else {
+                fish.removeData(PufferfishPlease.WALKING_GRACE);
+            }
         }
     }
 
@@ -128,8 +134,11 @@ public final class PufferfishWalking {
 
     /// Suppresses vanilla ground-flopping while leashed or during post-release grace ticks.
     public static boolean suppressFlop(Pufferfish fish) {
-        return PufferfishWalkingConfig.value(PufferfishWalkingConfig.ENABLED)
-                && (fish.isLeashed() || state(fish).unleashGraceTicks() > 0);
+        if (!PufferfishWalkingConfig.value(PufferfishWalkingConfig.ENABLED)) return false;
+        if (fish.isLeashed()) return true;
+        return fish.level().isClientSide()
+                ? Boolean.TRUE.equals(fish.getExistingDataOrNull(PufferfishPlease.WALKING_GRACE))
+                : state(fish).unleashGraceTicks() > 0;
     }
 
     /// Returns whether the pufferfish is currently hovering in air-balloon walking mode.
@@ -301,7 +310,7 @@ public final class PufferfishWalking {
 
         if (PufferfishWalkingConfig.value(PufferfishWalkingConfig.GUARD_ENABLED)) {
             tickFenceAlerts(server, fish, holder, stored);
-            if (nextGuardCooldown == 0) {
+            if (nextGuardCooldown == 0 && (fish.tickCount + fish.getId()) % 5 == 0) {
                 @Nullable var target = findGuardTarget(server, fish, holder);
                 if (target != null) {
                     triggerGuardStrike(server, fish, holder, target);
@@ -652,32 +661,6 @@ public final class PufferfishWalking {
                 Codec.DOUBLE.optionalFieldOf("last_z", 0.0).forGetter(State::lastZ),
                 Codec.BOOL.optionalFieldOf("has_last_pos", false).forGetter(State::hasLastPos)
         ).apply(instance, State::new));
-
-        /// Network codec synchronizing walking state to clients.
-        public static final StreamCodec<ByteBuf, State> STREAM_CODEC = StreamCodec.of(
-                (buffer, state) -> {
-                    ByteBufCodecs.DOUBLE.encode(buffer, state.walkedBlocks);
-                    ByteBufCodecs.DOUBLE.encode(buffer, state.forageDistance);
-                    ByteBufCodecs.VAR_INT.encode(buffer, state.forageCooldown);
-                    ByteBufCodecs.VAR_INT.encode(buffer, state.guardCooldown);
-                    ByteBufCodecs.VAR_INT.encode(buffer, state.unleashGraceTicks);
-                    ByteBufCodecs.BOOL.encode(buffer, state.wasAirLeashed);
-                    ByteBufCodecs.DOUBLE.encode(buffer, state.lastX);
-                    ByteBufCodecs.DOUBLE.encode(buffer, state.lastZ);
-                    ByteBufCodecs.BOOL.encode(buffer, state.hasLastPos);
-                },
-                buffer -> new State(
-                        ByteBufCodecs.DOUBLE.decode(buffer),
-                        ByteBufCodecs.DOUBLE.decode(buffer),
-                        ByteBufCodecs.VAR_INT.decode(buffer),
-                        ByteBufCodecs.VAR_INT.decode(buffer),
-                        ByteBufCodecs.VAR_INT.decode(buffer),
-                        ByteBufCodecs.BOOL.decode(buffer),
-                        ByteBufCodecs.DOUBLE.decode(buffer),
-                        ByteBufCodecs.DOUBLE.decode(buffer),
-                        ByteBufCodecs.BOOL.decode(buffer)
-                )
-        );
 
         /// Sanitizes distance and cooldown fields to finite non-negative values.
         public State {

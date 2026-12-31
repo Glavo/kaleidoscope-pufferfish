@@ -50,6 +50,7 @@ import org.glavo.mcmod.pufferfish.entity.PufferfishBalloon;
 import org.glavo.mcmod.pufferfish.entity.PufferfishChariot;
 import org.jetbrains.annotations.NotNullByDefault;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.Unmodifiable;
 
 /// Cross-form buff, trade-off, aura, burst, food-gene and immunity coordinator for pufferfish genetics.
 @NotNullByDefault
@@ -75,6 +76,10 @@ public final class PufferfishGeneEffects {
     /// Luck bonus granted by lucky off-hand items.
     private static final ResourceLocation OFF_LUCK = PufferfishPlease.id("gene_off_luck");
 
+    /// Slots checked for active player and mob gene equipment traits.
+    private static final EquipmentSlot @Unmodifiable [] CHECKED_SLOTS = {
+            EquipmentSlot.HEAD, EquipmentSlot.MAINHAND, EquipmentSlot.OFFHAND
+    };
     /// Per-level cooldown expiry timestamps preventing volatile II retaliation loops.
     private static final Map<ServerLevel, Map<UUID, Long>> VOLATILE_RETALIATION_COOLDOWNS = new WeakHashMap<>();
 
@@ -472,14 +477,14 @@ public final class PufferfishGeneEffects {
             return chariot.specs().traitGrade(PufferfishTrait.VENOMOUS) > 0;
         }
         if (entity.getVehicle() instanceof PufferfishBalloon balloon) {
-            return PufferfishGenes.hasTrait(balloon.balloonFish(), PufferfishTrait.VENOMOUS);
+            return PufferfishGenes.hasTrait(balloon.balloonFishReadOnly(), PufferfishTrait.VENOMOUS);
         }
         return false;
     }
 
     /// Returns whether a living entity holds or wears a pufferfish weapon expressing the given trait.
     private static boolean hasEquippedTrait(LivingEntity entity, PufferfishTrait trait) {
-        for (var slot : new EquipmentSlot[] {EquipmentSlot.HEAD, EquipmentSlot.MAINHAND, EquipmentSlot.OFFHAND}) {
+        for (var slot : CHECKED_SLOTS) {
             var stack = entity.getItemBySlot(slot);
             if (!PufferfishItems.isWeapon(stack)) continue;
             if (slot == EquipmentSlot.HEAD && !(entity instanceof Player || entity instanceof IronGolem
@@ -494,7 +499,7 @@ public final class PufferfishGeneEffects {
     /// Merges active traits across head, main-hand and off-hand pufferfish items without losing extra traits.
     private static int[] equippedTraits(Player player) {
         var result = new int[PufferfishTrait.values().length];
-        for (var slot : new EquipmentSlot[] {EquipmentSlot.HEAD, EquipmentSlot.MAINHAND, EquipmentSlot.OFFHAND}) {
+        for (var slot : CHECKED_SLOTS) {
             var stack = player.getItemBySlot(slot);
             if (PufferfishItems.isWeapon(stack)) {
                 mergeTraitGrades(result, PufferfishGenes.of(stack));

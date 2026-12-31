@@ -90,9 +90,10 @@ public final class PufferfishDurability {
         var state = stack.get(PufferfishPlease.MANAGED_DURABILITY.get());
         if (state != null && !state.matches(stack)) stack.remove(PufferfishPlease.MANAGED_DURABILITY.get());
         if (stack.has(DataComponents.MAX_DAMAGE)) return;
-        stack.set(PufferfishPlease.MANAGED_DURABILITY.get(), new State(maximum(stack)));
+        int max = maximum(stack);
+        stack.set(PufferfishPlease.MANAGED_DURABILITY.get(), new State(max));
         stack.set(DataComponents.MAX_STACK_SIZE, 1);
-        stack.set(DataComponents.MAX_DAMAGE, maximum(stack));
+        stack.set(DataComponents.MAX_DAMAGE, max);
         if (!stack.has(DataComponents.DAMAGE)) stack.set(DataComponents.DAMAGE, 0);
     }
 
@@ -156,8 +157,10 @@ public final class PufferfishDurability {
         if (wearer.level().isClientSide || wearer.hasInfiniteMaterials()) return;
         for (var slot : EquipmentSlot.values()) {
             var stack = wearer.getItemBySlot(slot);
-            if (PufferfishItems.isWeapon(stack) && (slot == EquipmentSlot.HEAD || stack.getEnchantments().keySet().stream()
-                    .anyMatch(enchantment -> enchantment.is(net.minecraft.world.item.enchantment.Enchantments.THORNS)))) activate(stack);
+            if (PufferfishItems.isWeapon(stack) && (slot == EquipmentSlot.HEAD
+                    || PufferfishEnchantments.storedLevel(stack, net.minecraft.world.item.enchantment.Enchantments.THORNS) > 0)) {
+                activate(stack);
+            }
         }
     }
 

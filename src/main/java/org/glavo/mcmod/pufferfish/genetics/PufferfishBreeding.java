@@ -5,7 +5,6 @@ package org.glavo.mcmod.pufferfish.genetics;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import io.netty.buffer.ByteBuf;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
@@ -14,8 +13,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -737,7 +734,7 @@ public final class PufferfishBreeding {
         return pickWeightedExcluding(weights, excluded, random);
     }
 
-    /// Persistent breeding timers synchronized to clients for juvenile scaling and heart indicators.
+    /// Server-side persistent breeding timers.
     public record State(int loveTicks, int cooldownTicks, int juvenileTicks, boolean gourmetBonus) {
         /// Idle adult state with no active courtship or cooldown.
         public static final State DEFAULT = new State(0, 0, 0, false);
@@ -749,15 +746,6 @@ public final class PufferfishBreeding {
                 Codec.INT.optionalFieldOf("juvenile_ticks", 0).forGetter(State::juvenileTicks),
                 Codec.BOOL.optionalFieldOf("gourmet_bonus", false).forGetter(State::gourmetBonus)
         ).apply(instance, State::new));
-
-        /// Network codec synchronizing breeding status to clients.
-        public static final StreamCodec<ByteBuf, State> STREAM_CODEC = StreamCodec.composite(
-                ByteBufCodecs.VAR_INT, State::loveTicks,
-                ByteBufCodecs.VAR_INT, State::cooldownTicks,
-                ByteBufCodecs.VAR_INT, State::juvenileTicks,
-                ByteBufCodecs.BOOL, State::gourmetBonus,
-                State::new
-        );
 
         /// Sanitizes timer fields to non-negative values.
         public State {
