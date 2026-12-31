@@ -9,6 +9,7 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.util.Mth;
 import org.glavo.mcmod.pufferfish.PufferfishMaterial;
+import org.glavo.mcmod.pufferfish.umbrella.PufferfishUmbrellaStyle;
 import org.jetbrains.annotations.NotNullByDefault;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
@@ -28,7 +29,7 @@ final class UmbrellaTrail {
     private static Matrix4f grip(UmbrellaMotionSample frame, float side, boolean firstPerson) {
         if (firstPerson) {
             var pose = new PoseStack();
-            PufferfishUmbrellaRenderer.grip(pose, frame, side, 0, 0);
+            UmbrellaGrip.view(frame).apply(pose, side, 0, 0);
             return pose.last().pose();
         }
         float turn = frame.turn(side);
@@ -47,6 +48,7 @@ final class UmbrellaTrail {
         if (frame.open() > 0 || frame.guard() > 0 || frame.move() == LIGHT_POKE
                 || t <= draw || t >= 0.60F) return;
         int color = switch (material) {
+            case HEAVY -> 0xCFD7DD;
             case VOID -> 0xCB9AFF;
             case RADIANT, GOLDEN -> 0xFFE693;
             case REDSTONE -> 0xFF9681;
@@ -57,8 +59,12 @@ final class UmbrellaTrail {
         var basis = new Matrix4f(pose.last().pose()).mul(grip(frame, side, firstPerson).invert());
         var vertices = buffers.getBuffer(RenderType.debugStructureQuads());
         float fade = UmbrellaMotionSample.ease(t, draw, draw + 0.10F) * (1 - UmbrellaMotionSample.ease(t, 0.41F, 0.60F));
-        float length = Math.min(t - draw, frame.move() == COMBO_1 ? 0.14F : 0.21F);
-        float width = firstPerson ? 0.075F : 0.11F;
+        float length = Math.min(t - draw, frame.style() == PufferfishUmbrellaStyle.PHANTOM ? 0.25F : 0.18F);
+        float width = switch (frame.style()) {
+            case RANGER -> 0.24F;
+            case TITAN -> 0.42F;
+            case PHANTOM -> 0.34F;
+        };
         float extent = PufferfishUmbrellaModel.tip(frame.style());
         var previous = new Vector3f();
         var inside = new Vector3f();

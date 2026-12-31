@@ -224,8 +224,13 @@ public final class PufferfishUmbrellaPose {
                 var free = right ? model.leftArm : model.rightArm;
                 float balance = Math.max(guard, Math.min(1, frame.strike() + 0.45F * frame.windup() + 0.32F * Math.abs(arc)));
                 boolean heavy = frame.style() == PufferfishUmbrellaStyle.TITAN;
-                free.xRot = Mth.lerp(balance, free.xRot, heavy ? -1.14F : 0.78F * reach - 0.6F * arc - 0.45F * guard);
-                free.yRot = Mth.lerp(balance, free.yRot, turn + mirror * (heavy ? 0.45F : -0.38F));
+                float pitch = switch (frame.style()) {
+                    case RANGER -> 0.78F * reach - 0.6F * arc - 0.45F * guard;
+                    case PHANTOM -> 0.56F * reach + 0.38F * frame.lift() - 0.28F * arc - 0.45F * guard;
+                    case TITAN -> arm.xRot + 0.12F;
+                };
+                free.xRot = Mth.lerp(balance, free.xRot, pitch);
+                free.yRot = Mth.lerp(balance, free.yRot, heavy ? arm.yRot + mirror * 0.83F : turn - mirror * 0.38F);
                 free.zRot = Mth.lerp(balance, free.zRot, -mirror * (heavy ? 0.12F : 0.58F + 0.45F * reach));
             }
         }

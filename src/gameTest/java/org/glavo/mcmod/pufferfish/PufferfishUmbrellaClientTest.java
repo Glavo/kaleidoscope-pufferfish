@@ -39,6 +39,7 @@ import org.glavo.mcmod.pufferfish.umbrella.UmbrellaSwingPayload;
 import org.glavo.mcmod.pufferfish.umbrella.PufferfishUmbrellaState;
 import org.glavo.mcmod.pufferfish.umbrella.PufferfishUmbrellas;
 import org.jetbrains.annotations.NotNullByDefault;
+import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 
@@ -57,6 +58,7 @@ public final class PufferfishUmbrellaClientTest {
         verifyBufferedAttacks(minecraft);
         verifyPrediction(minecraft);
         verifyControls(minecraft);
+        verifyPerspective(minecraft);
         verifyShelter(minecraft);
         var live = minecraft.renderBuffers().bufferSource();
         var pose = new PoseStack();
@@ -235,6 +237,13 @@ public final class PufferfishUmbrellaClientTest {
             return false;
         }
 
+        /// Keep skin lookup independent of a live connection.
+        @Override
+        public net.minecraft.client.resources.PlayerSkin getSkin() {
+            return net.minecraft.client.resources.DefaultPlayerSkin.get(new java.util.UUID(0,
+                    getMainArm() == HumanoidArm.RIGHT ? 15 : 6));
+        }
+
         /// Complete the attack cooldown without ticking the isolated network connection.
         void chargeAttack() {
             attackStrengthTicker = 32;
@@ -260,6 +269,78 @@ public final class PufferfishUmbrellaClientTest {
         var pose = new PoseStack();
         renderer.applyForgeHandTransform(pose, player, player.getMainArm(), stack, 0.5F, equip, swing);
         return pose.last().pose();
+    }
+
+    /// Measure the moving grip and shaft after projection into a 16:9 Minecraft hand view.
+    private static void verifyPerspective(Minecraft minecraft) {
+        @Nullable var oldPlayer = minecraft.player;
+        try {
+            for (var variant : java.util.List.of(PufferfishVariant.NORMAL, PufferfishVariant.HEAVY, PufferfishVariant.VOID)) {
+                var style = PufferfishUmbrellaStyle.of(variant.material());
+                for (var arm : HumanoidArm.values()) {
+                    var player = new TestPlayer(minecraft);
+                    minecraft.player = player;
+                    player.setMainArm(arm);
+                    player.setOnGround(true);
+                    var stack = PufferfishUmbrellas.VARIANTS.get(variant).toStack();
+                    player.setItemInHand(InteractionHand.MAIN_HAND, stack);
+                    var renderer = (PufferfishUmbrellaRenderer) IClientItemExtensions.of(stack).getCustomRenderer();
+                    for (var move : java.util.List.of(PufferfishUmbrellaMove.COMBO_1, PufferfishUmbrellaMove.COMBO_2,
+                            PufferfishUmbrellaMove.COMBO_3)) {
+                        player.tickCount += 24;
+                        int start = player.tickCount;
+                        PufferfishUmbrellaPose.play(player, new UmbrellaActionPayload(player.getId(), style, move, (byte) 0, false));
+                        float extent = PufferfishUmbrellaModel.tip(style);
+                        float minHand = 1, maxHand = -1, minBlade = 1, maxBlade = -1;
+                        float contact = Float.POSITIVE_INFINITY;
+                        for (int sample = 0; sample <= 40; sample++) {
+                            float age = sample * move.duration(style) / 40.0F;
+                            player.tickCount = start + (int) age;
+                            var pose = new PoseStack();
+                            renderer.applyForgeHandTransform(pose, player, arm, stack, age % 1, 1, 0.6F);
+                            var projection = new Matrix4f().perspective((float) Math.toRadians(70), 16F / 9, 0.05F, 100)
+                                    .mul(pose.last().pose());
+                            var hand = projection.transformProject(new org.joml.Vector3f());
+                            var blade = projection.transformProject(new org.joml.Vector3f(0, extent * 0.60F, 0));
+                            var tip = projection.transformProject(new org.joml.Vector3f(0, extent, 0));
+                            if (!hand.isFinite() || Math.abs(hand.x) > 0.97F || Math.abs(hand.y) > 0.97F) {
+                                throw new IllegalStateException("Grip left the frame: " + style + ", " + move + ", " + hand);
+                            }
+                            contact = Math.min(contact, tip.x * tip.x + tip.y * tip.y);
+                            boolean vertical = style == PufferfishUmbrellaStyle.TITAN && move == PufferfishUmbrellaMove.COMBO_3;
+                            minHand = Math.min(minHand, vertical ? hand.y : hand.x);
+                            maxHand = Math.max(maxHand, vertical ? hand.y : hand.x);
+                            minBlade = Math.min(minBlade, vertical ? blade.y : blade.x);
+                            maxBlade = Math.max(maxBlade, vertical ? blade.y : blade.x);
+                            if (sample == 10) {
+                                var capture = new RenderCapture();
+                                minecraft.getEntityRenderDispatcher().getItemInHandRenderer().renderItem(player, stack,
+                                        arm == HumanoidArm.RIGHT ? ItemDisplayContext.FIRST_PERSON_RIGHT_HAND
+                                                : ItemDisplayContext.FIRST_PERSON_LEFT_HAND,
+                                        arm == HumanoidArm.LEFT, pose, capture, LightTexture.FULL_BRIGHT);
+                                var skin = net.minecraft.client.renderer.RenderType.entitySolid(player.getSkin().texture());
+                                int arms = style == PufferfishUmbrellaStyle.TITAN ? 2 : 1;
+                                if (capture.count(skin) != 24 * arms) throw new IllegalStateException("Missing grip for " + style);
+                                if (style == PufferfishUmbrellaStyle.TITAN) {
+                                    player.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(net.minecraft.world.item.Items.SHIELD));
+                                    var one = new RenderCapture();
+                                    renderer.renderByItem(stack, arm == HumanoidArm.RIGHT ? ItemDisplayContext.FIRST_PERSON_RIGHT_HAND
+                                            : ItemDisplayContext.FIRST_PERSON_LEFT_HAND, pose, one, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
+                                    if (one.count(skin) != 24) throw new IllegalStateException("Iron grip took an occupied hand");
+                                    player.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
+                                }
+                            }
+                        }
+                        if (contact > 0.01F || maxHand - minHand < 0.46F || maxBlade - minBlade < 0.60F) {
+                            throw new IllegalStateException("Unreadable cut: " + style + ", " + move + ", " + contact
+                                    + ", " + (maxHand - minHand) + ", " + (maxBlade - minBlade));
+                        }
+                    }
+                }
+            }
+        } finally {
+            minecraft.player = oldPlayer;
+        }
     }
 
     /// The raised sweep travels above the aim line in both hands, including the heavy push.
