@@ -29,6 +29,8 @@ public final class PufferfishLampRecipe extends ShapedRecipe {
             if (PufferfishItems.isPufferfish(stack)) {
                 @Nullable var cultivation = stack.get(PufferfishPlease.CULTIVATION.get());
                 if (cultivation != null) result.set(PufferfishPlease.CULTIVATION.get(), cultivation);
+                @Nullable var genes = stack.get(PufferfishPlease.GENES.get());
+                if (genes != null) result.set(PufferfishPlease.GENES.get(), genes);
                 break;
             }
         }

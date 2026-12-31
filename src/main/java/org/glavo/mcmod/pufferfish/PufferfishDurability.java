@@ -68,7 +68,21 @@ public final class PufferfishDurability {
 
     public static int maximum(ItemStack stack) {
         var variant = PufferfishVariant.of(stack);
-        return variant == null ? 64 : variant.material().fishDurability();
+        if (variant == null) return 64;
+        int base = variant.material().fishDurability();
+        var genes = org.glavo.mcmod.pufferfish.genetics.PufferfishGenes.of(stack);
+        if (genes.isDefault()) return base;
+        double mult = genes.body().durabilityMultiplier();
+        int thick = genes.traitGrade(org.glavo.mcmod.pufferfish.genetics.PufferfishTrait.THICK_SKINNED);
+        if (thick == 1) mult *= 1.35;
+        else if (thick == 2) mult *= 1.75;
+        int swift = genes.traitGrade(org.glavo.mcmod.pufferfish.genetics.PufferfishTrait.SWIFT);
+        if (swift == 1) mult *= 0.85;
+        else if (swift == 2) mult *= 0.75;
+        int lucky = genes.traitGrade(org.glavo.mcmod.pufferfish.genetics.PufferfishTrait.LUCKY);
+        if (lucky == 1) mult *= 0.85;
+        else if (lucky == 2) mult *= 0.75;
+        return Math.max(1, (int) Math.round(base * mult));
     }
 
     public static void activate(ItemStack stack) {

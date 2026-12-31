@@ -77,7 +77,7 @@ public final class PufferfishChariotRenderer extends EntityRenderer<PufferfishCh
         var wheelOffsets = new net.minecraft.world.phys.Vec3[PufferfishChariot.WHEEL_COUNT];
         for (int slot = 0; slot < PufferfishChariot.WHEEL_COUNT; slot++) {
             var wheel = chariot.wheel(slot);
-            float scale = wheel.isEmpty() ? 1.0F : PufferfishSize.scale(wheel);
+            float scale = wheel.isEmpty() ? 1.0F : PufferfishSize.chariotWheelScale(wheel);
             var local = PufferfishChariot.wheelLocalOffset(slot, scale);
             wheelOffsets[slot] = local;
             chassisModel.renderAxle(pose, chassisBuffer, packedLight, OverlayTexture.NO_OVERLAY, slot, local);
@@ -91,7 +91,7 @@ public final class PufferfishChariotRenderer extends EntityRenderer<PufferfishCh
         for (int slot = 0; slot < PufferfishChariot.WHEEL_COUNT; slot++) {
             var wheel = chariot.wheel(slot);
             if (wheel.isEmpty()) continue;
-            float scale = PufferfishSize.scale(wheel);
+            float scale = PufferfishSize.chariotWheelScale(wheel);
             var local = wheelOffsets[slot];
 
             int pressure = chariot.pressure(slot);

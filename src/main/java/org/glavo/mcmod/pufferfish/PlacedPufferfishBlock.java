@@ -77,9 +77,11 @@ public class PlacedPufferfishBlock extends BaseEntityBlock implements SimpleWate
     public void setPlacedBy(Level level, BlockPos pos, BlockState state, net.minecraft.world.entity.LivingEntity placer, ItemStack stack) {
         super.setPlacedBy(level, pos, state, placer, stack);
         var cultivation = stack.get(PufferfishPlease.CULTIVATION.get());
-        if (cultivation != null && PufferfishLamps.isLamp(this) && level.getBlockEntity(pos) instanceof PlacedPufferfishBlockEntity entity) {
+        var genes = stack.get(PufferfishPlease.GENES.get());
+        if ((cultivation != null || genes != null) && PufferfishLamps.isLamp(this) && level.getBlockEntity(pos) instanceof PlacedPufferfishBlockEntity entity) {
             var fish = entity.fish();
-            fish.set(PufferfishPlease.CULTIVATION.get(), cultivation);
+            if (cultivation != null) fish.set(PufferfishPlease.CULTIVATION.get(), cultivation);
+            if (genes != null) fish.set(PufferfishPlease.GENES.get(), genes);
             entity.setFish(fish);
         }
     }
@@ -177,6 +179,8 @@ public class PlacedPufferfishBlock extends BaseEntityBlock implements SimpleWate
         if (entity instanceof PlacedPufferfishBlockEntity fish) {
             var cultivation = fish.fish().get(PufferfishPlease.CULTIVATION.get());
             if (cultivation != null) stack.set(PufferfishPlease.CULTIVATION.get(), cultivation);
+            var genes = fish.fish().get(PufferfishPlease.GENES.get());
+            if (genes != null) stack.set(PufferfishPlease.GENES.get(), genes);
         }
         return stack;
     }

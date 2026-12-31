@@ -45,6 +45,50 @@ public final class PufferfishTooltips {
         @Nullable var name = PufferfishCultivation.visibleName(stack);
         if (name != null) event.getToolTip().add(Component.translatable("tooltip.pufferfish_please.level", name)
                 .withStyle(ChatFormatting.GRAY));
+        appendGeneLines(stack, event.getToolTip(), event.getFlags().hasShiftDown());
+    }
+
+    /// Appends body gene, expressed traits, privacy-safe recessive hints and optional Shift trade-off details.
+    public static void appendGeneLines(net.minecraft.world.item.ItemStack stack, java.util.List<Component> lines, boolean expanded) {
+        var genes = org.glavo.mcmod.pufferfish.genetics.PufferfishGenes.of(stack);
+        if (genes.isDefault()) return;
+        if (genes.body() != org.glavo.mcmod.pufferfish.genetics.PufferfishBodyGene.NORMAL) {
+            lines.add(Component.translatable("tooltip.pufferfish_please.gene_body", genes.body().displayName())
+                    .withStyle(ChatFormatting.GRAY));
+        }
+        if (genes.primary() != null) {
+            lines.add(Component.translatable("tooltip.pufferfish_please.gene_trait",
+                    genes.primary().trait().displayName(genes.primary().grade())).withStyle(ChatFormatting.GRAY));
+        }
+        if (genes.secondary() != null) {
+            lines.add(Component.translatable("tooltip.pufferfish_please.gene_trait",
+                    genes.secondary().trait().displayName(genes.secondary().grade())).withStyle(ChatFormatting.GRAY));
+        }
+        if (genes.recessive() != null) {
+            lines.add(genes.recessiveRevealed()
+                    ? Component.translatable("tooltip.pufferfish_please.gene_recessive_revealed", genes.recessive().displayName())
+                            .withStyle(ChatFormatting.DARK_AQUA)
+                    : Component.translatable("tooltip.pufferfish_please.gene_recessive_hidden")
+                            .withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.ITALIC));
+        }
+        if (genes.lineageLocked()) {
+            lines.add(Component.translatable("tooltip.pufferfish_please.gene_locked")
+                    .withStyle(ChatFormatting.AQUA));
+        }
+        if (expanded) {
+            if (genes.body() != org.glavo.mcmod.pufferfish.genetics.PufferfishBodyGene.NORMAL) {
+                lines.add(Component.translatable(genes.body().summaryKey()).withStyle(ChatFormatting.DARK_GRAY));
+            }
+            if (genes.primary() != null) {
+                lines.add(Component.translatable(genes.primary().trait().summaryKey()).withStyle(ChatFormatting.DARK_GRAY));
+            }
+            if (genes.secondary() != null) {
+                lines.add(Component.translatable(genes.secondary().trait().summaryKey()).withStyle(ChatFormatting.DARK_GRAY));
+            }
+        } else {
+            lines.add(Component.translatable("tooltip.pufferfish_please.gene_shift_hint")
+                    .withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.ITALIC));
+        }
     }
 
     public static void hideCreativeCategory(RenderTooltipEvent.GatherComponents event) {

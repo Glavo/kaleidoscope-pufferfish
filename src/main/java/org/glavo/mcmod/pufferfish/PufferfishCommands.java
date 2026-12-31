@@ -78,7 +78,161 @@ public final class PufferfishCommands {
                                 .executes(context -> weatherSet(context.getSource(),
                                         StringArgumentType.getString(context, "type"),
                                         IntegerArgumentType.getInteger(context, "durationSeconds")))))));
+        root.then(Commands.literal("gene")
+                .then(Commands.literal("query").then(Commands.argument("target", EntityArgument.entity())
+                        .executes(context -> geneQuery(context.getSource(), EntityArgument.getEntity(context, "target")))))
+                .then(Commands.literal("clear").then(Commands.argument("targets", EntityArgument.entities())
+                        .executes(context -> geneClear(context.getSource(), EntityArgument.getEntities(context, "targets")))))
+                .then(Commands.literal("reveal").then(Commands.argument("targets", EntityArgument.entities())
+                        .executes(context -> geneReveal(context.getSource(), EntityArgument.getEntities(context, "targets")))))
+                .then(Commands.literal("lock").then(Commands.argument("targets", EntityArgument.entities())
+                        .then(Commands.argument("locked", com.mojang.brigadier.arguments.BoolArgumentType.bool())
+                                .executes(context -> geneLock(context.getSource(),
+                                        EntityArgument.getEntities(context, "targets"),
+                                        com.mojang.brigadier.arguments.BoolArgumentType.getBool(context, "locked"))))))
+                .then(Commands.literal("set").then(Commands.argument("targets", EntityArgument.entities())
+                        .then(Commands.literal("body").then(Commands.argument("body", StringArgumentType.word())
+                                .suggests((context, builder) -> {
+                                    for (var body : org.glavo.mcmod.pufferfish.genetics.PufferfishBodyGene.values()) {
+                                        if (body.getSerializedName().startsWith(builder.getRemaining())) {
+                                            builder.suggest(body.getSerializedName(), body.displayName());
+                                        }
+                                    }
+                                    return builder.buildFuture();
+                                })
+                                .executes(context -> geneSetBody(context.getSource(),
+                                        EntityArgument.getEntities(context, "targets"),
+                                        StringArgumentType.getString(context, "body")))))
+                        .then(Commands.literal("recessive").then(Commands.argument("trait", StringArgumentType.word())
+                                .suggests(PufferfishCommands::suggestTraits)
+                                .executes(context -> geneSetRecessive(context.getSource(),
+                                        EntityArgument.getEntities(context, "targets"),
+                                        StringArgumentType.getString(context, "trait")))))))
+                .then(Commands.literal("add").then(Commands.argument("targets", EntityArgument.entities())
+                        .then(Commands.argument("trait", StringArgumentType.word())
+                                .suggests(PufferfishCommands::suggestTraits)
+                                .executes(context -> geneAddTrait(context.getSource(),
+                                        EntityArgument.getEntities(context, "targets"),
+                                        StringArgumentType.getString(context, "trait"), 1))
+                                .then(Commands.argument("grade", IntegerArgumentType.integer(1, 2))
+                                        .executes(context -> geneAddTrait(context.getSource(),
+                                                EntityArgument.getEntities(context, "targets"),
+                                                StringArgumentType.getString(context, "trait"),
+                                                IntegerArgumentType.getInteger(context, "grade"))))))));
         event.getDispatcher().register(root);
+    }
+
+    /// Suggests all registered functional pufferfish gene trait IDs.
+    private static java.util.concurrent.CompletableFuture<com.mojang.brigadier.suggestion.Suggestions> suggestTraits(
+            com.mojang.brigadier.context.CommandContext<CommandSourceStack> context,
+            com.mojang.brigadier.suggestion.SuggestionsBuilder builder) {
+        for (var trait : org.glavo.mcmod.pufferfish.genetics.PufferfishTrait.values()) {
+            if (trait.getSerializedName().startsWith(builder.getRemaining())) {
+                builder.suggest(trait.getSerializedName(), trait.displayName());
+            }
+        }
+        return builder.buildFuture();
+    }
+
+    /// Queries the full genome of a live pufferfish or held pufferfish item.
+    private static int geneQuery(CommandSourceStack source, Entity entity) throws CommandSyntaxException {
+        var target = Target.read(entity);
+        var genes = org.glavo.mcmod.pufferfish.genetics.PufferfishGenes.of(target.fish);
+        var parts = new ArrayList<Component>();
+        parts.add(genes.body().displayName());
+        if (genes.primary() != null) parts.add(genes.primary().trait().displayName(genes.primary().grade()));
+        if (genes.secondary() != null) parts.add(genes.secondary().trait().displayName(genes.secondary().grade()));
+        if (genes.recessive() != null) {
+            parts.add(Component.translatable("commands.pufferfish_please.gene.recessive", genes.recessive().displayName()));
+        }
+        if (genes.lineageLocked()) parts.add(Component.translatable("tooltip.pufferfish_please.gene_locked"));
+        var summary = net.minecraft.network.chat.ComponentUtils.formatList(parts, Component.literal(" | "));
+        source.sendSuccess(() -> Component.translatable("commands.pufferfish_please.gene.query",
+                target.description(), summary), false);
+        return 1;
+    }
+
+    /// Updates the body gene across all selected pufferfish targets.
+    private static int geneSetBody(CommandSourceStack source, Collection<? extends Entity> entities, String bodyName)
+            throws CommandSyntaxException {
+        var body = org.glavo.mcmod.pufferfish.genetics.PufferfishBodyGene.byName(bodyName);
+        if (body == null) {
+            throw new DynamicCommandExceptionType(id ->
+                    Component.translatable("commands.pufferfish_please.gene.unknown_body", id)).create(bodyName);
+        }
+        return editGenes(source, entities, genes -> genes.withBody(body),
+                count -> Component.translatable("commands.pufferfish_please.gene.set_body", count, body.displayName()));
+    }
+
+    /// Inserts or upgrades a dominant trait (grade 1 or 2) across selected pufferfish targets.
+    private static int geneAddTrait(CommandSourceStack source, Collection<? extends Entity> entities,
+                                    String traitName, int grade) throws CommandSyntaxException {
+        var trait = org.glavo.mcmod.pufferfish.genetics.PufferfishTrait.byName(traitName);
+        if (trait == null) {
+            throw new DynamicCommandExceptionType(id ->
+                    Component.translatable("commands.pufferfish_please.gene.unknown_trait", id)).create(traitName);
+        }
+        return editGenes(source, entities, genes -> {
+            if (genes.primary() != null && genes.secondary() != null
+                    && genes.primary().trait() != trait && genes.secondary().trait() != trait) {
+                var nextRecessive = genes.recessive() == trait ? null : genes.recessive();
+                return new org.glavo.mcmod.pufferfish.genetics.PufferfishGenes(
+                        genes.body(), genes.primary(),
+                        new org.glavo.mcmod.pufferfish.genetics.PufferfishGenes.TraitAllele(trait, grade),
+                        nextRecessive, nextRecessive != null && genes.recessiveRevealed(), genes.lineageLocked());
+            }
+            return genes.withTrait(trait, grade);
+        }, count -> Component.translatable("commands.pufferfish_please.gene.add_trait", count, trait.displayName(grade)));
+    }
+
+    /// Assigns a revealed recessive trait across selected pufferfish targets.
+    private static int geneSetRecessive(CommandSourceStack source, Collection<? extends Entity> entities,
+                                        String traitName) throws CommandSyntaxException {
+        var trait = org.glavo.mcmod.pufferfish.genetics.PufferfishTrait.byName(traitName);
+        if (trait == null) {
+            throw new DynamicCommandExceptionType(id ->
+                    Component.translatable("commands.pufferfish_please.gene.unknown_trait", id)).create(traitName);
+        }
+        return editGenes(source, entities, genes -> genes.withRecessive(trait, true),
+                count -> Component.translatable("commands.pufferfish_please.gene.set_recessive", count, trait.displayName()));
+    }
+
+    /// Reveals hidden recessive traits across selected targets.
+    private static int geneReveal(CommandSourceStack source, Collection<? extends Entity> entities)
+            throws CommandSyntaxException {
+        return editGenes(source, entities, org.glavo.mcmod.pufferfish.genetics.PufferfishGenes::revealed,
+                count -> Component.translatable("commands.pufferfish_please.gene.reveal", count));
+    }
+
+    /// Sets or clears the ancient-pearl lineage lock across selected targets.
+    private static int geneLock(CommandSourceStack source, Collection<? extends Entity> entities, boolean locked)
+            throws CommandSyntaxException {
+        return editGenes(source, entities, genes -> genes.withLineageLocked(locked),
+                count -> Component.translatable("commands.pufferfish_please.gene.lock", count, Boolean.toString(locked)));
+    }
+
+    /// Clears all non-default genes across selected targets.
+    private static int geneClear(CommandSourceStack source, Collection<? extends Entity> entities)
+            throws CommandSyntaxException {
+        return editGenes(source, entities, ignored -> org.glavo.mcmod.pufferfish.genetics.PufferfishGenes.DEFAULT,
+                count -> Component.translatable("commands.pufferfish_please.gene.clear", count));
+    }
+
+    /// Validates all targets before mutating genomes in place.
+    private static int editGenes(CommandSourceStack source, Collection<? extends Entity> entities,
+                                 java.util.function.UnaryOperator<org.glavo.mcmod.pufferfish.genetics.PufferfishGenes> mutator,
+                                 java.util.function.IntFunction<Component> message) throws CommandSyntaxException {
+        var edits = new ArrayList<Target>();
+        for (var entity : entities) {
+            var target = Target.read(entity);
+            if (target.item.getCount() != 1) throw STACKED_ITEM.create(entity.getDisplayName());
+            var updated = mutator.apply(org.glavo.mcmod.pufferfish.genetics.PufferfishGenes.of(target.fish));
+            org.glavo.mcmod.pufferfish.genetics.PufferfishGenes.set(target.fish, updated);
+            edits.add(target);
+        }
+        edits.forEach(Target::apply);
+        source.sendSuccess(() -> message.apply(edits.size()), true);
+        return edits.size();
     }
 
     private static int weatherQuery(CommandSourceStack source) {

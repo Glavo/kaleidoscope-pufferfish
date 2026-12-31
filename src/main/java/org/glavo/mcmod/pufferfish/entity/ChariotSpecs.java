@@ -179,7 +179,7 @@ public record ChariotSpecs(
             int density = PufferfishEnchantments.storedLevel(stack, Enchantments.DENSITY);
             if (density > 0) sumDensity += 0.5 + 0.5 * density;
             maxPunch = Math.max(maxPunch, PufferfishEnchantments.storedLevel(stack, Enchantments.PUNCH));
-            sumScale += PufferfishSize.scale(stack);
+            sumScale += PufferfishSize.chariotWheelScale(stack);
             if (profile.sturdy()) sturdy++;
             if (profile.heavy()) heavy++;
             if (profile.radiant()) radiant++;
@@ -202,10 +202,10 @@ public record ChariotSpecs(
         float chassisHeight = Mth.clamp(1.50F + (avgScale - 1.0F) * 0.55F, 1.50F, 2.10F);
 
         // Compare left (slots 0, 2) vs right (slots 1, 3) wheel effectiveness for lean and gentle pull.
-        float leftPower = effect[0] * (wheels[0].isEmpty() ? 0.0F : PufferfishSize.scale(wheels[0]))
-                + effect[2] * (wheels[2].isEmpty() ? 0.0F : PufferfishSize.scale(wheels[2]));
-        float rightPower = effect[1] * (wheels[1].isEmpty() ? 0.0F : PufferfishSize.scale(wheels[1]))
-                + effect[3] * (wheels[3].isEmpty() ? 0.0F : PufferfishSize.scale(wheels[3]));
+        float leftPower = effect[0] * (wheels[0].isEmpty() ? 0.0F : PufferfishSize.chariotWheelScale(wheels[0]))
+                + effect[2] * (wheels[2].isEmpty() ? 0.0F : PufferfishSize.chariotWheelScale(wheels[2]));
+        float rightPower = effect[1] * (wheels[1].isEmpty() ? 0.0F : PufferfishSize.chariotWheelScale(wheels[1]))
+                + effect[3] * (wheels[3].isEmpty() ? 0.0F : PufferfishSize.chariotWheelScale(wheels[3]));
         float imbalance = leftPower - rightPower;
         float targetRoll = Mth.clamp(imbalance * 8.0F, -14.0F, 14.0F);
         // Pull gently toward the weaker side; a lone wheel pulls more noticeably.

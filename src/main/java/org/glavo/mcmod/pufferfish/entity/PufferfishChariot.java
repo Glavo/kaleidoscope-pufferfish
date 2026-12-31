@@ -504,7 +504,7 @@ public final class PufferfishChariot extends VehicleEntity {
         }
         setWheel(slot, ItemStack.EMPTY);
         if (!player.getInventory().add(wheel)) {
-            var offset = toWorldOffset(wheelLocalOffset(slot, PufferfishSize.scale(wheel)));
+            var offset = toWorldOffset(wheelLocalOffset(slot, PufferfishSize.chariotWheelScale(wheel)));
             var drop = new ItemEntity(level(), getX() + offset.x, getY() + offset.y, getZ() + offset.z, wheel);
             drop.setDefaultPickUpDelay();
             level().addFreshEntity(drop);
@@ -555,7 +555,7 @@ public final class PufferfishChariot extends VehicleEntity {
         if (!(level() instanceof ServerLevel server) || slot < 0 || slot >= WHEEL_COUNT) return;
         var released = wheel(slot);
         if (released.isEmpty()) return;
-        float scale = PufferfishSize.scale(released);
+        float scale = PufferfishSize.chariotWheelScale(released);
         var local = wheelLocalOffset(slot, scale);
         var worldPos = position().add(toWorldOffset(local));
         setWheel(slot, ItemStack.EMPTY);
@@ -600,7 +600,7 @@ public final class PufferfishChariot extends VehicleEntity {
     /// Emits warning hiss audio and cloud particles from an overpressurized wheel.
     private void ventWheel(ServerLevel server, int slot) {
         var stack = wheelRaw(slot);
-        float scale = stack.isEmpty() ? 1.0F : PufferfishSize.scale(stack);
+        float scale = stack.isEmpty() ? 1.0F : PufferfishSize.chariotWheelScale(stack);
         var pos = position().add(toWorldOffset(wheelLocalOffset(slot, scale)));
         server.playSound(null, pos.x, pos.y, pos.z, SoundEvents.PUFFER_FISH_BLOW_OUT, SoundSource.PLAYERS, 0.5F, 1.7F);
         server.sendParticles(ParticleTypes.CLOUD, pos.x, pos.y, pos.z, 4, 0.15, 0.1, 0.15, 0.025);
@@ -669,7 +669,7 @@ public final class PufferfishChariot extends VehicleEntity {
         for (int i = 0; i < WHEEL_COUNT; i++) {
             var wheel = wheel(i);
             if (wheel.isEmpty()) continue;
-            var offset = toWorldOffset(wheelLocalOffset(i, PufferfishSize.scale(wheel)));
+            var offset = toWorldOffset(wheelLocalOffset(i, PufferfishSize.chariotWheelScale(wheel)));
             var drop = new ItemEntity(level(), getX() + offset.x, getY() + offset.y, getZ() + offset.z, wheel);
             drop.setDefaultPickUpDelay();
             level().addFreshEntity(drop);
@@ -888,7 +888,7 @@ public final class PufferfishChariot extends VehicleEntity {
         }
         for (int i = 0; i < WHEEL_COUNT; i++) {
             if (pressure(i) >= 3 && !wheelRaw(i).isEmpty() && random.nextInt(4) == 0) {
-                var pos = position().add(toWorldOffset(wheelLocalOffset(i, PufferfishSize.scale(wheelRaw(i)))));
+                var pos = position().add(toWorldOffset(wheelLocalOffset(i, PufferfishSize.chariotWheelScale(wheelRaw(i)))));
                 level().addParticle(ParticleTypes.CLOUD, pos.x, pos.y + 0.15, pos.z, 0.0, 0.04, 0.0);
             }
         }

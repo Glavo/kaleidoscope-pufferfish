@@ -32,6 +32,7 @@ import snownee.jade.api.config.IPluginConfig;
 public final class PufferfishJadePlugin implements IWailaPlugin {
     private static final ResourceLocation ID = PufferfishPlease.id("level");
     private static final MapCodec<Component> DISPLAY = ComponentSerialization.CODEC.fieldOf(ID.toString());
+    private static final MapCodec<Component> GENE_DISPLAY = ComponentSerialization.CODEC.fieldOf(PufferfishPlease.id("genes").toString());
     private static final LevelProvider<EntityAccessor> ENTITY = new LevelProvider<>(
             accessor -> PufferfishData.stored((Pufferfish) accessor.getEntity()));
     private static final LevelProvider<BlockAccessor> BLOCK = new LevelProvider<>(
@@ -56,16 +57,42 @@ public final class PufferfishJadePlugin implements IWailaPlugin {
             implements IComponentProvider<T>, IServerDataProvider<T> {
         @Override public ResourceLocation getUid() { return ID; }
 
-        /// Synchronizes only the localized display structure, without talent or raw experience.
+        /// Synchronizes localized cultivation and privacy-safe gene summaries without raw talent or hidden traits.
         @Override
         public void appendServerData(CompoundTag data, T accessor) {
-            var name = PufferfishCultivation.visibleName(source.apply(accessor));
+            var stack = source.apply(accessor);
+            var name = PufferfishCultivation.visibleName(stack);
             if (name != null) accessor.writeData(DISPLAY, name);
+            var genes = org.glavo.mcmod.pufferfish.genetics.PufferfishGenes.of(stack);
+            if (!genes.isDefault()) {
+                var parts = new java.util.ArrayList<Component>();
+                if (genes.body() != org.glavo.mcmod.pufferfish.genetics.PufferfishBodyGene.NORMAL) {
+                    parts.add(genes.body().displayName());
+                }
+                if (genes.primary() != null) {
+                    parts.add(genes.primary().trait().displayName(genes.primary().grade()));
+                }
+                if (genes.secondary() != null) {
+                    parts.add(genes.secondary().trait().displayName(genes.secondary().grade()));
+                }
+                if (genes.recessive() != null) {
+                    parts.add(genes.recessiveRevealed()
+                            ? Component.translatable("tooltip.pufferfish_please.gene_recessive_revealed", genes.recessive().displayName())
+                            : Component.translatable("tooltip.pufferfish_please.gene_recessive_hidden"));
+                }
+                if (genes.lineageLocked()) {
+                    parts.add(Component.translatable("tooltip.pufferfish_please.gene_locked"));
+                }
+                if (!parts.isEmpty()) {
+                    accessor.writeData(GENE_DISPLAY, net.minecraft.network.chat.ComponentUtils.formatList(parts, Component.literal(" · ")));
+                }
+            }
         }
 
         @Override
         public void appendTooltip(ITooltip tooltip, T accessor, IPluginConfig config) {
             accessor.readData(DISPLAY).ifPresent(name -> tooltip.add(Component.translatable("tooltip.pufferfish_please.level", name)));
+            accessor.readData(GENE_DISPLAY).ifPresent(summary -> tooltip.add(Component.translatable("tooltip.pufferfish_please.genes_inline", summary)));
         }
     }
 }

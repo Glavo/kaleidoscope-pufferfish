@@ -42,7 +42,7 @@ public final class PlacedPufferfishRenderer implements BlockEntityRenderer<Place
         var texture = PufferfishTextures.entity(stack);
         pose.pushPose();
         pose.translate(0.5, 0, 0.5);
-        float scale = org.glavo.mcmod.pufferfish.PufferfishSize.scale(stack);
+        float scale = org.glavo.mcmod.pufferfish.PufferfishSize.placedVisualScale(stack);
         pose.translate(0, (1 - scale) * DeflatingPufferfishModel.floorOffset(org.glavo.mcmod.pufferfish.PufferfishDurability.deflationStage(stack)), 0);
         pose.scale(scale, scale, scale);
         pose.mulPose(Axis.YP.rotationDegrees(-state.getValue(PlacedPufferfishBlock.FACING).toYRot()));

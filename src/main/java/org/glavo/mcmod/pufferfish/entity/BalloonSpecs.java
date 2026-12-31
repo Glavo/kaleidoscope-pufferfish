@@ -140,8 +140,8 @@ public record BalloonSpecs(
         if (stage >= 3) climb = 0.0;
         double speed = profile.speed() * effectiveness;
         int ceiling = profile.heavy() ? 0 : Math.round((profile.ceiling() + rank * 14) * (stage == 1 ? 0.90F : stage >= 2 ? 0.65F : 1.0F));
-        float sizeScale = Math.min(PufferfishSize.scale(stack), 1.45F);
-        float height = Mth.clamp(2.2F + 2.4F * sizeScale, 4.2F, 5.8F);
+        float sizeScale = PufferfishSize.balloonVisualScale(stack);
+        float height = Mth.clamp(2.2F + 2.4F * sizeScale, 4.2F, 6.6F);
         boolean fireResistant = variant.material().fireResistant();
         boolean windStable = profile.sturdy() || profile.netherite() || profile.radiant() || profile.heavy();
         boolean unwaxedCopper = variant.material() == PufferfishMaterial.COPPER && !variant.waxed();

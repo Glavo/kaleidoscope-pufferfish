@@ -58,6 +58,11 @@ public class PufferfishPlease {
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<PufferfishCultivation>> CULTIVATION =
             COMPONENTS.register("cultivation", () -> DataComponentType.<PufferfishCultivation>builder()
                     .persistent(PufferfishCultivation.CODEC).networkSynchronized(PufferfishCultivation.STREAM_CODEC).build());
+    /// Sparse genome storing body size, dominant/recessive traits and lineage lock state.
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<org.glavo.mcmod.pufferfish.genetics.PufferfishGenes>> GENES =
+            COMPONENTS.register("genes", () -> DataComponentType.<org.glavo.mcmod.pufferfish.genetics.PufferfishGenes>builder()
+                    .persistent(org.glavo.mcmod.pufferfish.genetics.PufferfishGenes.CODEC)
+                    .networkSynchronized(org.glavo.mcmod.pufferfish.genetics.PufferfishGenes.STREAM_CODEC).build());
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<PufferfishLevel>> SKIN_LEVEL =
             COMPONENTS.register("skin_level", () -> DataComponentType.<PufferfishLevel>builder()
                     .persistent(PufferfishLevel.CODEC).networkSynchronized(net.minecraft.network.codec.ByteBufCodecs.fromCodec(PufferfishLevel.CODEC)).build());
@@ -181,6 +186,9 @@ public class PufferfishPlease {
         container.registerConfig(net.neoforged.fml.config.ModConfig.Type.SERVER,
                 org.glavo.mcmod.pufferfish.weather.PufferfishWeatherConfig.SPEC,
                 MODID + "-weather.toml");
+        container.registerConfig(net.neoforged.fml.config.ModConfig.Type.SERVER,
+                org.glavo.mcmod.pufferfish.genetics.PufferfishGeneticsConfig.SPEC,
+                MODID + "-genetics.toml");
         if (ModList.get().isLoaded("create")) {
             CreateIntegration.register(bus, container);
         }
