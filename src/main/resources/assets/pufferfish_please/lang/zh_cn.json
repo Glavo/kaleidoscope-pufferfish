@@ -834,5 +834,7 @@
   "item.pufferfish_please.yellow_pufferfish_skin_umbrella": "黄色河豚皮伞",
   "item.pufferfish_please.redstone_pufferfish_skin_umbrella": "红石河豚皮伞",
   "item.pufferfish_please.amethyst_pufferfish_skin_umbrella": "紫水晶河豚皮伞",
-  "item.pufferfish_please.sculk_pufferfish_skin_umbrella": "幽匿河豚皮伞"
+  "item.pufferfish_please.sculk_pufferfish_skin_umbrella": "幽匿河豚皮伞",
+  "message.pufferfish_please.umbrella.charge": "铜伞已充能，下次突刺附带雷击！",
+  "message.pufferfish_please.umbrella.slam": "铁伞千斤坠！"
 }

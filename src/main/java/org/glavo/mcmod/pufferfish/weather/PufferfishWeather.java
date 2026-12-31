@@ -97,6 +97,13 @@ public final class PufferfishWeather {
         return dimension == Level.OVERWORLD || dimension == PelagicShoal.LEVEL;
     }
 
+    /// Shared horizontal gust for gliders during a squall.
+    public static Vec3 squallWind(Level level) {
+        if (!isActive(level, PufferfishWeatherType.ABYSSAL_SQUALL)) return Vec3.ZERO;
+        long time = level.getGameTime();
+        return new Vec3(Math.sin(time * 0.04) * 0.025, 0, Math.cos(time * 0.03) * 0.018);
+    }
+
     /// Returns whether the specified custom weather is currently active in the given level.
     public static boolean isActive(Level level, PufferfishWeatherType type) {
         if (type == PufferfishWeatherType.NONE) return false;

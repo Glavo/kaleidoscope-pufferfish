@@ -834,5 +834,7 @@
   "item.pufferfish_please.yellow_pufferfish_skin_umbrella": "Yellow Pufferfish Skin Umbrella",
   "item.pufferfish_please.redstone_pufferfish_skin_umbrella": "Redstone Pufferfish Skin Umbrella",
   "item.pufferfish_please.amethyst_pufferfish_skin_umbrella": "Amethyst Pufferfish Skin Umbrella",
-  "item.pufferfish_please.sculk_pufferfish_skin_umbrella": "Sculk Pufferfish Skin Umbrella"
+  "item.pufferfish_please.sculk_pufferfish_skin_umbrella": "Sculk Pufferfish Skin Umbrella",
+  "message.pufferfish_please.umbrella.charge": "Umbrella charged! Your next thrust carries lightning.",
+  "message.pufferfish_please.umbrella.slam": "Iron Umbrella Slam!"
 }

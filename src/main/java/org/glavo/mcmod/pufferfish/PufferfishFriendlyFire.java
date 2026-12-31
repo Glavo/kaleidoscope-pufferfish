@@ -18,6 +18,9 @@ import net.neoforged.neoforge.event.entity.living.MobEffectEvent;
 import net.neoforged.neoforge.event.entity.player.AttackEntityEvent;
 import net.neoforged.neoforge.event.entity.EntityStruckByLightningEvent;
 import org.glavo.mcmod.pufferfish.entity.PufferfishFlailHead;
+import org.glavo.mcmod.pufferfish.umbrella.PufferfishUmbrellaBehavior;
+import org.glavo.mcmod.pufferfish.umbrella.PufferfishUmbrellaCombat;
+import org.glavo.mcmod.pufferfish.umbrella.PufferfishUmbrellaItem;
 import org.glavo.mcmod.pufferfish.entity.ThrownPufferfish;
 
 public final class PufferfishFriendlyFire {
@@ -46,8 +49,11 @@ public final class PufferfishFriendlyFire {
         }
     }
 
+    /// Prevents direct fish and umbrella attacks from disturbing cats.
     public static void attack(AttackEntityEvent event) {
-        if (event.getTarget() instanceof Cat && PufferfishItems.isWeapon(event.getEntity().getMainHandItem())) event.setCanceled(true);
+        var weapon = event.getEntity().getMainHandItem();
+        if (event.getTarget() instanceof Cat && (PufferfishItems.isWeapon(weapon)
+                || weapon.getItem() instanceof PufferfishUmbrellaItem)) event.setCanceled(true);
     }
 
     public static void lightning(EntityStruckByLightningEvent event) {
@@ -64,17 +70,20 @@ public final class PufferfishFriendlyFire {
                 || entity instanceof FallingBlockEntity falling && falling.getBlockState().getBlock() instanceof HeavyPufferfishBlock;
     }
 
+    /// Recognizes direct, reflected and retaliatory damage even without an attack event.
     private static boolean isPufferfishDamage(DamageSource source) {
+        if (source.getDirectEntity() instanceof net.minecraft.world.entity.projectile.Projectile projectile
+                && projectile.getPersistentData().getBoolean(PufferfishUmbrellaCombat.REFLECTED)) return true;
         if (isPufferfishSource(source.getDirectEntity()) || isPufferfishSource(source.getEntity())
                 || source.is(PufferfishContactDamage.DAMAGE_TYPE) || source.is(ThrownPufferfish.DAMAGE_TYPE)
                 || source.is(PufferfishChariots.RAM_DAMAGE_TYPE)
                 || source.is(org.glavo.mcmod.pufferfish.weather.PufferfishWeather.RAIN_BURST_DAMAGE_TYPE)) return true;
         if (source.is(DamageTypes.PLAYER_ATTACK) || source.is(DamageTypes.MOB_ATTACK) || source.is(DamageTypes.MOB_ATTACK_NO_AGGRO)) {
-            var weapon = source.getWeaponItem();
-            return weapon != null && PufferfishItems.isWeapon(weapon);
+            @org.jetbrains.annotations.Nullable var weapon = source.getWeaponItem();
+            return weapon != null && (PufferfishItems.isWeapon(weapon) || weapon.getItem() instanceof PufferfishUmbrellaItem);
         }
         if (source.is(DamageTypes.THORNS) && source.getEntity() instanceof LivingEntity wearer) {
-            if (PufferfishHeadgear.isWearing(wearer)) return true;
+            if (PufferfishHeadgear.isWearing(wearer) || !PufferfishUmbrellaBehavior.shelter(wearer).isEmpty()) return true;
             for (var slot : EquipmentSlot.values()) {
                 var stack = wearer.getItemBySlot(slot);
                 if (stack.getItem() instanceof ArmorItem armor && armor.getEquipmentSlot() == slot

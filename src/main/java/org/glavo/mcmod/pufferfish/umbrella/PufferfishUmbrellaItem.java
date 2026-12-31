@@ -8,12 +8,17 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.EquipmentSlotGroup;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.ClickAction;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.entity.SlotAccess;
+import net.neoforged.neoforge.common.ItemAbilities;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.Enchantment;
@@ -106,8 +111,45 @@ public final class PufferfishUmbrellaItem extends Item {
         boolean opening = !toggle || !state.lockedOpen();
         if (toggle) new PufferfishUmbrellaState(opening, state.lightningChargeTicks()).store(stack);
         else player.startUsingItem(hand);
+        if (opening) PufferfishUmbrellaCombat.open(player, stack);
         sound(level, player, opening);
         return toggle ? InteractionResultHolder.sidedSuccess(stack, level.isClientSide()) : InteractionResultHolder.consume(stack);
+    }
+
+    /// Changes the copper finish without losing wear, enchantments or canopy state.
+    public static ItemStack copper(ItemStack stack, int index) {
+        return stack.transmuteCopy(PufferfishUmbrellas.VARIANTS.get(PufferfishVariant.COPPER.get(index)).get(), 1);
+    }
+
+    /// Right-clicking the inventory slot with an axe removes wax or one oxidation stage.
+    @Override
+    public boolean overrideOtherStackedOnMe(ItemStack stack, ItemStack tool, Slot slot, ClickAction action,
+                                            Player player, SlotAccess carried) {
+        if (action != ClickAction.SECONDARY || variant.copperIndex() < 1 || !slot.allowModification(player)
+                || !tool.canPerformAction(variant.waxed() ? ItemAbilities.AXE_WAX_OFF : ItemAbilities.AXE_SCRAPE)) return false;
+        slot.setByPlayer(copper(stack, variant.waxed() ? variant.oxidation() : variant.oxidation() - 1));
+        if (player.level() instanceof net.minecraft.server.level.ServerLevel server) {
+            tool.hurtAndBreak(1, server, player, item -> {});
+            server.playSound(null, player.blockPosition(), variant.waxed() ? SoundEvents.AXE_WAX_OFF : SoundEvents.AXE_SCRAPE,
+                    SoundSource.PLAYERS, 1, 1);
+        }
+        return true;
+    }
+
+    /// Charge expires even when the umbrella is stowed.
+    @Override
+    public void inventoryTick(ItemStack stack, Level level, Entity owner, int slot, boolean selected) {
+        if (level.isClientSide()) return;
+        var state = PufferfishUmbrellaState.of(stack);
+        if (state.lightningChargeTicks() > 0) {
+            new PufferfishUmbrellaState(state.lockedOpen(), state.lightningChargeTicks() - 1).store(stack);
+        }
+    }
+
+    /// Component-only changes should not lower a held umbrella.
+    @Override
+    public boolean shouldCauseReequipAnimation(ItemStack oldStack, ItemStack newStack, boolean slotChanged) {
+        return slotChanged || !newStack.is(this);
     }
 
     /// Holds until release.
@@ -130,15 +172,32 @@ public final class PufferfishUmbrellaItem extends Item {
         if (opening) level.playSound(null, holder.blockPosition(), SoundEvents.BAT_TAKEOFF, SoundSource.PLAYERS, 0.45F, 1.5F);
     }
 
+    /// A closed heavy spear can smash while falling.
+    private boolean smashing(ItemStack stack, LivingEntity attacker) {
+        return variant.material() == PufferfishMaterial.HEAVY && PufferfishUmbrellaConfig.enabled()
+                && !isEffectivelyOpen(attacker, stack) && attacker.fallDistance > 1.5F && !attacker.isFallFlying();
+    }
+
+    /// Uses the heavy fish damage curve including Density.
+    @Override
+    public float getAttackDamageBonus(Entity target, float damage, net.minecraft.world.damagesource.DamageSource source) {
+        if (source.getDirectEntity() instanceof LivingEntity attacker && smashing(attacker.getMainHandItem(), attacker)) {
+            return org.glavo.mcmod.pufferfish.PufferfishCombat.smashBonus(attacker.getMainHandItem(), attacker.fallDistance);
+        }
+        return 0;
+    }
+
     /// Allows post-hit durability consumption.
     @Override
     public boolean hurtEnemy(ItemStack stack, LivingEntity target, LivingEntity attacker) {
+        if (smashing(stack, attacker)) org.glavo.mcmod.pufferfish.PufferfishCombat.smashHit(attacker, target);
         return true;
     }
 
     /// Successful melee hits cost one point.
     @Override
     public void postHurtEnemy(ItemStack stack, LivingEntity target, LivingEntity attacker) {
+        if (smashing(stack, attacker)) attacker.resetFallDistance();
         stack.hurtAndBreak(1, attacker, EquipmentSlot.MAINHAND);
     }
 

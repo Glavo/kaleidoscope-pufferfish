@@ -3,6 +3,19 @@
 
 package org.glavo.mcmod.pufferfish;
 
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.Arrow;
+import net.minecraft.world.phys.EntityHitResult;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.entity.ProjectileImpactEvent;
+import net.neoforged.neoforge.event.entity.living.LivingFallEvent;
+import org.glavo.mcmod.pufferfish.umbrella.PufferfishUmbrellaBehavior;
+import org.glavo.mcmod.pufferfish.weather.PufferfishWeather;
+import org.glavo.mcmod.pufferfish.weather.RainPufferfish;
 import java.util.List;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTest;
@@ -61,6 +74,127 @@ public final class PufferfishUmbrellaGameTests {
                         == (!heavyOnly || variant == PufferfishVariant.HEAVY), "Invalid enchantment " + key + " for " + variant);
             }
         }
+        helper.succeed();
+    }
+
+    /// Supplies a locked offhand canopy.
+    private static ItemStack equip(Player player, PufferfishVariant variant) {
+        var stack = PufferfishUmbrellas.VARIANTS.get(variant).toStack();
+        new PufferfishUmbrellaState(true, 0).store(stack);
+        player.setItemInHand(InteractionHand.OFF_HAND, stack);
+        return stack;
+    }
+
+    /// Verifies glide priority, the heavy slam and pet immunity.
+    @GameTest(template = "chariot_arena")
+    public static void umbrellaLanding(GameTestHelper helper) {
+        var player = helper.makeMockPlayer(GameType.SURVIVAL);
+        player.setPos(helper.absolutePos(new BlockPos(5, 5, 5)).getCenter());
+        player.setOnGround(false);
+        for (var variant : List.of(PufferfishVariant.NORMAL, PufferfishVariant.RADIANT, PufferfishVariant.HEAVY)) {
+            equip(player, variant);
+            player.fallDistance = 9;
+            player.setDeltaMovement(0, -1, 0);
+            PufferfishUmbrellaBehavior.move(player);
+            double expected = variant == PufferfishVariant.HEAVY ? -1.06 : variant == PufferfishVariant.RADIANT ? -0.12 : -0.16;
+            helper.assertTrue(Math.abs(player.getDeltaMovement().y - expected) < 0.001
+                    && player.fallDistance == (variant == PufferfishVariant.HEAVY ? 9 : 0), "Wrong glide for " + variant);
+        }
+        var cat = helper.spawn(EntityType.CAT, new BlockPos(4, 5, 5));
+        var enemy = helper.spawn(EntityType.ZOMBIE, new BlockPos(6, 5, 5));
+        float hp = cat.getHealth();
+        var fall = new LivingFallEvent(player, 9, 1);
+        PufferfishUmbrellaBehavior.fall(fall);
+        helper.assertTrue(fall.getDamageMultiplier() < 1 && enemy.getHealth() < enemy.getMaxHealth()
+                && cat.getHealth() == hp, "Heavy landing failed");
+        helper.succeed();
+    }
+
+    /// One canopy blocks rain and incoming arrows, with no wear on obsidian.
+    @GameTest(template = "chariot_arena")
+    public static void umbrellaShelter(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = helper.makeMockPlayer(GameType.SURVIVAL);
+        player.setPos(helper.absolutePos(new BlockPos(5, 3, 5)).getCenter());
+        level.addFreshEntity(player);
+        float hp = player.getHealth();
+        try {
+            for (var variant : List.of(PufferfishVariant.NORMAL, PufferfishVariant.STURDY)) {
+                var stack = equip(player, variant);
+                var drop = new RainPufferfish(PufferfishWeather.RAIN_PUFFERFISH.get(), level);
+                drop.setPos(player.position().add(0.5, 0, 0));
+                drop.setVolatile(true);
+                drop.resolveImpact(level, false);
+                var ordinary = new RainPufferfish(PufferfishWeather.RAIN_PUFFERFISH.get(), level);
+                ordinary.setPos(player.getEyePosition().add(0, 0.8, 0));
+                ordinary.setDeltaMovement(0, -0.8, 0);
+                ordinary.tick();
+                helper.assertTrue(ordinary.isRemoved() && player.getHealth() == hp && player.getActiveEffects().isEmpty()
+                        && stack.getDamageValue() == (variant == PufferfishVariant.STURDY ? 0 : 2), "Failed rain shield " + variant);
+                var arrow = new Arrow(EntityType.ARROW, level);
+                arrow.setPos(player.getEyePosition().add(0, 1, 0));
+                arrow.setDeltaMovement(0, -1, 0);
+                var impact = new ProjectileImpactEvent(arrow, new EntityHitResult(player, player.getEyePosition()));
+                NeoForge.EVENT_BUS.post(impact);
+                helper.assertTrue(impact.isCanceled() && arrow.getDeltaMovement().y > 0
+                        && stack.getDamageValue() == (variant == PufferfishVariant.STURDY ? 0 : 3), "Arrow deflection failed");
+            }
+        } finally {
+            player.discard();
+        }
+        helper.succeed();
+    }
+
+    /// A full sprint thrust applies poison and a forward step only after successful damage.
+    @GameTest(template = "chariot_arena")
+    public static void umbrellaLunge(GameTestHelper helper) {
+        var player = helper.makeMockPlayer(GameType.SURVIVAL);
+        player.setPos(helper.absolutePos(new BlockPos(5, 3, 5)).getCenter());
+        player.setNoGravity(true);
+        player.setYRot(0);
+        var stack = PufferfishUmbrellas.VARIANTS.get(PufferfishVariant.NORMAL).toStack();
+        player.setItemInHand(InteractionHand.MAIN_HAND, stack);
+        for (int i = 0; i < 24; i++) player.tick();
+        var enemy = helper.spawn(EntityType.VILLAGER, new BlockPos(5, 3, 7));
+        float hp = enemy.getHealth();
+        player.setOnGround(true);
+        player.setSprinting(true);
+        player.attack(enemy);
+        helper.assertTrue(Math.abs(hp - enemy.getHealth() - 6.25F) < 0.01 && enemy.hasEffect(MobEffects.POISON)
+                && player.getDeltaMovement().z > 0, "Incorrect spear hit: " + (hp - enemy.getHealth()) + ", " + player.getDeltaMovement());
+        new PufferfishUmbrellaState(true, 0).store(stack);
+        for (int i = 0; i < 24; i++) player.tick();
+        var other = helper.spawn(EntityType.VILLAGER, new BlockPos(5, 3, 7));
+        player.setSprinting(false);
+        player.attack(other);
+        helper.assertTrue(Math.abs(hp - other.getHealth() - 2.75F) < 0.01 && other.getDeltaMovement().horizontalDistance() > 0.8,
+                "Open slap did not trade damage for knockback");
+        helper.succeed();
+    }
+
+    /// Front-facing gusts spare cats and enemies behind the player.
+    @GameTest(template = "chariot_arena")
+    public static void umbrellaGust(GameTestHelper helper) {
+        var player = helper.makeMockPlayer(GameType.SURVIVAL);
+        player.setPos(helper.absolutePos(new BlockPos(5, 3, 5)).getCenter());
+        player.setYRot(0);
+        player.setXRot(0);
+        var stack = equip(player, PufferfishVariant.NORMAL);
+        var front = helper.spawn(EntityType.ZOMBIE, new BlockPos(5, 3, 7));
+        var back = helper.spawn(EntityType.ZOMBIE, new BlockPos(5, 3, 3));
+        var cat = helper.spawn(EntityType.CAT, new BlockPos(5, 3, 6));
+        float health = cat.getHealth();
+        stack.use(helper.getLevel(), player, InteractionHand.OFF_HAND);
+        helper.assertTrue(front.getDeltaMovement().z > 0 && front.getHealth() < front.getMaxHealth()
+                && back.getHealth() == back.getMaxHealth() && cat.getHealth() == health && cat.getActiveEffects().isEmpty(),
+                "Incorrect gust targets");
+        player.releaseUsingItem();
+        var second = helper.spawn(EntityType.ZOMBIE, new BlockPos(6, 3, 6));
+        stack.use(helper.getLevel(), player, InteractionHand.OFF_HAND);
+        helper.assertTrue(second.getHealth() == second.getMaxHealth(), "Repeated gust bypassed cooldown");
+        equip(player, PufferfishVariant.SCULK);
+        player.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 100));
+        helper.assertTrue(!player.hasEffect(MobEffects.DARKNESS), "Sculk umbrella allowed Darkness");
         helper.succeed();
     }
 

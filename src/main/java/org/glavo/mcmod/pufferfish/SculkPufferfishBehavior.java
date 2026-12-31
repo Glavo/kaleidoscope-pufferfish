@@ -104,6 +104,7 @@ public final class SculkPufferfishBehavior {
 
     /// Returns whether the entity wears a sculk pufferfish headgear or at least two pieces of sculk skin armor.
     public static boolean hasDarknessImmunity(LivingEntity entity) {
+        if (org.glavo.mcmod.pufferfish.umbrella.PufferfishUmbrellaBehavior.hasOpen(entity, PufferfishMaterial.SCULK)) return true;
         if (PufferfishHeadgear.isWearing(entity)) {
             @Nullable var head = PufferfishVariant.of(entity.getItemBySlot(EquipmentSlot.HEAD));
             if (head != null && head.material() == PufferfishMaterial.SCULK) return true;

@@ -35,6 +35,7 @@ import org.glavo.mcmod.pufferfish.PufferfishHeadgear;
 import org.glavo.mcmod.pufferfish.PufferfishItems;
 import org.glavo.mcmod.pufferfish.PufferfishMobs;
 import org.glavo.mcmod.pufferfish.PufferfishShields;
+import org.glavo.mcmod.pufferfish.umbrella.PufferfishUmbrellaBehavior;
 import org.jetbrains.annotations.NotNullByDefault;
 import org.jetbrains.annotations.Nullable;
 
@@ -117,6 +118,8 @@ public final class RainPufferfish extends Entity {
         var server = (ServerLevel) level();
         if (isInWater() || server.isWaterAt(blockPosition())) {
             resolveImpact(server, true);
+        } else if (!isVolatile() && rebound(server)) {
+            discard();
         } else if (onGround() || verticalCollision) {
             resolveImpact(server, false);
         } else if (tickCount >= MAX_LIFETIME_TICKS) {
@@ -146,6 +149,28 @@ public final class RainPufferfish extends Entity {
         discard();
     }
 
+    /// A canopy in either hand shelters its holder.
+    public static boolean isShelteredByUmbrella(LivingEntity holder) {
+        return !PufferfishUmbrellaBehavior.shelter(holder).isEmpty();
+    }
+
+    /// Releases a live fish above the rim before an ordinary drop can reach the holder's feet.
+    private boolean rebound(ServerLevel server) {
+        for (var target : server.getEntitiesOfClass(LivingEntity.class, getBoundingBox().inflate(0.55, 1.2, 0.55),
+                entity -> entity.isAlive() && !entity.isSpectator() && isShelteredByUmbrella(entity))) {
+            double rim = target.getEyeY() + 0.55;
+            if (getY() > rim || getY() - getDeltaMovement().y < rim) continue;
+            @Nullable var live = spawnLiveFish(server, fish(), new Vec3(getX(), rim, getZ()), true);
+            if (live == null) return false;
+            var away = position().subtract(target.position()).multiply(1, 0, 1).normalize();
+            if (away.lengthSqr() < 0.01) away = new Vec3(1, 0, 0);
+            live.setDeltaMovement(away.scale(0.36).add(0, 0.42, 0));
+            PufferfishUmbrellaBehavior.block(target, PufferfishUmbrellaBehavior.shelter(target));
+            return true;
+        }
+        return false;
+    }
+
     /// Deals a minor comedic bonk when a non-volatile drop lands directly on a vulnerable target.
     private void bonkEntityOnLanding(ServerLevel server) {
         var source = PufferfishWeather.rainDamageSource(server, position());
@@ -154,6 +179,10 @@ public final class RainPufferfish extends Entity {
                         && !(entity instanceof Cat) && !(entity instanceof Pufferfish)
                         && !PufferfishHeadgear.isWearing(entity)
                         && !isShelteredByBalloon(entity))) {
+            if (isShelteredByUmbrella(target)) {
+                PufferfishUmbrellaBehavior.block(target, PufferfishUmbrellaBehavior.shelter(target));
+                break;
+            }
             target.hurt(source, 1.0F);
             break;
         }
@@ -188,6 +217,11 @@ public final class RainPufferfish extends Entity {
             double distance = Math.sqrt(target.distanceToSqr(center));
             double strength = (1.0 - distance / BURST_RADIUS) * Explosion.getSeenPercent(center, target);
             if (strength <= 0.0) continue;
+            var canopy = PufferfishUmbrellaBehavior.shelter(target);
+            if (!canopy.isEmpty()) {
+                PufferfishUmbrellaBehavior.block(target, canopy);
+                continue;
+            }
             if (!target.hurt(source, (float) (MAX_BURST_DAMAGE * strength))) continue;
             PufferfishCombat.applyPassiveEffect(stack, target, this);
             var dir = target.position().subtract(center);
