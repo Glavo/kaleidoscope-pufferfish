@@ -208,7 +208,10 @@ public class PufferfishPleaseClient {
         event.registerReloadListener(umbrellaRenderer());
         event.registerReloadListener(lampRenderer());
         event.registerReloadListener(shieldRenderer());
-        event.registerReloadListener((net.minecraft.server.packs.resources.ResourceManagerReloadListener) manager -> PufferfishGloveRenderer.reset());
+        event.registerReloadListener((net.minecraft.server.packs.resources.ResourceManagerReloadListener) manager -> {
+            PufferfishGloveRenderer.reset();
+            PelagicShoalEffects.resetResources();
+        });
     }
 
     private void wrapModels(ModelEvent.ModifyBakingResult event) {

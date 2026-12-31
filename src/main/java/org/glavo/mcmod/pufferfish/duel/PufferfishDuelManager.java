@@ -5,34 +5,20 @@ package org.glavo.mcmod.pufferfish.duel;
 
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 import java.util.WeakHashMap;
-import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerBossEvent;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.BossEvent;
-import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.animal.Pufferfish;
 import net.minecraft.world.phys.Vec3;
-import org.glavo.mcmod.pufferfish.PufferfishCultivation;
 import org.glavo.mcmod.pufferfish.PufferfishData;
-import org.glavo.mcmod.pufferfish.PufferfishDurability;
-import org.glavo.mcmod.pufferfish.PufferfishEffects;
-import org.glavo.mcmod.pufferfish.PufferfishLevel;
-import org.glavo.mcmod.pufferfish.PufferfishPlease;
-import org.glavo.mcmod.pufferfish.entity.MaterialPufferfish;
-import org.glavo.mcmod.pufferfish.genetics.PufferfishGeneEffects;
-import org.glavo.mcmod.pufferfish.genetics.PufferfishGenes;
-import org.glavo.mcmod.pufferfish.weather.PufferfishWeather;
 import org.jetbrains.annotations.NotNullByDefault;
 import org.jetbrains.annotations.Nullable;
 
@@ -122,8 +108,8 @@ public final class PufferfishDuelManager {
         if (red.isLeashed()) red.dropLeash(true, true);
         if (blue.isLeashed()) blue.dropLeash(true, true);
 
-        updateBossBars(level, match, red, blue);
-        broadcastNearby(level, center, Component.translatable("message.pufferfish_please.duel_start",
+        DuelHud.updateBossBars(level, match, red, blue);
+        DuelHud.broadcastNearby(level, center, Component.translatable("message.pufferfish_please.duel_start",
                 red.getDisplayName(), blue.getDisplayName(), mode.displayName()));
         level.playSound(null, BlockPos.containing(center), SoundEvents.BELL_BLOCK, SoundSource.BLOCKS, 1.0F, 1.0F);
         return match;
@@ -162,7 +148,7 @@ public final class PufferfishDuelManager {
                     level.playSound(null, BlockPos.containing(match.center),
                             SoundEvents.BELL_BLOCK, SoundSource.BLOCKS, 1.2F, 1.25F);
                 }
-                updateBossBars(level, match, red, blue);
+                DuelHud.updateBossBars(level, match, red, blue);
                 continue;
             }
 
@@ -209,7 +195,7 @@ public final class PufferfishDuelManager {
                     continue;
                 }
             }
-            updateBossBars(level, match, red, blue);
+            DuelHud.updateBossBars(level, match, red, blue);
         }
 
         for (var id : finished) {
@@ -230,8 +216,8 @@ public final class PufferfishDuelManager {
         @Nullable var red = level.getEntity(match.redId) instanceof Pufferfish r ? r : null;
         @Nullable var blue = level.getEntity(match.blueId) instanceof Pufferfish b ? b : null;
 
-        clearCombatDebuffs(red);
-        clearCombatDebuffs(blue);
+        DuelSettlement.clearCombatDebuffs(red);
+        DuelSettlement.clearCombatDebuffs(blue);
 
         long now = level.getGameTime();
         long rewardCooldown = PufferfishDuelConfig.value(PufferfishDuelConfig.REWARD_COOLDOWN_TICKS);
@@ -244,8 +230,8 @@ public final class PufferfishDuelManager {
             PufferfishData.set(winner, winnerStack);
             PufferfishData.set(loser, loserStack);
 
-            awardDuelXp(level, winner, loser, true, now);
-            awardDuelXp(level, loser, winner, false, now);
+            DuelSettlement.awardDuelXp(level, winner, loser, true, now);
+            DuelSettlement.awardDuelXp(level, loser, winner, false, now);
 
             winner.setPuffState(2);
             level.sendParticles(ParticleTypes.FIREWORK, winner.getX(), winner.getY() + winner.getBbHeight(), winner.getZ(),
@@ -263,22 +249,22 @@ public final class PufferfishDuelManager {
                 PufferfishDuels.setState(loser, new PufferfishDuelState(null, 0, null, 0, false, 0, STUN_TICKS,
                         Math.max(loserPrev.nextRewardGameTime(), now + rewardCooldown), loserRestore));
             } else {
-                clearMembership(loser);
+                DuelSettlement.clearMembership(loser);
             }
             var winnerPrev = PufferfishDuels.state(winner);
             PufferfishDuels.setState(winner, new PufferfishDuelState(null, 0, null, 0, false, 0, 0,
                     Math.max(winnerPrev.nextRewardGameTime(), now + rewardCooldown), 0.0F));
 
-            broadcastNearby(level, match.center, Component.translatable("message.pufferfish_please.duel_winner",
+            DuelHud.broadcastNearby(level, match.center, Component.translatable("message.pufferfish_please.duel_winner",
                     winner.getDisplayName(), loser.getDisplayName()));
         } else {
             if (!match.lethal) {
                 if (red != null && red.isAlive()) red.setHealth(Math.max(1.0F, Math.min(red.getMaxHealth(), match.redStartHealth)));
                 if (blue != null && blue.isAlive()) blue.setHealth(Math.max(1.0F, Math.min(blue.getMaxHealth(), match.blueStartHealth)));
             }
-            clearMembership(red);
-            clearMembership(blue);
-            broadcastNearby(level, match.center, Component.translatable(aborted
+            DuelSettlement.clearMembership(red);
+            DuelSettlement.clearMembership(blue);
+            DuelHud.broadcastNearby(level, match.center, Component.translatable(aborted
                     ? "message.pufferfish_please.duel_aborted"
                     : "message.pufferfish_please.duel_draw"));
         }
@@ -295,7 +281,7 @@ public final class PufferfishDuelManager {
         var state = PufferfishDuels.state(fish);
         @Nullable var match = match(level, state.matchId());
         if (match == null) {
-            clearMembership(fish);
+            DuelSettlement.clearMembership(fish);
             return false;
         }
         finish(level, match, null, null, aborted);
@@ -304,26 +290,7 @@ public final class PufferfishDuelManager {
 
     /// Restores saved pre-match health from entity duel state once a defeated fish finishes dizziness.
     static void completeStunRestore(Pufferfish fish, float restoreHealth) {
-        if (restoreHealth > 0.0F && fish.isAlive()) {
-            fish.setHealth(Math.max(1.0F, Math.min(fish.getMaxHealth(), restoreHealth)));
-        }
-    }
-
-    /// Removes harmful lingering status effects so non-lethal losers cannot die to poison ticks after stopping.
-    private static void clearCombatDebuffs(@Nullable Pufferfish fish) {
-        if (fish == null) return;
-        fish.removeEffect(MobEffects.POISON);
-        fish.removeEffect(PufferfishEffects.LETHAL_TOXIN);
-        fish.removeEffect(MobEffects.WITHER);
-        fish.removeEffect(MobEffects.DARKNESS);
-        fish.setTarget(null);
-    }
-
-    /// Clears transient duel membership while preserving the anti-farming reward cooldown timestamp.
-    private static void clearMembership(@Nullable Pufferfish fish) {
-        if (fish == null) return;
-        var prev = PufferfishDuels.state(fish);
-        PufferfishDuels.setState(fish, new PufferfishDuelState(null, 0, null, 0, false, 0, 0, prev.nextRewardGameTime(), 0.0F));
+        DuelSettlement.completeStunRestore(fish, restoreHealth);
     }
 
     /// Keeps both fighters facing each other roughly four blocks apart during the pre-match countdown.
@@ -368,91 +335,6 @@ public final class PufferfishDuelManager {
             double z = center.z + Math.sin(angle) * radius;
             level.sendParticles(i % 2 == 0 ? ParticleTypes.BUBBLE_POP : ParticleTypes.END_ROD,
                     x, center.y + 0.35, z, 1, 0.04, 0.08, 0.04, 0.01);
-        }
-    }
-
-    /// Awards cooldown-gated cultivation XP scaled by opponent strength, plump genes and active weather.
-    private static void awardDuelXp(ServerLevel level, Pufferfish recipient, Pufferfish opponent,
-                                    boolean won, long now) {
-        var state = PufferfishDuels.state(recipient);
-        if (now < state.nextRewardGameTime()) return;
-        var stack = PufferfishData.copy(recipient);
-        var oppStack = PufferfishData.stored(opponent);
-        double powerFactor = opponentPowerFactor(opponent, oppStack);
-        int base = won
-                ? (int) Math.round(Math.min(80.0, Math.max(18.0, 22.0 * powerFactor)))
-                : (int) Math.round(Math.min(20.0, Math.max(6.0, 7.0 * powerFactor)));
-        double mult = PufferfishGeneEffects.cultivationMultiplier(stack) * PufferfishWeather.cultivationMultiplier(level);
-        int awarded = (int) Math.max(1L, Math.round(base * mult));
-        @Nullable var cultivation = stack.get(PufferfishPlease.CULTIVATION.get());
-        if (cultivation != null) {
-            stack.set(PufferfishPlease.CULTIVATION.get(), cultivation.addExperience(awarded));
-            PufferfishData.set(recipient, stack);
-        } else if (won && recipient.getRandom().nextDouble() < 0.25) {
-            PufferfishDurability.activate(stack);
-            stack.set(PufferfishPlease.CULTIVATION.get(),
-                    new PufferfishCultivation(PufferfishLevel.LEVEL_1, recipient.getRandom().nextDouble(), 0, 0));
-            PufferfishData.set(recipient, stack);
-        }
-    }
-
-    /// Computes relative strength factor from opponent material, rank and body gene.
-    private static double opponentPowerFactor(Pufferfish opponent, net.minecraft.world.item.ItemStack oppStack) {
-        double material = 1.0;
-        if (opponent instanceof MaterialPufferfish mat) {
-            material = switch (mat.kind()) {
-                case HEAVY, RADIANT, NETHERITE, VOID -> 2.4;
-                case SCULK, DIAMOND -> 1.9;
-                case AMETHYST, STURDY -> 1.5;
-                case IRON, REDSTONE -> 1.25;
-                default -> 1.1;
-            };
-        }
-        @Nullable var cult = oppStack.get(PufferfishPlease.CULTIVATION.get());
-        double rank = cult == null ? 1.0 : 1.0 + cult.level().number() * 0.1;
-        double body = PufferfishGenes.body(oppStack).scale();
-        return Math.max(0.8, Math.min(3.5, material * rank * Math.max(0.8, body)));
-    }
-
-    /// Updates health/ring progress bars and manages spectator visibility within configured radius.
-    private static void updateBossBars(ServerLevel level, DuelMatch match, Pufferfish red, Pufferfish blue) {
-        double radius = PufferfishDuelConfig.value(PufferfishDuelConfig.SPECTATOR_BOSS_BAR_RADIUS);
-        double radiusSq = radius * radius;
-        float redProgress = match.mode == PufferfishDuelMode.SUMO
-                ? (float) Math.max(0.0, 1.0 - Math.hypot(red.getX() - match.center.x, red.getZ() - match.center.z) / match.sumoRadius)
-                : Math.max(0.0F, Math.min(1.0F, red.getHealth() / Math.max(1.0F, red.getMaxHealth())));
-        float blueProgress = match.mode == PufferfishDuelMode.SUMO
-                ? (float) Math.max(0.0, 1.0 - Math.hypot(blue.getX() - match.center.x, blue.getZ() - match.center.z) / match.sumoRadius)
-                : Math.max(0.0F, Math.min(1.0F, blue.getHealth() / Math.max(1.0F, blue.getMaxHealth())));
-        match.redBar.setProgress(redProgress);
-        match.blueBar.setProgress(blueProgress);
-
-        Set<ServerPlayer> desired = new HashSet<>();
-        for (var player : level.players()) {
-            if (player.distanceToSqr(match.center) <= radiusSq) desired.add(player);
-        }
-        for (var viewer : new ArrayList<>(match.redBar.getPlayers())) {
-            if (!desired.contains(viewer)) {
-                match.redBar.removePlayer(viewer);
-                match.blueBar.removePlayer(viewer);
-            }
-        }
-        for (var viewer : desired) {
-            if (!match.redBar.getPlayers().contains(viewer)) {
-                match.redBar.addPlayer(viewer);
-                match.blueBar.addPlayer(viewer);
-            }
-        }
-    }
-
-    /// Sends a concise duel announcement to all players within spectator range.
-    private static void broadcastNearby(ServerLevel level, Vec3 center, Component message) {
-        double radius = PufferfishDuelConfig.value(PufferfishDuelConfig.SPECTATOR_BOSS_BAR_RADIUS);
-        double radiusSq = radius * radius;
-        for (var player : level.players()) {
-            if (player.distanceToSqr(center) <= radiusSq) {
-                player.displayClientMessage(message.copy().withStyle(ChatFormatting.GOLD), true);
-            }
         }
     }
 
