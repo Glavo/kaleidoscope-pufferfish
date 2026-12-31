@@ -125,14 +125,12 @@ public final class PufferfishBalloon extends VehicleEntity implements Leashable 
     boolean inputForward;
     /// Client input backward flag.
     boolean inputBack;
-    /// Client input left turn flag.
+    /// Client input left strafe flag.
     boolean inputLeft;
-    /// Client input right turn flag.
+    /// Client input right strafe flag.
     boolean inputRight;
-    /// Client input ascend (Space) flag.
+    /// Client input vertical ascend (Space) flag.
     boolean inputAscend;
-    /// Client input descend (Sprint/Ctrl) flag.
-    boolean inputDescend;
     /// Cooldown preventing heavy-balloon groan spam when holding Space on land.
     int heavyGroanCooldown;
     /// Game time of the last accepted manual pump stroke against this balloon.
@@ -330,15 +328,6 @@ public final class PufferfishBalloon extends VehicleEntity implements Leashable 
         return new Vec3(localX, y, localZ).yRot(-getYRot() * Mth.DEG_TO_RAD);
     }
 
-    @Override
-    public void positionRider(Entity passenger, MoveFunction callback) {
-        super.positionRider(passenger, callback);
-        if (passenger instanceof Player) {
-            passenger.setYRot(passenger.getYRot() + yawVelocity);
-            passenger.setYHeadRot(passenger.getYHeadRot() + yawVelocity);
-        }
-    }
-
     /// Grants buoyant parachute slow falling when a passenger exits an active balloon.
     @Override
     protected void removePassenger(Entity passenger) {
@@ -352,28 +341,18 @@ public final class PufferfishBalloon extends VehicleEntity implements Leashable 
         super.removePassenger(passenger);
     }
 
-    @Override
-    public void onPassengerTurned(Entity passenger) {
-        float diff = Mth.wrapDegrees(passenger.getYRot() - getYRot());
-        float clamped = Mth.clamp(diff, -120.0F, 120.0F);
-        passenger.yRotO += clamped - diff;
-        passenger.setYRot(passenger.getYRot() + clamped - diff);
-        passenger.setYHeadRot(passenger.getYRot());
-    }
-
     /// Updates local pilot control inputs.
-    public void setInput(boolean forward, boolean back, boolean left, boolean right, boolean ascend, boolean descend) {
+    public void setInput(boolean forward, boolean back, boolean left, boolean right, boolean ascend) {
         this.inputForward = forward;
         this.inputBack = back;
         this.inputLeft = left;
         this.inputRight = right;
         this.inputAscend = ascend;
-        this.inputDescend = descend;
     }
 
     /// Accepts serverbound control packets from the active pilot.
-    public void applyClientInput(boolean forward, boolean back, boolean left, boolean right, boolean ascend, boolean descend) {
-        setInput(forward, back, left, right, ascend, descend);
+    public void applyClientInput(boolean forward, boolean back, boolean left, boolean right, boolean ascend) {
+        setInput(forward, back, left, right, ascend);
     }
 
     /// Handles pump repair/overpressure, hot-swapping envelopes, lead mooring, sneaking removal, and boarding.
@@ -698,7 +677,8 @@ public final class PufferfishBalloon extends VehicleEntity implements Leashable 
 
         if (specs.equipped()) {
             double moved = after.distanceTo(before);
-            double climbWork = inputAscend ? 0.25 : 0.0;
+            double verticalIntent = BalloonFlightPhysics.verticalIntent(this);
+            double climbWork = verticalIntent > 0.05 ? 0.25 * verticalIntent : 0.0;
             if (isLeashed()) {
                 // Keep moored harbor balloons completely free of wear.
                 moved = 0.0;
@@ -714,7 +694,7 @@ public final class PufferfishBalloon extends VehicleEntity implements Leashable 
             }
             // Starlight Tide eliminates wear while hovering smoothly in mid-air.
             boolean starlightHover = PufferfishWeather.isActive(server, PufferfishWeatherType.STARLIGHT_TIDE)
-                    && moved < 0.04 && !inputAscend && !inputDescend;
+                    && moved < 0.04 && Math.abs(verticalIntent) <= 0.05;
             if (!starlightHover && (moved > 0.01 || climbWork > 0.0)) {
                 addWearDistance(server, moved + climbWork);
             }
@@ -777,16 +757,29 @@ public final class PufferfishBalloon extends VehicleEntity implements Leashable 
         BalloonFlightPhysics.tick(this);
     }
 
-    /// Updates smoothed yaw velocity from the current left and right steering flags.
+    /// Smoothly aligns the basket yaw with the pilot's look direction only while directional movement keys are held.
     void updateSteeringYaw() {
-        float turnInput = (inputLeft ? -1.0F : 0.0F) + (inputRight ? 1.0F : 0.0F);
-        yawVelocity = Mth.lerp(0.28F, yawVelocity, turnInput * (specs.heavy() && !isInWater() ? 1.5F : 3.4F));
-        setYRot(getYRot() + yawVelocity);
+        @Nullable var driver = getControllingPassenger();
+        boolean steering = driver != null && specs.equipped() && !isLeashed()
+                && (inputForward || inputBack || inputLeft || inputRight);
+        if (!steering) {
+            yawVelocity = Mth.lerp(0.35F, yawVelocity, 0.0F);
+            return;
+        }
+        float delta = Mth.wrapDegrees(driver.getYRot() - getYRot());
+        float maxStep = specs.heavy() && !isInWater() ? 4.0F : 9.0F;
+        float step = Mth.clamp(delta * 0.28F, -maxStep, maxStep);
+        yawVelocity = step;
+        setYRot(getYRot() + step);
     }
 
     /// Synchronizes the valve indicator used by the renderer and vent particles.
     void updateValveState() {
-        int next = inputDescend ? -1 : inputAscend && specs.equipped() && (!specs.heavy() || isInWater()) ? 1 : 0;
+        int next = 0;
+        if (specs.equipped() && getControllingPassenger() != null && !isLeashed() && (!specs.heavy() || isInWater())) {
+            double intent = BalloonFlightPhysics.verticalIntent(this);
+            next = intent > 0.05 ? 1 : intent < -0.05 ? -1 : 0;
+        }
         if (entityData.get(VALVE_STATE) != next) {
             entityData.set(VALVE_STATE, next);
         }

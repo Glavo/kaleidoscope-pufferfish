@@ -10,7 +10,7 @@ import org.glavo.mcmod.pufferfish.BalloonInputPayload;
 import org.glavo.mcmod.pufferfish.entity.PufferfishBalloon;
 import org.jetbrains.annotations.NotNullByDefault;
 
-/// Samples six-key flight controls (Space ascend, Sprint/Ctrl descend) while piloting a pufferfish balloon.
+/// Samples five-key Happy Ghast-style flight controls (WASD movement/strafe, Space vertical ascend) while piloting a balloon.
 @NotNullByDefault
 public final class PufferfishBalloonInput {
     /// Last sent control bitmask to skip redundant packets.
@@ -21,7 +21,7 @@ public final class PufferfishBalloonInput {
     /// Prevents instantiation of the input handler.
     private PufferfishBalloonInput() {}
 
-    /// Reads movement and altitude keys each client tick and synchronizes changes to the server.
+    /// Reads movement and vertical ascend keys each client tick and synchronizes changes to the server.
     public static void tick(ClientTickEvent.Post event) {
         var minecraft = Minecraft.getInstance();
         var player = minecraft.player;
@@ -37,15 +37,12 @@ public final class PufferfishBalloonInput {
         boolean left = options.keyLeft.isDown();
         boolean right = options.keyRight.isDown();
         boolean ascend = options.keyJump.isDown();
-        // Bind descent to Sprint/Ctrl so players never accidentally dismount via Sneak/Shift mid-air.
-        boolean descend = options.keySprint.isDown();
 
-        balloon.setInput(forward, back, left, right, ascend, descend);
+        balloon.setInput(forward, back, left, right, ascend);
 
-        int flags = (forward ? 1 : 0) | (back ? 2 : 0) | (left ? 4 : 0) | (right ? 8 : 0)
-                | (ascend ? 16 : 0) | (descend ? 32 : 0);
+        int flags = (forward ? 1 : 0) | (back ? 2 : 0) | (left ? 4 : 0) | (right ? 8 : 0) | (ascend ? 16 : 0);
         if (flags != lastSentFlags || ++resendTicks >= 4) {
-            PacketDistributor.sendToServer(new BalloonInputPayload(forward, back, left, right, ascend, descend));
+            PacketDistributor.sendToServer(new BalloonInputPayload(forward, back, left, right, ascend));
             lastSentFlags = flags;
             resendTicks = 0;
         }

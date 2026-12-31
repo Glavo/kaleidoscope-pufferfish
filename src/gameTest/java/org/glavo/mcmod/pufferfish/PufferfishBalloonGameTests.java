@@ -93,7 +93,7 @@ public final class PufferfishBalloonGameTests {
         helper.succeed();
     }
 
-    /// Empty baskets cannot ascend, while mounted envelopes rise on Space, descend on Ctrl, hover when released, and obey material specs.
+    /// Empty baskets cannot ascend, while mounted envelopes rise on Space, descend by pitching down with W, hover when released, and obey material specs.
     @GameTest(template = "chariot_arena")
     public static void balloonFlightControlsAndMaterialSpecs(GameTestHelper helper) {
         var level = helper.getLevel();
@@ -101,9 +101,11 @@ public final class PufferfishBalloonGameTests {
         level.addFreshEntity(player);
         var balloon = spawnBalloon(helper, 8.5, 2.0, 12.5);
         player.startRiding(balloon, true);
+        player.setYRot(0.0F);
+        player.setXRot(0.0F);
 
         double emptyStartY = balloon.getY();
-        balloon.setInput(false, false, false, false, true, false);
+        balloon.setInput(false, false, false, false, true);
         for (int i = 0; i < 6; i++) balloon.tick();
         helper.assertTrue(balloon.getY() <= emptyStartY + 0.01, "Empty basket should not ascend");
 
@@ -112,21 +114,23 @@ public final class PufferfishBalloonGameTests {
         balloon.setPos(balloon.getX(), helper.absolutePos(new BlockPos(0, 2, 0)).getY(), balloon.getZ());
         balloon.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
         double riseStart = balloon.getY();
-        balloon.setInput(false, false, false, false, true, false);
+        balloon.setInput(false, false, false, false, true);
         for (int i = 0; i < 12; i++) balloon.tick();
         helper.assertTrue(balloon.getY() > riseStart + 0.4,
                 "Balloon did not ascend on Space: start=" + riseStart + " now=" + balloon.getY());
 
-        balloon.setInput(false, false, false, false, false, false);
+        balloon.setInput(false, false, false, false, false);
         for (int i = 0; i < 20; i++) balloon.tick();
         double hoverY = balloon.getY();
         for (int i = 0; i < 10; i++) balloon.tick();
         helper.assertTrue(Math.abs(balloon.getY() - hoverY) < 0.15,
                 "Balloon did not hover steadily: " + hoverY + " -> " + balloon.getY());
 
-        balloon.setInput(false, false, false, false, false, true);
+        player.setXRot(75.0F);
+        balloon.setInput(true, false, false, false, false);
         for (int i = 0; i < 10; i++) balloon.tick();
-        helper.assertTrue(balloon.getY() < hoverY - 0.4, "Balloon did not descend on Ctrl");
+        helper.assertTrue(balloon.getY() < hoverY - 0.4 && balloon.valveState() == -1,
+                "Balloon did not descend when pitching down with W");
 
         var normalSpec = BalloonSpecs.compute(normal);
         var goldenSpec = BalloonSpecs.compute(new ItemStack(PufferfishItems.GOLDEN.get()));
@@ -150,6 +154,118 @@ public final class PufferfishBalloonGameTests {
         helper.succeed();
     }
 
+    /// Happy Ghast controls decouple basket yaw from free look, support gaze-pitch climb/descent with a level deadzone, strafe horizontally, and preserve Space vertical override.
+    @GameTest(template = "chariot_arena")
+    public static void balloonHappyGhastSteeringAndPitch(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var player = helper.makeMockPlayer(GameType.SURVIVAL);
+        level.addFreshEntity(player);
+        var balloon = spawnBalloon(helper, 8.5, 2.0, 12.5);
+        balloon.setYRot(0.0F);
+        player.startRiding(balloon, true);
+        player.setYRot(0.0F);
+        player.setXRot(-60.0F);
+
+        // Empty baskets cannot ascend via Space or pitched-up W.
+        double emptyY = balloon.getY();
+        balloon.setInput(true, false, false, false, false);
+        for (int i = 0; i < 6; i++) balloon.tick();
+        helper.assertTrue(balloon.getY() <= emptyY + 0.01, "Empty basket should not ascend when pitching up with W");
+
+        balloon.setBalloonFish(new ItemStack(Items.PUFFERFISH));
+        // Keep vertical positions inside the 12-block chariot_arena height (balloon height <= 4.6).
+        var origin = helper.absolutePos(new BlockPos(0, 2, 0));
+        double baseX = origin.getX() + 8.5;
+        double baseY = origin.getY();
+        double baseZ = origin.getZ() + 12.5;
+
+        // Space overrides downward pitch to climb vertically.
+        balloon.setPos(baseX, baseY, baseZ);
+        balloon.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+        player.setYRot(0.0F);
+        player.setXRot(70.0F);
+        balloon.setInput(false, false, false, false, true);
+        for (int i = 0; i < 10; i++) balloon.tick();
+        helper.assertTrue(balloon.getY() > baseY + 0.35 && balloon.valveState() == 1,
+                "Space should climb vertically even while looking down");
+
+        // Pitch inside the +/-12 deg deadzone flies horizontally without vertical drift.
+        balloon.setPos(baseX, baseY, baseZ);
+        balloon.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+        player.setYRot(0.0F);
+        player.setXRot(6.0F);
+        balloon.setInput(true, false, false, false, false);
+        for (int i = 0; i < 12; i++) balloon.tick();
+        double levelHoriz = balloon.getZ() - baseZ;
+        helper.assertTrue(levelHoriz > 0.6 && Math.abs(balloon.getY() - baseY) < 0.1 && balloon.valveState() == 0,
+                "Deadzone forward flight drifted vertically or moved too slowly: dz=" + levelHoriz + " dy=" + (balloon.getY() - baseY));
+
+        // Looking up while holding W climbs and opens the ascent valve.
+        balloon.setPos(baseX, baseY, baseZ);
+        balloon.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+        player.setXRot(-60.0F);
+        balloon.setInput(true, false, false, false, false);
+        for (int i = 0; i < 12; i++) balloon.tick();
+        helper.assertTrue(balloon.getY() > baseY + 0.35 && balloon.valveState() == 1,
+                "Looking up with W did not climb properly");
+
+        // Looking steeply down while holding W descends nearly vertically with strongly reduced horizontal travel.
+        balloon.setPos(baseX, baseY + 4.0, baseZ);
+        balloon.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+        player.setXRot(75.0F);
+        balloon.setInput(true, false, false, false, false);
+        for (int i = 0; i < 12; i++) balloon.tick();
+        double steepHoriz = Math.abs(balloon.getZ() - baseZ);
+        helper.assertTrue(balloon.getY() < baseY + 3.4 && balloon.valveState() == -1 && steepHoriz < levelHoriz * 0.5,
+                "Steep dive with W failed: dy=" + (balloon.getY() - (baseY + 4.0)) + " dz=" + steepHoriz + " level=" + levelHoriz);
+
+        // Releasing keys hovers steadily and resets the valve state.
+        balloon.setInput(false, false, false, false, false);
+        for (int i = 0; i < 20; i++) balloon.tick();
+        double hoverY = balloon.getY();
+        for (int i = 0; i < 10; i++) balloon.tick();
+        helper.assertTrue(Math.abs(balloon.getY() - hoverY) < 0.15 && balloon.valveState() == 0,
+                "Releasing controls did not hover with neutral valve");
+
+        // Facing south (yRot=0), A strafes east (+X) and D strafes west (-X).
+        balloon.setPos(baseX, baseY, baseZ);
+        balloon.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+        player.setYRot(0.0F);
+        player.setXRot(0.0F);
+        balloon.setInput(false, false, true, false, false);
+        for (int i = 0; i < 10; i++) balloon.tick();
+        helper.assertTrue(balloon.getX() > baseX + 0.35, "Pressing A facing south should strafe east (+X)");
+
+        balloon.setPos(baseX, baseY, baseZ);
+        balloon.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+        balloon.setInput(false, false, false, true, false);
+        for (int i = 0; i < 10; i++) balloon.tick();
+        helper.assertTrue(balloon.getX() < baseX - 0.35, "Pressing D facing south should strafe west (-X)");
+
+        // Free look allows >120 deg without turning the basket; holding W aligns the basket without turning the player.
+        balloon.setPos(baseX, baseY, baseZ);
+        balloon.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+        balloon.setYRot(0.0F);
+        player.setYRot(170.0F);
+        balloon.onPassengerTurned(player);
+        balloon.setInput(false, false, false, false, false);
+        for (int i = 0; i < 10; i++) balloon.tick();
+        helper.assertTrue(Math.abs(net.minecraft.util.Mth.wrapDegrees(player.getYRot() - 170.0F)) < 0.01F
+                && Math.abs(net.minecraft.util.Mth.wrapDegrees(balloon.getYRot())) < 0.01F,
+                "Free look clamped player yaw or rotated idle basket: player=" + player.getYRot() + " basket=" + balloon.getYRot());
+
+        balloon.setInput(true, false, false, false, false);
+        for (int i = 0; i < 20; i++) balloon.tick();
+        helper.assertTrue(Math.abs(net.minecraft.util.Mth.wrapDegrees(balloon.getYRot() - 170.0F)) < 15.0F
+                && Math.abs(net.minecraft.util.Mth.wrapDegrees(player.getYRot() - 170.0F)) < 0.01F,
+                "Moving forward did not align basket cleanly without yaw feedback: player="
+                        + player.getYRot() + " basket=" + balloon.getYRot());
+
+        player.discard();
+        balloon.discard();
+        helper.succeed();
+    }
+
     /// Heavy envelopes stay grounded in air but convert into maneuverable submarines underwater.
     @GameTest(template = "chariot_arena")
     public static void heavyBalloonActsAsBathyscaphe(GameTestHelper helper) {
@@ -159,26 +275,70 @@ public final class PufferfishBalloonGameTests {
         var balloon = spawnBalloon(helper, 8.5, 2.0, 12.5);
         balloon.setBalloonFish(new ItemStack(PufferfishItems.HEAVY.get()));
         player.startRiding(balloon, true);
+        player.setYRot(0.0F);
+        player.setXRot(-60.0F);
         helper.assertTrue(balloon.specs().heavy() && balloon.specs().climbSpeed() == 0.0, "Heavy balloon must not fly");
 
         double startY = balloon.getY();
-        balloon.setInput(false, false, false, false, true, false);
+        balloon.setInput(false, false, false, false, true);
         for (int i = 0; i < 8; i++) balloon.tick();
-        helper.assertTrue(balloon.getY() <= startY + 0.15, "Heavy balloon lifted off in dry air");
+        helper.assertTrue(balloon.getY() <= startY + 0.15, "Heavy balloon lifted off in dry air on Space");
 
-        // Flood a vertical pocket to exercise underwater ascent/descent.
+        balloon.setInput(true, false, false, false, false);
+        for (int i = 0; i < 8; i++) balloon.tick();
+        helper.assertTrue(balloon.getY() <= startY + 0.15, "Heavy balloon lifted off in dry air pitching up with W");
+
+        // Flood a pocket wide enough to verify underwater pitch dive/climb, Space rise, and A/D strafing.
         var origin = helper.absolutePos(new BlockPos(8, 2, 12));
-        for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) for (int dy = 0; dy <= 5; dy++) {
+        for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) for (int dy = 0; dy <= 5; dy++) {
             level.setBlock(origin.offset(dx, dy, dz), Blocks.WATER.defaultBlockState(), 3);
         }
-        balloon.setPos(origin.getX() + 0.5, origin.getY() + 1.0, origin.getZ() + 0.5);
+        double centerX = origin.getX() + 0.5;
+        double centerY = origin.getY() + 2.5;
+        double centerZ = origin.getZ() + 0.5;
+        balloon.setPos(centerX, centerY, centerZ);
         balloon.baseTick();
         helper.assertTrue(balloon.isSubmergedBathyscaphe(), "Heavy balloon did not enter bathyscaphe mode");
 
-        double waterY = balloon.getY();
-        balloon.setInput(false, false, false, false, true, false);
+        // Pitch down with W to dive.
+        balloon.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+        player.setXRot(70.0F);
+        balloon.setInput(true, false, false, false, false);
         for (int i = 0; i < 8; i++) balloon.tick();
-        helper.assertTrue(balloon.getY() > waterY + 0.25, "Bathyscaphe did not ascend underwater");
+        helper.assertTrue(balloon.getY() < centerY - 0.25 && balloon.valveState() == -1,
+                "Bathyscaphe did not dive when pitching down with W");
+
+        // Pitch up with W to climb.
+        balloon.setPos(centerX, centerY, centerZ);
+        balloon.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+        player.setXRot(-60.0F);
+        balloon.setInput(true, false, false, false, false);
+        for (int i = 0; i < 8; i++) balloon.tick();
+        helper.assertTrue(balloon.getY() > centerY + 0.25 && balloon.valveState() == 1,
+                "Bathyscaphe did not ascend when pitching up with W");
+
+        // Space overrides downward pitch to rise vertically underwater.
+        balloon.setPos(centerX, centerY, centerZ);
+        balloon.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+        player.setXRot(70.0F);
+        balloon.setInput(false, false, false, false, true);
+        for (int i = 0; i < 8; i++) balloon.tick();
+        helper.assertTrue(balloon.getY() > centerY + 0.25, "Bathyscaphe did not ascend on Space");
+
+        // Facing south (yRot=0), A strafes east (+X) and D strafes west (-X) underwater.
+        balloon.setPos(centerX, centerY, centerZ);
+        balloon.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+        player.setYRot(0.0F);
+        player.setXRot(0.0F);
+        balloon.setInput(false, false, true, false, false);
+        for (int i = 0; i < 8; i++) balloon.tick();
+        helper.assertTrue(balloon.getX() > centerX + 0.15, "Bathyscaphe did not strafe east (+X) on A");
+
+        balloon.setPos(centerX, centerY, centerZ);
+        balloon.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+        balloon.setInput(false, false, false, true, false);
+        for (int i = 0; i < 8; i++) balloon.tick();
+        helper.assertTrue(balloon.getX() < centerX - 0.15, "Bathyscaphe did not strafe west (-X) on D");
 
         player.discard();
         balloon.discard();

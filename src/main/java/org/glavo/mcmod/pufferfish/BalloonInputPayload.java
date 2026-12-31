@@ -11,34 +11,31 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import org.glavo.mcmod.pufferfish.entity.PufferfishBalloon;
 import org.jetbrains.annotations.NotNullByDefault;
 
-/// Carries six-key balloon flight controls from the piloting client to the server.
+/// Carries five-key Happy Ghast-style balloon flight controls from the piloting client to the server.
 @NotNullByDefault
 public record BalloonInputPayload(boolean forward, boolean back, boolean left, boolean right,
-                                  boolean ascend, boolean descend) implements CustomPacketPayload {
+                                  boolean ascend) implements CustomPacketPayload {
     /// Network payload identifier for balloon flight control packets.
     public static final Type<BalloonInputPayload> TYPE = new Type<>(PufferfishPlease.id("balloon_input"));
-    /// Bit mask for forward input.
+    /// Bit mask for forward input along the pilot's gaze.
     private static final int BIT_FORWARD = 1;
-    /// Bit mask for reverse/brake input.
+    /// Bit mask for backward input opposite the pilot's gaze.
     private static final int BIT_BACK = 1 << 1;
-    /// Bit mask for left yaw steering input.
+    /// Bit mask for left horizontal strafe input.
     private static final int BIT_LEFT = 1 << 2;
-    /// Bit mask for right yaw steering input.
+    /// Bit mask for right horizontal strafe input.
     private static final int BIT_RIGHT = 1 << 3;
-    /// Bit mask for ascend (Space) input.
+    /// Bit mask for vertical ascend (Space) override input.
     private static final int BIT_ASCEND = 1 << 4;
-    /// Bit mask for descend (Sprint/Ctrl) input.
-    private static final int BIT_DESCEND = 1 << 5;
 
-    /// Binary stream codec packing all six flight flags into one byte.
+    /// Binary stream codec packing all five flight flags into one byte.
     public static final StreamCodec<ByteBuf, BalloonInputPayload> CODEC = ByteBufCodecs.BYTE.map(
             flags -> new BalloonInputPayload(
                     (flags & BIT_FORWARD) != 0,
                     (flags & BIT_BACK) != 0,
                     (flags & BIT_LEFT) != 0,
                     (flags & BIT_RIGHT) != 0,
-                    (flags & BIT_ASCEND) != 0,
-                    (flags & BIT_DESCEND) != 0),
+                    (flags & BIT_ASCEND) != 0),
             payload -> {
                 int flags = 0;
                 if (payload.forward) flags |= BIT_FORWARD;
@@ -46,7 +43,6 @@ public record BalloonInputPayload(boolean forward, boolean back, boolean left, b
                 if (payload.left) flags |= BIT_LEFT;
                 if (payload.right) flags |= BIT_RIGHT;
                 if (payload.ascend) flags |= BIT_ASCEND;
-                if (payload.descend) flags |= BIT_DESCEND;
                 return (byte) flags;
             });
 
@@ -60,8 +56,7 @@ public record BalloonInputPayload(boolean forward, boolean back, boolean left, b
         event.registrar("1").playToServer(TYPE, CODEC, (payload, context) -> {
             var player = context.player();
             if (player.getVehicle() instanceof PufferfishBalloon balloon && balloon.getControllingPassenger() == player) {
-                balloon.applyClientInput(payload.forward, payload.back, payload.left, payload.right,
-                        payload.ascend, payload.descend);
+                balloon.applyClientInput(payload.forward, payload.back, payload.left, payload.right, payload.ascend);
             }
         });
     }
