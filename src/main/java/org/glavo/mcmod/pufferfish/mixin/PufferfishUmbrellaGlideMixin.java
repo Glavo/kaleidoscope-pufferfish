@@ -7,13 +7,14 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.entity.player.PlayerRenderer;
 import org.glavo.mcmod.pufferfish.client.PufferfishUmbrellaGlide;
+import org.glavo.mcmod.pufferfish.client.PufferfishUmbrellaPose;
 import org.jetbrains.annotations.NotNullByDefault;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/// Keeps the player, armor and held items together under a gliding canopy.
+/// Moves the player, armor and held items together when leaning into an attack or gliding.
 @NotNullByDefault
 @Mixin(PlayerRenderer.class)
 public abstract class PufferfishUmbrellaGlideMixin {
@@ -23,5 +24,6 @@ public abstract class PufferfishUmbrellaGlideMixin {
     private void pufferfishPlease$lean(AbstractClientPlayer player, PoseStack pose, float bob, float bodyYaw,
                                        float partial, float scale, CallbackInfo callback) {
         PufferfishUmbrellaGlide.lean(player, pose, bodyYaw, partial);
+        PufferfishUmbrellaPose.stance(player, pose, partial);
     }
 }

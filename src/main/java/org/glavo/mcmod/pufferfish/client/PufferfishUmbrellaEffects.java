@@ -118,17 +118,17 @@ final class PufferfishUmbrellaEffects {
         if (age == 1) {
             var sound = move == RIPOSTE ? SoundEvents.AMETHYST_BLOCK_CHIME
                     : heavy ? SoundEvents.MACE_SMASH_AIR : SoundEvents.PLAYER_ATTACK_SWEEP;
-            level.playLocalSound(player, sound, SoundSource.PLAYERS, move == LIGHT_POKE ? 0.22F : 0.55F,
-                    heavy ? 0.68F : cue.style() == PufferfishUmbrellaStyle.PHANTOM ? 1.5F : 1.13F);
+            level.playLocalSound(player, sound, SoundSource.PLAYERS, move == LIGHT_POKE ? 0.12F : 0.34F,
+                    heavy ? 0.92F : cue.style() == PufferfishUmbrellaStyle.PHANTOM ? 1.65F : 1.42F);
         }
         if (age == apex) {
             if (move == AIR_VAULT && !heavy) {
                 ring(level, player.position(), new Vec3(1, 0, 0), new Vec3(0, 0, 1), 0.73, ParticleTypes.CLOUD, 12);
             }
             if (move.finisher()) {
-                var center = grip.add(forward.scale(2.1));
-                ring(level, center, side, up, 0.69, dust(material, 0), 18);
-                if (cue.empowered()) ring(level, center, side, up, 0.99, WIND, 24);
+                var center = grip.add(forward.scale(1.8));
+                ring(level, center, side, up, 0.69, dust(material, 0), 10);
+                if (cue.empowered()) ring(level, center, side, up, 0.99, WIND, 14);
             }
             if (heavy && move != LIGHT_POKE) {
                 var impact = player.position().add(forward.scale(1.7));
@@ -138,7 +138,8 @@ final class PufferfishUmbrellaEffects {
         boolean raised = move == OPEN_SWEEP || move == LIGHT_POKE && PufferfishUmbrellaState.of(player.getMainHandItem()).open();
         int begin = Math.max(1, apex - 2);
         if (age < begin || age >= apex + 2) return;
-        int samples = move == LIGHT_POKE ? 2 : cue.empowered() ? 8 : 5;
+        if (move == LIGHT_POKE && !raised) return;
+        int samples = raised ? 3 : cue.empowered() ? 4 : 2;
         for (int k = 0; k < samples; k++) {
             double t = (age - begin + (double) k / samples) / (apex + 2 - begin);
             Vec3 offset;

@@ -50,6 +50,7 @@ public final class PufferfishUmbrellaClientTest {
     /// Exercises folded, partially open and extended geometry in both capture and live buffers.
     public static void verify(Minecraft minecraft) {
         verifyRaisedSweep(minecraft);
+        verifyTrail(minecraft);
         verifyHandoff(minecraft);
         verifyComboExpiry(minecraft);
         verifyPrediction(minecraft);
@@ -273,6 +274,34 @@ public final class PufferfishUmbrellaClientTest {
         }
     }
 
+    /// Check that a cut draws a tapered tip trail in either hand without leaking into inventory previews.
+    private static void verifyTrail(Minecraft minecraft) {
+        var player = new TestPlayer(minecraft);
+        player.setOnGround(true);
+        var stack = PufferfishUmbrellas.VARIANTS.get(PufferfishVariant.NORMAL).toStack();
+        player.setItemInHand(InteractionHand.MAIN_HAND, stack);
+        var style = PufferfishUmbrellaStyle.RANGER;
+        var move = PufferfishUmbrellaMove.COMBO_2;
+        var renderer = (PufferfishUmbrellaRenderer) IClientItemExtensions.of(stack).getCustomRenderer();
+        var trace = net.minecraft.client.renderer.RenderType.debugStructureQuads();
+        for (var side : HumanoidArm.values()) {
+            player.setMainArm(side);
+            PufferfishUmbrellaPose.play(player, new UmbrellaActionPayload(player.getId(), style, move, (byte) 0, false));
+            player.tickCount += 3;
+            var capture = new RenderCapture();
+            var pose = new PoseStack();
+            renderer.applyForgeHandTransform(pose, player, side, stack, 0, 0, 0);
+            pose.translate(-0.5F, -0.5F, -0.5F);
+            renderer.renderByItem(stack, side == HumanoidArm.RIGHT ? ItemDisplayContext.FIRST_PERSON_RIGHT_HAND
+                    : ItemDisplayContext.FIRST_PERSON_LEFT_HAND, pose, capture, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
+            if (capture.count(trace) == 0) throw new IllegalStateException("Missing umbrella arc for " + side);
+            var gui = new RenderCapture();
+            renderer.renderByItem(stack, ItemDisplayContext.GUI, new PoseStack(), gui, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
+            if (gui.count(trace) > 0) throw new IllegalStateException("Umbrella trail leaked into inventory");
+            player.tickCount += move.duration(style);
+        }
+    }
+
     /// A quick follow-up begins at the previous frame, including its live grip rotation.
     private static void verifyHandoff(Minecraft minecraft) {
         var player = new TestPlayer(minecraft);
@@ -332,7 +361,9 @@ public final class PufferfishUmbrellaClientTest {
         if (idle.equals(moving, 0.01F) || !wrist(player, 1, 0.35F).equals(moving, 1.0E-5F)) {
             throw new IllegalStateException("Server confirmation restarted the predicted thrust");
         }
-        player.tickCount += 12;
+        player.tickCount += 8;
+        if (wrist(player, 1, 0).equals(idle, 0.01F)) throw new IllegalStateException("Lost the handoff stance at recharge");
+        player.tickCount += 4;
         if (!wrist(player, 1, 0).equals(idle, 1.0E-5F)) throw new IllegalStateException("Cooldown lowered the grip");
         var second = PufferfishUmbrellaPose.predict(player, UmbrellaSwingPayload.LEFT);
         player.tickCount += 3;
