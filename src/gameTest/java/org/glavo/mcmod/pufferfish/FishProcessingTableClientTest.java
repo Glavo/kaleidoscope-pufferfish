@@ -41,5 +41,14 @@ public final class FishProcessingTableClientTest {
         if (!table.item().isEmpty() || clearedGeometry.count() != 0 || !clearedPose.clear()) {
             throw new IllegalStateException("Cleared stand still renders its previous input after a network update");
         }
+        // Rendering a whole fish before level attachment must not dereference a null level.
+        table.setLevel(null);
+        table.insert(PufferfishVariant.NORMAL.fish());
+        var nullLevelPose = new PoseStack();
+        var nullLevelCapture = new RenderCapture();
+        renderer.render(table, 0, nullLevelPose, nullLevelCapture, 15728880, OverlayTexture.NO_OVERLAY);
+        if (nullLevelCapture.count() == 0 || !nullLevelPose.clear()) {
+            throw new IllegalStateException("Null-level table render failed or leaked a transform");
+        }
     }
 }

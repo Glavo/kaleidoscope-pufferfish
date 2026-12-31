@@ -49,6 +49,7 @@ public final class PufferfishEngineClientTest {
         }
         variants.add(new ItemStack(PufferfishItems.NETHERITE.get()));
         variants.add(new ItemStack(PufferfishItems.GOLDEN.get()));
+        variants.add(new ItemStack(PufferfishItems.VOID.get()));
         variants.addAll(List.of(new ItemStack(PufferfishItems.COPPER.get()), new ItemStack(PufferfishItems.IRON.get()), new ItemStack(PufferfishItems.DIAMOND.get())));
         HolderLookup.Provider registries = RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY);
         for (var direction : Direction.Plane.HORIZONTAL) {
@@ -89,6 +90,10 @@ public final class PufferfishEngineClientTest {
                 if (largeFish.maxY - largeFish.minY < (fishVertices.maxY - fishVertices.minY) * 1.5F
                         || largeFish.minY < 0.05 || largeFish.maxY > 0.95) {
                     throw new IllegalStateException("Engine inflation animation failed or escaped its chamber");
+                }
+                if (PufferfishItems.isVoid(fish) && !capture.parts.containsKey(RenderType.entityTranslucentEmissive(
+                        ResourceLocation.withDefaultNamespace("textures/particle/flash.png")))) {
+                    throw new IllegalStateException("Engine renderer omitted VoidPufferfishVisuals");
                 }
             }
         }

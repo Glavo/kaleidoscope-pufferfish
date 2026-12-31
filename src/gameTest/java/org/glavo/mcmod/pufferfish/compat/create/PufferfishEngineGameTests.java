@@ -266,4 +266,34 @@ public final class PufferfishEngineGameTests {
         }
         helper.succeed();
     }
+
+    /// Verifies a material fish bucket carrying genes and cultivation round-trips through the engine with zero loss.
+    @GameTest(template = "empty", templateNamespace = PufferfishPlease.MODID)
+    public static void materialBucketPreservesGenesAndCultivation(GameTestHelper helper) {
+        var engine = engine(helper);
+        var player = player(helper);
+        var fish = new ItemStack(PufferfishItems.AMETHYST.get());
+        var genes = org.glavo.mcmod.pufferfish.genetics.PufferfishGenes.DEFAULT.withTrait(
+                org.glavo.mcmod.pufferfish.genetics.PufferfishTrait.SWIFT, 2);
+        org.glavo.mcmod.pufferfish.genetics.PufferfishGenes.set(fish, genes);
+        var cult = new org.glavo.mcmod.pufferfish.PufferfishCultivation(
+                org.glavo.mcmod.pufferfish.PufferfishLevel.LEVEL_4, 0.35, 0, 0);
+        fish.set(PufferfishPlease.CULTIVATION.get(), cult);
+        var bucket = new ItemStack(org.glavo.mcmod.pufferfish.PufferfishMobs.VARIANTS.get("amethyst_pufferfish").bucket().get());
+        CustomData.update(DataComponents.BUCKET_ENTITY_DATA, bucket,
+                tag -> tag.put("Fish", fish.save(helper.getLevel().registryAccess())));
+        use(engine, player, bucket);
+        helper.assertTrue(engine.hasWater()
+                && genes.equals(org.glavo.mcmod.pufferfish.genetics.PufferfishGenes.of(engine.getFish()))
+                && cult.equals(engine.getFish().get(PufferfishPlease.CULTIVATION.get())),
+                "Material bucket insert lost genes or cultivation");
+        use(engine, player, player.getMainHandItem());
+        var outTag = player.getMainHandItem().getOrDefault(DataComponents.BUCKET_ENTITY_DATA, CustomData.EMPTY).copyTag();
+        var outFish = ItemStack.parseOptional(helper.getLevel().registryAccess(), outTag.getCompound("Fish"));
+        helper.assertTrue(genes.equals(org.glavo.mcmod.pufferfish.genetics.PufferfishGenes.of(outFish))
+                && cult.equals(outFish.get(PufferfishPlease.CULTIVATION.get()))
+                && !outFish.has(DataComponents.BUCKET_ENTITY_DATA),
+                "Material bucket extraction lost genes/cultivation or leaked BUCKET_ENTITY_DATA");
+        helper.succeed();
+    }
 }

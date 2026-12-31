@@ -179,6 +179,11 @@ public final class PufferfishBalloon extends VehicleEntity implements Leashable 
         return entityData.get(BALLOON_FISH);
     }
 
+    /// Returns whether the balloon is currently flagged as hovering above a Nether lava thermal.
+    public boolean isOverThermalHeat() {
+        return entityData.get(OVER_THERMAL_HEAT);
+    }
+
     /// Returns the raw synchronized stack without copying for internal read-only checks.
     private ItemStack balloonFishRaw() {
         return entityData.get(BALLOON_FISH);

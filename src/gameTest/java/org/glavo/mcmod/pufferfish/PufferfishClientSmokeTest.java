@@ -92,6 +92,7 @@ public final class PufferfishClientSmokeTest {
         PufferfishRowingClientTest.verify(minecraft);
         PufferfishFlailFirstPersonClientTest.verify(minecraft);
         PufferfishFlailOrbitClientTest.verify(minecraft);
+        AuditFixesClientTest.verify(minecraft);
         if (net.neoforged.fml.ModList.get().isLoaded("create")) {
             org.glavo.mcmod.pufferfish.compat.create.PufferfishEngineClientTest.verify(minecraft);
         }
