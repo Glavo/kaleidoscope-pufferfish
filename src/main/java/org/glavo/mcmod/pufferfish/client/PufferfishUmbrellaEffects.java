@@ -159,7 +159,7 @@ final class PufferfishUmbrellaEffects {
         var material = ((PufferfishUmbrellaItem) action.item()).variant.material();
         boolean heavy = cue.style() == PufferfishUmbrellaStyle.TITAN;
         boolean phantom = cue.style() == PufferfishUmbrellaStyle.PHANTOM;
-        int apex = Math.max(1, Math.round(UmbrellaMotionSample.apex(cue.style()) * action.durationTicks()));
+        int apex = move.strikeApexTick(cue.style());
         swing(level, player, cue, age, apex);
         if (move == WIND_READY) return;
         boolean openPoke = move == LIGHT_POKE && PufferfishUmbrellaState.of(player.getMainHandItem()).open();

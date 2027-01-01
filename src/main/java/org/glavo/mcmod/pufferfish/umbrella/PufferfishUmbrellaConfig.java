@@ -46,8 +46,8 @@ public final class PufferfishUmbrellaConfig {
         LUNGE_BONUS = builder.defineInRange("lungeDamageBonus", 0.25, 0.0, 3.0);
         LUNGE_COOLDOWN = builder.defineInRange("lungeCooldownTicks", 20, 1, 1200);
         SPIN_HOLD_TICKS = builder.defineInRange("spinHoldTicks", 6, 1, 15);
-        COMBO_WINDOW = builder.defineInRange("comboWindowTicks", 36, 1, 200);
-        HEAVY_COMBO_WINDOW = builder.defineInRange("heavyComboWindowTicks", 46, 1, 200);
+        COMBO_WINDOW = builder.defineInRange("comboWindowTicks", 22, 1, 200);
+        HEAVY_COMBO_WINDOW = builder.defineInRange("heavyComboWindowTicks", 28, 1, 200);
         FOOTWORK = builder.defineInRange("footworkMultiplier", 1.0, 0.0, 2.0);
         PARRY_WINDOW = builder.defineInRange("parryWindowTicks", 6, 1, 25);
         PARRY_COOLDOWN = builder.defineInRange("parryCooldownTicks", 25, 1, 1200);

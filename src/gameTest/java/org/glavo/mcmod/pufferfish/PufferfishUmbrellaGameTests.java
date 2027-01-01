@@ -236,31 +236,46 @@ public final class PufferfishUmbrellaGameTests {
         player.setOnGround(true);
     }
 
-    /// Ordinary light cuts link at tick 9, void at tick 10 and heavy at tick 15 under the 0.80 threshold.
+    /// Checks both opener (0.80) and mid-retraction follow-up (0.70 / 0.75) charge thresholds.
     @GameTest(template = "chariot_arena")
     public static void umbrellaFollowUpTiming(GameTestHelper helper) {
         for (var variant : List.of(PufferfishVariant.NORMAL, PufferfishVariant.AMETHYST,
                 PufferfishVariant.VOID, PufferfishVariant.HEAVY)) {
+            var style = org.glavo.mcmod.pufferfish.umbrella.PufferfishUmbrellaStyle.of(variant.material());
             var player = fighter(helper, variant);
             draw(player);
             player.resetAttackStrengthTicker();
-            int interval = switch (variant.material()) {
-                case HEAVY -> 15;
-                case VOID -> 10;
-                default -> 9;
+            int openerTick = switch (variant.material()) {
+                case HEAVY -> 14;
+                case AMETHYST, VOID -> 9;
+                default -> 8;
             };
-            for (int tick = 1; tick < interval; tick++) player.tick();
-            helper.assertTrue(!org.glavo.mcmod.pufferfish.umbrella.PufferfishUmbrellaMove.charged(player),
+            int followUpTick = switch (variant.material()) {
+                case HEAVY -> 13;
+                case AMETHYST, VOID -> 8;
+                default -> 7;
+            };
+            for (int tick = 1; tick < followUpTick; tick++) player.tick();
+            helper.assertTrue(!org.glavo.mcmod.pufferfish.umbrella.PufferfishUmbrellaMove.charged(
+                    player, style, org.glavo.mcmod.pufferfish.umbrella.PufferfishUmbrellaMove.COMBO_2),
                     "Early follow-up: " + variant);
             player.tick();
-            helper.assertTrue(org.glavo.mcmod.pufferfish.umbrella.PufferfishUmbrellaMove.charged(player),
+            helper.assertTrue(org.glavo.mcmod.pufferfish.umbrella.PufferfishUmbrellaMove.charged(
+                    player, style, org.glavo.mcmod.pufferfish.umbrella.PufferfishUmbrellaMove.COMBO_2),
                     "Late follow-up: " + variant);
+            if (openerTick > followUpTick) {
+                helper.assertTrue(!org.glavo.mcmod.pufferfish.umbrella.PufferfishUmbrellaMove.charged(player),
+                        "Early opener: " + variant);
+                player.tick();
+            }
+            helper.assertTrue(org.glavo.mcmod.pufferfish.umbrella.PufferfishUmbrellaMove.charged(player),
+                    "Late opener: " + variant);
         }
         helper.succeed();
     }
 
-    /// Waiting past the 36-tick window must lose both a real opener and an empty practice stroke.
-    @GameTest(template = "chariot_arena", timeoutTicks = 160)
+    /// Waiting past the 22-tick retraction window must expire both a real opener and an empty practice stroke.
+    @GameTest(template = "chariot_arena", timeoutTicks = 120)
     public static void umbrellaComboExpiry(GameTestHelper helper) {
         var player = fighter(helper, PufferfishVariant.NORMAL);
         var target = helper.spawn(EntityType.CREEPER, new BlockPos(6, 6, 7));
@@ -269,15 +284,15 @@ public final class PufferfishUmbrellaGameTests {
         side.setNoAi(true);
         draw(player);
         PufferfishUmbrellaCombat.swing(player, (byte) UmbrellaSwingPayload.AIR);
-        helper.runAfterDelay(37, () -> {
+        helper.runAfterDelay(22, () -> {
             draw(player);
             player.attack(target);
             helper.assertTrue(side.getHealth() == 20, "Expired practice stroke led into a sweep");
-            helper.runAfterDelay(37, () -> {
+            helper.runAfterDelay(22, () -> {
                 draw(player);
                 player.attack(helper.spawn(EntityType.CREEPER, new BlockPos(6, 6, 7)));
                 helper.assertTrue(side.getHealth() == 20, "Expired opener led into a sweep");
-                helper.runAfterDelay(36, () -> {
+                helper.runAfterDelay(21, () -> {
                     draw(player);
                     player.attack(helper.spawn(EntityType.CREEPER, new BlockPos(6, 6, 7)));
                     helper.assertTrue(side.getHealth() < 20, "Last valid follow-up missed its sweep");
@@ -340,8 +355,8 @@ public final class PufferfishUmbrellaGameTests {
         helper.succeed();
     }
 
-    /// A 24-tick pause stays inside the combo window, and an uncharged light poke never resets progress.
-    @GameTest(template = "chariot_arena")
+    /// Mid-retraction pauses chain with relaxed charge, early pokes preserve progress, and post-retraction resets.
+    @GameTest(template = "chariot_arena", timeoutTicks = 120)
     public static void umbrellaGenerousComboAndLightPoke(GameTestHelper helper) {
         var player = fighter(helper, PufferfishVariant.NORMAL);
         var front = helper.spawn(EntityType.CREEPER, new BlockPos(6, 6, 7));
@@ -355,25 +370,45 @@ public final class PufferfishUmbrellaGameTests {
         draw(player);
         player.attack(front);
         helper.assertTrue(side.getHealth() == 20 && rear.getHealth() == 20, "Opener hit extra targets");
-        // Insert an uncharged light poke without disturbing the pending COMBO_2.
+        // Insert an uncharged light poke (< 0.70) without disturbing the pending COMBO_2.
         player.resetAttackStrengthTicker();
         player.attack(pokeDummy);
         helper.assertTrue(side.getHealth() == 20, "Light poke triggered a sweep");
-        helper.runAfterDelay(24, () -> {
-            draw(player);
+        helper.runAfterDelay(12, () -> {
+            // Advance exactly 7 ticks to reach the 0.70 follow-up threshold (below 0.80 opener charge).
+            player.resetAttackStrengthTicker();
+            for (int i = 0; i < 7; i++) player.tick();
+            player.setDeltaMovement(Vec3.ZERO);
+            player.setOnGround(true);
             front.invulnerableTime = 0;
             front.setHealth(20);
             player.attack(front);
             helper.assertTrue(side.getHealth() < 20 && rear.getHealth() == 20,
-                    "COMBO_2 did not trigger after light poke and 24-tick pause");
-            helper.runAfterDelay(24, () -> {
+                    "COMBO_2 did not trigger at tick 12 with 0.70 follow-up charge");
+            helper.runAfterDelay(18, () -> {
                 draw(player);
                 front.invulnerableTime = 0;
                 front.setHealth(20);
                 player.attack(front);
                 helper.assertTrue(rear.getHealth() < 20,
-                        "COMBO_3 did not trigger after second 24-tick pause");
-                helper.succeed();
+                        "COMBO_3 did not trigger at tick 18 mid-retraction");
+                // Clear poison from COMBO_2 before verifying that a fresh opener expires back to COMBO_1.
+                draw(player);
+                front.invulnerableTime = 0;
+                front.setHealth(20);
+                side.removeAllEffects();
+                side.invulnerableTime = 0;
+                side.setHealth(20);
+                player.attack(front);
+                helper.runAfterDelay(23, () -> {
+                    draw(player);
+                    front.invulnerableTime = 0;
+                    front.setHealth(20);
+                    player.attack(front);
+                    helper.assertTrue(side.getHealth() == 20,
+                            "Combo persisted after umbrella finished retracting");
+                    helper.succeed();
+                });
             });
         });
     }
@@ -481,35 +516,46 @@ public final class PufferfishUmbrellaGameTests {
         helper.succeed();
     }
 
-    /// The two crystal cuts hit a narrow arc in opposite directions, then the finisher pierces straight ahead.
+    /// Phantom opens with a single-target thrust, sweeps cleanly on the second cut, and pierces on the third.
     @GameTest(template = "chariot_arena")
     public static void umbrellaPhantomCrossCuts(GameTestHelper helper) {
         var player = fighter(helper, PufferfishVariant.RADIANT);
         var side = helper.spawn(EntityType.CREEPER, new BlockPos(7, 6, 8));
         var wide = helper.spawn(EntityType.CREEPER, new BlockPos(8, 6, 7));
         var behind = helper.spawn(EntityType.CREEPER, new BlockPos(6, 6, 5));
+        var rear = helper.spawn(EntityType.CREEPER, new BlockPos(6, 6, 10));
         var friend = helper.spawn(EntityType.CAT, new BlockPos(5, 6, 8));
+        side.setNoAi(true);
+        wide.setNoAi(true);
+        behind.setNoAi(true);
+        rear.setNoAi(true);
+        friend.setNoAi(true);
         for (int index = 0; index < 3; index++) {
             draw(player);
             var front = helper.spawn(EntityType.CREEPER, new BlockPos(6, 6, 7));
             side.invulnerableTime = 0;
             side.setDeltaMovement(Vec3.ZERO);
             player.attack(front);
-            float expected = 20 - Math.min(index + 1, 2) * 8.5F * 0.275F;
-            helper.assertTrue(Math.abs(side.getHealth() - expected) < 0.01F && side.hasEffect(MobEffects.GLOWING),
-                    "Crystal arc damage at " + index + ": " + side.getHealth());
-            if (index < 2) {
+            if (index == 0) {
+                helper.assertTrue(side.getHealth() == 20 && rear.getHealth() == 20,
+                        "Phantom opener was not single-target");
+            } else if (index == 1) {
+                float expected = 20 - 8.5F * 0.55F;
+                helper.assertTrue(Math.abs(side.getHealth() - expected) < 0.01F && side.hasEffect(MobEffects.GLOWING),
+                        "Phantom sweep damage: " + side.getHealth());
                 boolean right = player.getMainArm() == net.minecraft.world.entity.HumanoidArm.RIGHT;
-                int direction = right == (index == 0) ? 1 : -1;
+                int direction = right ? 1 : -1;
                 var motion = side.getDeltaMovement();
                 // Vanilla hurt pushes radially. Remove its lateral component for the force check only.
                 double radialX = motion.z * (side.getX() - player.getX()) / (side.getZ() - player.getZ());
-                helper.assertTrue(direction * motion.x > 0 && Math.abs(motion.x - radialX - direction * 0.18) < 0.001,
-                        "Wrong crystal impulse at " + index + ": " + motion);
+                helper.assertTrue(direction * motion.x > 0 && Math.abs(motion.x - radialX - direction * 0.35) < 0.001,
+                        "Wrong phantom sweep impulse: " + motion);
                 helper.assertTrue(Math.abs(front.getHealth() - 11.5F) < 0.01F, "Primary target hit twice");
+            } else {
+                helper.assertTrue(rear.getHealth() < 20, "Phantom finisher did not pierce");
             }
             helper.assertTrue(behind.getHealth() == 20 && wide.getHealth() == 20 && friend.getHealth() == friend.getMaxHealth(),
-                    "Crystal arc reached outside its cone or hit a companion");
+                    "Phantom arc reached outside its cone or hit a companion");
         }
         helper.succeed();
     }

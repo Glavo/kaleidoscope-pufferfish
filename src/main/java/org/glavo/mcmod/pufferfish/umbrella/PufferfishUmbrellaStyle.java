@@ -16,8 +16,8 @@ public enum PufferfishUmbrellaStyle {
     RANGER(3, 120, 0.55F, 0.35),
     /// A shield push followed by a heavy descending cleave.
     TITAN(3.4, 150, 0.65F, 0.9),
-    /// Two opposing cuts share the light sweep's secondary damage.
-    PHANTOM(3, 100, 0.275F, 0.18);
+    /// A high thrust followed by a crisp diagonal sweep.
+    PHANTOM(3, 100, 0.55F, 0.35);
 
     /// Maximum distance to a secondary target.
     final double sweepRadius;
@@ -36,14 +36,14 @@ public enum PufferfishUmbrellaStyle {
         sweepKnockback = knockback;
     }
 
-    /// Only the crystal blade cuts across the body on its first stroke.
+    /// All three schools open with a thrust and sweep on the second cut.
     public boolean sweeps(PufferfishUmbrellaMove move) {
-        return move == PufferfishUmbrellaMove.COMBO_2 || this == PHANTOM && move == PufferfishUmbrellaMove.COMBO_1;
+        return move == PufferfishUmbrellaMove.COMBO_2;
     }
 
-    /// A reverse cut moves from the opposite shoulder toward the weapon hand.
+    /// Only the heavy blade cuts from the opposite shoulder toward the weapon hand.
     public boolean reverseCut(PufferfishUmbrellaMove move) {
-        return move == PufferfishUmbrellaMove.COMBO_2 && this != RANGER;
+        return move == PufferfishUmbrellaMove.COMBO_2 && this == TITAN;
     }
 
     /// Maps a skin to its school.
@@ -60,8 +60,13 @@ public enum PufferfishUmbrellaStyle {
         return this == TITAN ? 20 : 16;
     }
 
+    /// Duration in ticks of the visible retraction window and combo chain.
+    public int comboWindow() {
+        return value(this == TITAN ? HEAVY_COMBO_WINDOW : COMBO_WINDOW);
+    }
+
     /// Last tick to follow up, measured from the previous cut.
     public int comboWindow(Player player) {
-        return value(this == TITAN ? HEAVY_COMBO_WINDOW : COMBO_WINDOW);
+        return comboWindow();
     }
 }

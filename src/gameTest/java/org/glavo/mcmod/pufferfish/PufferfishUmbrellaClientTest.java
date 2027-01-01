@@ -371,7 +371,7 @@ public final class PufferfishUmbrellaClientTest {
             var canopyType = style == PufferfishUmbrellaStyle.PHANTOM
                     ? net.minecraft.client.renderer.RenderType.entityTranslucent(blockAtlas)
                     : net.minecraft.client.renderer.RenderType.entityCutoutNoCull(blockAtlas);
-            float apex = style == PufferfishUmbrellaStyle.TITAN ? 0.36F : 0.32F;
+            float apex = style == PufferfishUmbrellaStyle.TITAN ? 0.38F : 0.36F;
             var samples = java.util.List.of(
                     UmbrellaMotionSample.frame(1.0F, style, PufferfishUmbrellaMove.OPEN_SWEEP, 0.0F, 0.0F, 0.0F),
                     UmbrellaMotionSample.frame(1.0F, style, PufferfishUmbrellaMove.OPEN_SWEEP, 0.0F, 1.0F, 0.0F),
@@ -470,33 +470,62 @@ public final class PufferfishUmbrellaClientTest {
         }
     }
 
-    /// Verifies the generous 36-tick combo window and that stale confirmations cannot revive expired chains.
+    /// Verifies seamless mid-retract follow-ups, non-interrupting early pokes, and expiry after retraction.
     private static void verifyComboExpiry(Minecraft minecraft) {
         var player = new TestPlayer(minecraft);
         player.setOnGround(true);
         player.setItemInHand(InteractionHand.MAIN_HAND, PufferfishUmbrellas.VARIANTS.get(PufferfishVariant.NORMAL).toStack());
         java.util.Objects.requireNonNull(player.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_SPEED))
-                .setBaseValue(1.75);
+                .setBaseValue(1.90);
         player.chargeAttack();
         var style = PufferfishUmbrellaStyle.RANGER;
         var first = PufferfishUmbrellaPose.predict(player, 0);
         var opener = new UmbrellaActionPayload(player.getId(), style, PufferfishUmbrellaMove.COMBO_1, first.dirBits(), false);
         PufferfishUmbrellaPose.play(player, opener);
-        player.tickCount += 3;
-        var thrust = wrist(player, 0, 0);
-        // After 24 ticks (still inside the 36-tick window), the next charged click should predict COMBO_2.
-        player.tickCount += 21;
+        var renderer = (PufferfishUmbrellaRenderer) IClientItemExtensions.of(player.getMainHandItem()).getCustomRenderer();
+
+        // An early uncharged click during retraction nudges slightly without snapping back to idle.
+        player.tickCount += 8;
+        player.resetAttackStrengthTicker();
+        var beforePoke = new PoseStack();
+        renderer.applyForgeHandTransform(beforePoke, player, player.getMainArm(), player.getMainHandItem(), 0, 1, 0);
         PufferfishUmbrellaPose.predict(player, 0);
-        player.tickCount += 3;
-        if (thrust.equals(wrist(player, 0, 0), 1.0E-5F)) throw new IllegalStateException("Combo expired too early at 24 ticks");
-        // Reset cleanly past the 36-tick window and verify expiry back to COMBO_1.
-        player.tickCount += 40;
+        var duringPoke = new PoseStack();
+        renderer.applyForgeHandTransform(duringPoke, player, player.getMainArm(), player.getMainHandItem(), 0, 1, 0);
+        var pokeDelta = new org.joml.Vector3f(beforePoke.last().pose().m30(), beforePoke.last().pose().m31(), beforePoke.last().pose().m32())
+                .distance(duringPoke.last().pose().m30(), duringPoke.last().pose().m31(), duringPoke.last().pose().m32());
+        if (pokeDelta > 0.02F) {
+            throw new IllegalStateException("Early light poke interrupted retraction: " + pokeDelta);
+        }
+
+        // At tick 12 (mid-retraction inside the 22-tick window), chaining COMBO_2 starts from the live hand pose.
+        player.tickCount += 4;
+        player.chargeAttack();
+        var beforeChain = new PoseStack();
+        renderer.applyForgeHandTransform(beforeChain, player, player.getMainArm(), player.getMainHandItem(), 0, 1, 0);
+        PufferfishUmbrellaPose.predict(player, 0);
+        var chainStart = new PoseStack();
+        renderer.applyForgeHandTransform(chainStart, player, player.getMainArm(), player.getMainHandItem(), 0, 1, 0);
+        var chainDelta = new org.joml.Vector3f(beforeChain.last().pose().m30(), beforeChain.last().pose().m31(), beforeChain.last().pose().m32())
+                .distance(chainStart.last().pose().m30(), chainStart.last().pose().m31(), chainStart.last().pose().m32());
+        if (chainDelta > 0.02F) {
+            throw new IllegalStateException("Chained COMBO_2 snapped instead of continuing from live retraction pose: " + chainDelta);
+        }
+        player.tickCount += 4;
+        var sweepPose = new PoseStack();
+        renderer.applyForgeHandTransform(sweepPose, player, player.getMainArm(), player.getMainHandItem(), 0, 1, 0);
+        if (Math.abs(sweepPose.last().pose().m30() - beforeChain.last().pose().m30()) < 0.15F) {
+            throw new IllegalStateException("Mid-retract follow-up did not sweep into COMBO_2");
+        }
+
+        // Reset past the 22-tick window and verify expiry back to COMBO_1.
+        player.tickCount += 30;
         var fresh = PufferfishUmbrellaPose.predict(player, 0);
         var freshOpener = new UmbrellaActionPayload(player.getId(), style, PufferfishUmbrellaMove.COMBO_1, fresh.dirBits(), false);
         PufferfishUmbrellaPose.play(player, freshOpener);
         player.tickCount += 3;
         var freshThrust = wrist(player, 0, 0);
-        player.tickCount += 34;
+        player.tickCount += 21;
         PufferfishUmbrellaPose.predict(player, 0);
         player.tickCount += 3;
         if (!freshThrust.equals(wrist(player, 0, 0), 1.0E-5F)) throw new IllegalStateException("Predicted an expired sweep");
@@ -515,7 +544,7 @@ public final class PufferfishUmbrellaClientTest {
         player.setItemInHand(InteractionHand.MAIN_HAND, stack);
         var idle = wrist(player, 0, 0);
         java.util.Objects.requireNonNull(player.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_SPEED))
-                .setBaseValue(1.75);
+                .setBaseValue(1.90);
         player.chargeAttack();
         var style = PufferfishUmbrellaStyle.RANGER;
         var first = PufferfishUmbrellaPose.predict(player, UmbrellaSwingPayload.AIR);
@@ -526,21 +555,26 @@ public final class PufferfishUmbrellaClientTest {
         if (idle.equals(moving, 0.01F) || !wrist(player, 1, 0.35F).equals(moving, 1.0E-5F)) {
             throw new IllegalStateException("Server confirmation restarted the predicted thrust");
         }
-        player.tickCount += 9;
+        player.tickCount += 20;
         var settled = wrist(player, 1, 0);
         if (Math.abs(settled.m30() - idle.m30()) > 1.0E-5F || Math.abs(settled.m32() - idle.m32()) > 1.0E-5F
                 || Math.abs(settled.m31() - idle.m31()) > 0.02F) {
             throw new IllegalStateException("Completed stroke did not return to idle");
         }
+        // Start a fresh opener and chain COMBO_2 while still inside its 22-tick retraction window.
+        var fresh = PufferfishUmbrellaPose.predict(player, UmbrellaSwingPayload.AIR);
+        var freshOpener = new UmbrellaActionPayload(player.getId(), style, PufferfishUmbrellaMove.COMBO_1, fresh.dirBits(), false);
+        PufferfishUmbrellaPose.play(player, freshOpener);
+        player.tickCount += 12;
         var second = PufferfishUmbrellaPose.predict(player, UmbrellaSwingPayload.LEFT);
         player.tickCount += 3;
         var cutting = wrist(player, 1, 0);
-        PufferfishUmbrellaPose.play(player, opener);
+        PufferfishUmbrellaPose.play(player, freshOpener);
         if (!wrist(player, 1, 0).equals(cutting, 1.0E-5F)) throw new IllegalStateException("Stale thrust replaced a cut");
         PufferfishUmbrellaPose.play(player, new UmbrellaActionPayload(player.getId(), style,
                 PufferfishUmbrellaMove.COMBO_2, second.dirBits(), false));
         if (!wrist(player, 1, 0).equals(cutting, 1.0E-5F)) throw new IllegalStateException("Second cut restarted");
-        player.tickCount += 16;
+        player.tickCount += 24;
         var afterSecond = wrist(player, 0, 0);
         PufferfishUmbrellaPose.play(player, new UmbrellaActionPayload(player.getId(), style,
                 PufferfishUmbrellaMove.COMBO_2, second.dirBits(), false));

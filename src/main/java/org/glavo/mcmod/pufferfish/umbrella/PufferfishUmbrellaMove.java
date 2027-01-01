@@ -11,23 +11,27 @@ import org.jetbrains.annotations.NotNullByDefault;
 public enum PufferfishUmbrellaMove {
     /// A quick jab that preserves combo progress.
     LIGHT_POKE(6, 7, 1, 1),
-    /// Opening thrust, shield-breaking push or diagonal cut.
-    COMBO_1(11, 15, 1, 1),
-    /// Rising cut, descending heavy sweep or reverse cut.
-    COMBO_2(12, 16, 1, 1.05F),
+    /// Opening thrust with a long retraction window that doubles as the combo chain window.
+    COMBO_1(22, 28, 1, 1),
+    /// Flowing diagonal sweep chained before the opener finishes retracting.
+    COMBO_2(22, 28, 1, 1.05F),
     /// Spinning pierce or crushing impact.
-    COMBO_3(14, 18, 1.15F, 1.25F),
+    COMBO_3(16, 20, 1.15F, 1.25F),
     /// Damage is already reduced by the open stance attribute.
     OPEN_SWEEP(12, 16, 1, 1),
     /// Aerial counter or a heavy downward smash with its own vanilla bonus.
     AIR_VAULT(11, 15, 1.05F, 1),
     /// A charged counterattack that consumes wind.
-    RIPOSTE(14, 18, 1.30F, 1.35F),
+    RIPOSTE(16, 20, 1.30F, 1.35F),
     /// A brief wind ring with no weapon swing.
     WIND_READY(1, 1, 1, 1);
 
-    /// Minimum attack charge shared by strike selection and combo expiry.
-    static final float COMBO_CHARGE = 0.80F;
+    /// Minimum attack charge required to open a combo or strike while open.
+    static final float OPENER_CHARGE = 0.80F;
+    /// Minimum attack charge for light and phantom follow-ups during retraction.
+    static final float FOLLOW_UP_CHARGE = 0.70F;
+    /// Minimum attack charge for heavy follow-ups during retraction.
+    static final float HEAVY_FOLLOW_UP_CHARGE = 0.75F;
 
     /// Light and phantom animation length.
     private final int ticks;
@@ -46,17 +50,26 @@ public enum PufferfishUmbrellaMove {
         this.heavyDamage = heavyDamage;
     }
 
-    /// Whether vanilla will supply enough attack strength to commit the next full stroke.
+    /// Whether vanilla attack strength meets the opener threshold.
     public static boolean charged(Player player) {
-        return player.getAttackStrengthScale(0.5F) >= COMBO_CHARGE;
+        return player.getAttackStrengthScale(0.5F) >= OPENER_CHARGE;
     }
 
-    /// Selects an animation from the same stance and attack charge on either side.
+    /// Whether vanilla attack strength meets the threshold for the upcoming combo stage.
+    public static boolean charged(Player player, PufferfishUmbrellaStyle style, PufferfishUmbrellaMove next) {
+        float required = next == COMBO_1 ? OPENER_CHARGE
+                : (style == PufferfishUmbrellaStyle.TITAN ? HEAVY_FOLLOW_UP_CHARGE : FOLLOW_UP_CHARGE);
+        return player.getAttackStrengthScale(0.5F) >= required;
+    }
+
+    /// Selects an animation from the same stance and tiered attack charge on either side.
     public static PufferfishUmbrellaMove select(Player player, PufferfishUmbrellaItem item, boolean miss,
                                                 boolean wind, int vaults, PufferfishUmbrellaMove next) {
         var stack = player.getMainHandItem();
-        if (!charged(player)) return LIGHT_POKE;
-        if (PufferfishUmbrellaState.of(stack).open()) return OPEN_SWEEP;
+        if (PufferfishUmbrellaState.of(stack).open()) {
+            return charged(player) ? OPEN_SWEEP : LIGHT_POKE;
+        }
+        if (!charged(player, item.style(), next)) return LIGHT_POKE;
         if (!miss) {
             if (item.smashing(stack, player)) return AIR_VAULT;
             if (wind) return RIPOSTE;
@@ -76,9 +89,76 @@ public enum PufferfishUmbrellaMove {
         };
     }
 
-    /// Animation duration in game ticks.
+    /// Animation duration in game ticks, tied to the style combo window for chainable cuts.
     public int duration(PufferfishUmbrellaStyle style) {
+        if (this == COMBO_1 || this == COMBO_2) return style.comboWindow();
         return style == PufferfishUmbrellaStyle.TITAN ? heavyTicks : ticks;
+    }
+
+    /// Outward strike duration in ticks, independent of configurable retraction length.
+    public float strikeTicks(PufferfishUmbrellaStyle style) {
+        if (style == PufferfishUmbrellaStyle.TITAN) {
+            return switch (this) {
+                case COMBO_1 -> 5.0F;
+                case COMBO_2 -> 5.5F;
+                case COMBO_3, RIPOSTE -> 6.0F;
+                case OPEN_SWEEP -> 5.5F;
+                case AIR_VAULT -> 5.0F;
+                case LIGHT_POKE -> 2.3F;
+                case WIND_READY -> 0.5F;
+            };
+        }
+        return switch (this) {
+            case COMBO_1 -> 3.5F;
+            case COMBO_2 -> 4.0F;
+            case COMBO_3, RIPOSTE -> 4.5F;
+            case OPEN_SWEEP -> 4.0F;
+            case AIR_VAULT -> 3.5F;
+            case LIGHT_POKE -> 1.8F;
+            case WIND_READY -> 0.5F;
+        };
+    }
+
+    /// Tick when the brief apex pause ends and slow retraction begins.
+    public float holdEndTicks(PufferfishUmbrellaStyle style) {
+        if (style == PufferfishUmbrellaStyle.TITAN) {
+            return switch (this) {
+                case COMBO_1 -> 8.0F;
+                case COMBO_2 -> 8.5F;
+                case COMBO_3, RIPOSTE -> 9.0F;
+                case OPEN_SWEEP -> 7.2F;
+                case AIR_VAULT -> 6.8F;
+                case LIGHT_POKE -> 3.0F;
+                case WIND_READY -> 1.0F;
+            };
+        }
+        return switch (this) {
+            case COMBO_1 -> 5.5F;
+            case COMBO_2 -> 6.0F;
+            case COMBO_3, RIPOSTE -> 7.0F;
+            case OPEN_SWEEP -> 5.2F;
+            case AIR_VAULT -> 4.6F;
+            case LIGHT_POKE -> 2.3F;
+            case WIND_READY -> 1.0F;
+        };
+    }
+
+    /// Discrete game tick on which strike particles and air sounds peak.
+    public int strikeApexTick(PufferfishUmbrellaStyle style) {
+        if (style == PufferfishUmbrellaStyle.TITAN) {
+            return switch (this) {
+                case COMBO_1, COMBO_2, OPEN_SWEEP, AIR_VAULT -> 5;
+                case COMBO_3, RIPOSTE -> 6;
+                case LIGHT_POKE -> 2;
+                case WIND_READY -> 1;
+            };
+        }
+        return switch (this) {
+            case COMBO_1, AIR_VAULT -> 3;
+            case COMBO_2, COMBO_3, RIPOSTE, OPEN_SWEEP -> 4;
+            case LIGHT_POKE -> 2;
+            case WIND_READY -> 1;
+        };
     }
 
     /// Multiplier for the primary hit before defenses.

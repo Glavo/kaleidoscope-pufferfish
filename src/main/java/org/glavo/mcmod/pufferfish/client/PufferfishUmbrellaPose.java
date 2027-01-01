@@ -40,16 +40,22 @@ public final class PufferfishUmbrellaPose {
 
     /// Attack time is measured in the animated player's own ticks.
     @NotNullByDefault
-    record Action(Item item, UmbrellaActionPayload cue, int startTick, int durationTicks) {
+    record Action(Item item, UmbrellaActionPayload cue, int startTick, int durationTicks,
+                  @Nullable UmbrellaGrip entryGrip, float entrySpin, int nudgeTick) {
         /// Ends cleanly at the stroke duration without an extra stalled hold window.
         boolean finished(int tick) {
             return tick - startTick >= durationTicks;
         }
+
+        /// Records an early uncharged poke without restarting the active retraction.
+        Action withNudge(int tick) {
+            return new Action(item, cue, startTick, durationTicks, entryGrip, entrySpin, tick);
+        }
     }
 
-    /// Smoothed canopy opening, guard blend and residual shaft spin from the previous frame.
+    /// Smoothed canopy opening, guard blend, residual shaft spin and latest sampled frame.
     @NotNullByDefault
-    private record Motion(float time, float open, float guard, float spin) {}
+    private record Motion(float time, float open, float guard, float spin, @Nullable UmbrellaMotionSample lastFrame) {}
 
     /// Client-side animation hooks only.
     private PufferfishUmbrellaPose() {}
@@ -69,12 +75,46 @@ public final class PufferfishUmbrellaPose {
         if (level != null && level.getEntity(cue.entityId()) instanceof Player player) play(player, cue);
     }
 
+    /// Captures the live mid-retraction pose so a follow-up flows out without snapping back to idle.
+    private static UmbrellaMotionSample captureEntry(Player player, Action prev) {
+        @Nullable var hands = HANDS.get(player);
+        @Nullable var motion = hands == null ? null : hands.get(player.getMainArm());
+        if (motion != null && motion.lastFrame != null && Math.abs(player.tickCount - motion.time) <= 1.0F) {
+            return motion.lastFrame;
+        }
+        float progress = Mth.clamp((float) (player.tickCount - prev.startTick) / prev.durationTicks, 0.0F, 1.0F);
+        return UmbrellaMotionSample.frame(0.0F, prev.cue.style(), prev.cue.move(), progress,
+                0.0F, 0.0F, prev.entryGrip, prev.entrySpin);
+    }
+
+    /// Whether {@code move} should continue seamlessly from an active retracting strike.
+    private static boolean chainsFrom(@Nullable Action prev, PufferfishUmbrellaMove move) {
+        return prev != null && (move == PufferfishUmbrellaMove.COMBO_2
+                || move == PufferfishUmbrellaMove.COMBO_3 || move == PufferfishUmbrellaMove.RIPOSTE);
+    }
+
+    /// Whether an early poke should only nudge an active chain retraction instead of replacing it.
+    private static boolean isChainRetracting(@Nullable Action prev) {
+        return prev != null && (prev.cue.move() == PufferfishUmbrellaMove.COMBO_1
+                || prev.cue.move() == PufferfishUmbrellaMove.COMBO_2);
+    }
+
     /// Begins a local attack before the network round trip. The request carries no move or damage.
     public static UmbrellaSwingPayload predict(Player player, int input) {
         var item = (PufferfishUmbrellaItem) player.getMainHandItem().getItem();
         var prediction = PREDICTIONS.computeIfAbsent(player, ignored -> new UmbrellaPrediction());
         var cue = prediction.begin(player, item, input);
-        ACTIONS.put(player, new Action(item, cue, player.tickCount, cue.move().duration(cue.style())));
+        @Nullable var prev = action(player);
+        if (cue.move() == PufferfishUmbrellaMove.LIGHT_POKE && isChainRetracting(prev)) {
+            ACTIONS.put(player, prev.withNudge(player.tickCount));
+        } else if (chainsFrom(prev, cue.move())) {
+            var entry = captureEntry(player, prev);
+            ACTIONS.put(player, new Action(item, cue, player.tickCount, cue.move().duration(cue.style()),
+                    entry.grip(), entry.spinAngleDeg() % 360F, Integer.MIN_VALUE));
+        } else {
+            ACTIONS.put(player, new Action(item, cue, player.tickCount, cue.move().duration(cue.style()),
+                    null, 0F, Integer.MIN_VALUE));
+        }
         return new UmbrellaSwingPayload(cue.dirBits());
     }
 
@@ -97,7 +137,20 @@ public final class PufferfishUmbrellaPose {
         int start = prediction == null ? player.tickCount : prediction.confirm(player, cue);
         int duration = cue.move().duration(cue.style());
         if (start < 0 || player.tickCount - start >= duration) return;
-        ACTIONS.put(player, new Action(item, cue, start, duration));
+        @Nullable var prev = action(player);
+        if (cue.move() == PufferfishUmbrellaMove.LIGHT_POKE && isChainRetracting(prev)) {
+            if (prev.nudgeTick != start) ACTIONS.put(player, prev.withNudge(start));
+            return;
+        }
+        if (prev != null && prev.startTick == start) {
+            ACTIONS.put(player, new Action(item, cue, start, duration, prev.entryGrip, prev.entrySpin, prev.nudgeTick));
+        } else if (chainsFrom(prev, cue.move())) {
+            var entry = captureEntry(player, prev);
+            ACTIONS.put(player, new Action(item, cue, start, duration,
+                    entry.grip(), entry.spinAngleDeg() % 360F, Integer.MIN_VALUE));
+        } else {
+            ACTIONS.put(player, new Action(item, cue, start, duration, null, 0F, Integer.MIN_VALUE));
+        }
     }
 
     /// Stops an attack on a weapon change or use, even if a stack copy is still rendering.
@@ -139,8 +192,16 @@ public final class PufferfishUmbrellaPose {
             progress = Mth.clamp((now - action.startTick) / action.durationTicks, 0, 1);
         }
         var frame = UmbrellaMotionSample.frame(UmbrellaMotionSample.ease(fold, 0, 1), item.style(), move, progress,
-                UmbrellaMotionSample.ease(guard, 0, 1), spin);
-        hands.put(arm, new Motion(now, fold, guard, spin));
+                UmbrellaMotionSample.ease(guard, 0, 1), spin,
+                action != null ? action.entryGrip : null,
+                action != null ? action.entrySpin : 0F);
+        if (action != null && action.nudgeTick != Integer.MIN_VALUE) {
+            float nudgeAge = now - action.nudgeTick;
+            if (nudgeAge >= 0 && nudgeAge < 3.0F) {
+                frame = frame.withNudge(Mth.sin(Mth.PI * nudgeAge / 3.0F));
+            }
+        }
+        hands.put(arm, new Motion(now, fold, guard, spin, frame));
         FRAMES.put(stack, frame);
         return frame;
     }

@@ -7,6 +7,7 @@ import net.minecraft.util.Mth;
 import org.glavo.mcmod.pufferfish.umbrella.PufferfishUmbrellaMove;
 import org.glavo.mcmod.pufferfish.umbrella.PufferfishUmbrellaStyle;
 import org.jetbrains.annotations.NotNullByDefault;
+import org.jetbrains.annotations.Nullable;
 
 import static org.glavo.mcmod.pufferfish.umbrella.PufferfishUmbrellaStyle.*;
 
@@ -29,10 +30,10 @@ public record UmbrellaMotionSample(float open, float spinAngleDeg, float flashOp
         return 1 - inv * inv * inv;
     }
 
-    /// Gentle sinusoidal curve for poised draws and unhurried recoveries.
-    static float easeSine(float u) {
+    /// Slow-departing, smooth-settling quadratic curve so the retracted window lingers clearly.
+    static float easeInOutQuad(float u) {
         float c = Mth.clamp(u, 0, 1);
-        return 0.5F * (1 - Mth.cos(Mth.PI * c));
+        return c < 0.5F ? 2 * c * c : 1 - (-2 * c + 2) * (-2 * c + 2) * 0.5F;
     }
 
     /// Normalized outward strike phase ending at {@code peak}.
@@ -46,10 +47,10 @@ public record UmbrellaMotionSample(float open, float spinAngleDeg, float flashOp
     static float settle(float t, float holdEnd) {
         if (t <= holdEnd) return 0;
         if (t >= 1) return 1;
-        return easeSine((t - holdEnd) / (1 - holdEnd));
+        return easeInOutQuad((t - holdEnd) / (1 - holdEnd));
     }
 
-    /// Asymmetric two-stage envelope: quick extension, brief poised hold, graceful return.
+    /// Asymmetric two-stage envelope: quick extension, brief poised hold, lingering smooth return.
     static float holdBack(float t, float peak, float holdEnd) {
         if (t <= 0 || t >= 1) return 0;
         if (t < peak) return out(t, peak);
@@ -61,29 +62,27 @@ public record UmbrellaMotionSample(float open, float spinAngleDeg, float flashOp
     private static float arcValue(float t, float poiseEnd, float strikeEnd, float holdEnd,
                                   float startVal, float endVal) {
         if (t <= 0 || t >= 1) return 0;
-        if (t < poiseEnd) return Mth.lerp(easeSine(t / poiseEnd), 0, startVal);
+        if (t < poiseEnd) return Mth.lerp(easeInOutQuad(t / poiseEnd), 0, startVal);
         if (t < strikeEnd) return Mth.lerp(easeOutCubic((t - poiseEnd) / (strikeEnd - poiseEnd)), startVal, endVal);
         if (t <= holdEnd) return endVal;
-        return Mth.lerp(easeSine((t - holdEnd) / (1 - holdEnd)), endVal, 0);
+        return Mth.lerp(easeInOutQuad((t - holdEnd) / (1 - holdEnd)), endVal, 0);
     }
 
-    /// Normalized contact point for strikes and particle bursts.
-    static float apex(PufferfishUmbrellaStyle style) {
-        return style == TITAN ? 0.34F : 0.30F;
-    }
-
-    /// End of the brief poised hold before the weapon settles back to rest.
-    static float holdEnd(PufferfishUmbrellaStyle style) {
-        return style == TITAN ? 0.44F : 0.38F;
-    }
-
-    /// Samples both first-person and third-person channels from a single move progression.
+    /// Samples a standalone move starting from the idle guard.
     public static UmbrellaMotionSample frame(float open, PufferfishUmbrellaStyle style, PufferfishUmbrellaMove move,
                                              float t, float guard, float spinDegrees) {
+        return frame(open, style, move, t, guard, spinDegrees, null, 0F);
+    }
+
+    /// Samples both camera views from a shared move timeline, continuing smoothly from an entry pose if chained.
+    public static UmbrellaMotionSample frame(float open, PufferfishUmbrellaStyle style, PufferfishUmbrellaMove move,
+                                             float t, float guard, float spinDegrees,
+                                             @Nullable UmbrellaGrip entryGrip, float entrySpin) {
         boolean heavy = style == TITAN;
         boolean phantom = style == PHANTOM;
-        float peak = apex(style);
-        float hold = holdEnd(style);
+        float duration = Math.max(1.0F, move.duration(style));
+        float peak = Math.min(0.65F, move.strikeTicks(style) / duration);
+        float hold = Math.min(0.80F, move.holdEndTicks(style) / duration);
         float hb = holdBack(t, peak, hold);
         float windup = ease(t, 0, peak * 0.45F) * (1 - ease(t, peak * 0.45F, peak));
         float strike = switch (move) {
@@ -98,8 +97,8 @@ public record UmbrellaMotionSample(float open, float spinAngleDeg, float flashOp
                 case TITAN -> 0.48F;
                 case PHANTOM -> 0.56F;
             };
-            flash = amp * ease(t, peak - 0.06F, peak + 0.08F)
-                    * (1 - ease(t, hold + 0.04F, Math.min(0.82F, hold + 0.30F)));
+            flash = amp * ease(t, peak * 0.70F, Math.min(hold, peak * 1.15F))
+                    * (1 - ease(t, hold, Math.min(0.85F, hold + 0.30F)));
         }
         float reach = 0;
         float arc = 0;
@@ -107,6 +106,7 @@ public record UmbrellaMotionSample(float open, float spinAngleDeg, float flashOp
         float waist = 0;
         float wrist = 0;
         float turn = 0;
+        float poise = peak * 0.25F;
         switch (move) {
             case LIGHT_POKE -> {
                 reach = 0.48F * hb;
@@ -121,15 +121,14 @@ public record UmbrellaMotionSample(float open, float spinAngleDeg, float flashOp
                     waist = -14F * hb;
                     wrist = -6F * hb;
                 } else if (phantom) {
-                    reach = 0.72F * hb;
-                    arc = arcValue(t, 0.10F, 0.36F, 0.44F, 0.42F, -0.42F);
-                    lift = arcValue(t, 0.10F, 0.36F, 0.44F, 0.45F, -0.25F);
-                    waist = arcValue(t, 0.10F, 0.36F, 0.44F, 8F, -14F);
-                    wrist = -10F * hb;
-                    turn = -180F * ease(t, 0.08F, 0.85F);
+                    reach = 0.92F * hb;
+                    lift = 0.14F * hb;
+                    waist = -12F * hb;
+                    wrist = 8F * hb;
+                    turn = -180F * ease(t, 0.04F, Math.min(0.85F, hold + 0.25F));
                 } else {
                     reach = 0.92F * hb;
-                    lift = 0.18F * ease(t, 0.22F, 0.38F) * (1 - settle(t, 0.38F));
+                    lift = 0.12F * hb;
                     waist = -12F * hb;
                     wrist = 8F * hb;
                 }
@@ -137,71 +136,76 @@ public record UmbrellaMotionSample(float open, float spinAngleDeg, float flashOp
             case COMBO_2 -> {
                 if (heavy) {
                     reach = 0.78F * hb;
-                    arc = arcValue(t, 0.16F, 0.42F, 0.52F, -0.48F, 0.48F);
-                    lift = arcValue(t, 0.16F, 0.42F, 0.52F, 0.52F, -0.32F);
-                    waist = arcValue(t, 0.16F, 0.42F, 0.52F, -10F, 14F);
-                    wrist = arcValue(t, 0.16F, 0.42F, 0.52F, 18F, -14F);
+                    arc = arcValue(t, poise, peak, hold, -0.48F, 0.48F);
+                    lift = arcValue(t, poise, peak, hold, 0.52F, -0.32F);
+                    waist = arcValue(t, poise, peak, hold, -10F, 14F);
+                    wrist = arcValue(t, poise, peak, hold, 18F, -14F);
                     turn = -90F * hb;
                 } else if (phantom) {
-                    reach = 0.74F * hb;
-                    arc = arcValue(t, 0.10F, 0.38F, 0.46F, -0.45F, 0.45F);
-                    lift = arcValue(t, 0.10F, 0.38F, 0.46F, -0.22F, 0.48F);
-                    waist = arcValue(t, 0.10F, 0.38F, 0.46F, -10F, 14F);
+                    reach = 0.76F * hb;
+                    arc = arcValue(t, poise, peak, hold, 0.45F, -0.45F);
+                    lift = arcValue(t, poise, peak, hold, -0.20F, 0.44F);
+                    waist = arcValue(t, poise, peak, hold, 8F, -14F);
                     wrist = 14F * hb;
-                    turn = 360F * ease(t, 0.08F, 0.85F);
+                    turn = 360F * ease(t, 0.04F, Math.min(0.85F, hold + 0.30F));
                 } else {
                     reach = 0.76F * hb;
-                    arc = arcValue(t, 0.10F, 0.38F, 0.46F, 0.45F, -0.45F);
-                    lift = arcValue(t, 0.10F, 0.38F, 0.46F, -0.18F, 0.38F);
-                    waist = arcValue(t, 0.10F, 0.38F, 0.46F, 8F, -14F);
+                    arc = arcValue(t, poise, peak, hold, 0.45F, -0.45F);
+                    lift = arcValue(t, poise, peak, hold, -0.18F, 0.38F);
+                    waist = arcValue(t, poise, peak, hold, 8F, -14F);
                     wrist = 12F * hb;
-                    turn = 180F * ease(t, 0.08F, 0.85F);
+                    turn = 180F * ease(t, 0.04F, Math.min(0.85F, hold + 0.25F));
                 }
             }
             case COMBO_3, RIPOSTE -> {
                 if (heavy) {
                     reach = 0.88F * hb;
-                    lift = arcValue(t, 0.16F, 0.38F, 0.50F, 0.72F, -0.35F);
+                    lift = arcValue(t, poise, peak, hold, 0.72F, -0.35F);
                     waist = -12F * hb;
-                    wrist = arcValue(t, 0.16F, 0.38F, 0.50F, 24F, -18F);
+                    wrist = arcValue(t, poise, peak, hold, 24F, -18F);
                 } else {
                     reach = 0.94F * hb;
                     lift = 0.08F * hb;
                     waist = -14F * hb;
                     wrist = 6F * hb;
                     float spin = phantom || move == PufferfishUmbrellaMove.RIPOSTE ? 540F : 360F;
-                    turn = spin * ease(t, 0.06F, 0.88F);
+                    turn = spin * ease(t, 0.06F, Math.min(0.88F, hold + 0.35F));
                 }
             }
             case AIR_VAULT -> {
                 if (heavy) {
                     reach = 0.85F * hb;
-                    lift = arcValue(t, 0.16F, 0.38F, 0.50F, 0.65F, -0.38F);
+                    lift = arcValue(t, poise, peak, hold, 0.65F, -0.38F);
                     waist = -10F * hb;
-                    wrist = arcValue(t, 0.16F, 0.38F, 0.50F, 22F, -16F);
+                    wrist = arcValue(t, poise, peak, hold, 22F, -16F);
                 } else {
                     float dir = phantom ? 1F : -1F;
                     reach = 0.72F * hb;
-                    arc = arcValue(t, 0.10F, 0.36F, 0.44F, -0.30F * dir, 0.36F * dir);
-                    lift = arcValue(t, 0.10F, 0.36F, 0.44F, -0.20F, 0.58F);
+                    arc = arcValue(t, poise, peak, hold, -0.30F * dir, 0.36F * dir);
+                    lift = arcValue(t, poise, peak, hold, -0.20F, 0.58F);
                     waist = 10F * dir * hb;
                     wrist = 14F * hb;
-                    turn = 180F * ease(t, 0.08F, 0.82F);
+                    turn = 180F * ease(t, 0.06F, Math.min(0.82F, hold + 0.30F));
                 }
             }
             case OPEN_SWEEP -> {
                 float dir = phantom ? -1F : 1F;
                 reach = 0.52F * hb;
-                arc = arcValue(t, 0.10F, heavy ? 0.40F : 0.36F, heavy ? 0.50F : 0.44F,
-                        0.28F * dir, -0.38F * dir);
+                arc = arcValue(t, poise, peak, hold, 0.28F * dir, -0.38F * dir);
                 lift = 0.12F * hb;
                 waist = -10F * dir * hb;
                 turn = heavy ? 90F * hb : (phantom ? -210F : 210F) * ease(t, 0.06F, 0.88F);
             }
             case WIND_READY -> {}
         }
-        return new UmbrellaMotionSample(open, spinDegrees + turn, flash, move, style, t, guard,
-                windup, strike, reach, arc, lift, waist, wrist, UmbrellaGrip.folded(t, style, move));
+        return new UmbrellaMotionSample(open, spinDegrees + entrySpin + turn, flash, move, style, t, guard,
+                windup, strike, reach, arc, lift, waist, wrist, UmbrellaGrip.folded(t, style, move, entryGrip));
+    }
+
+    /// Returns a copy with a subtle forward twitch applied to the grip for an early uncharged click.
+    UmbrellaMotionSample withNudge(float amount) {
+        return new UmbrellaMotionSample(open, spinAngleDeg, flashOpen, move, style, swingProgress, guard,
+                windup, strike, reach, sweep, lift, waist, wrist, grip.nudge(amount));
     }
 
     /// Leading shoulder rotation about the waist, clamped to a natural torso twist.

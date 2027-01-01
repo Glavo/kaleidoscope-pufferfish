@@ -54,7 +54,7 @@ final class UmbrellaChain {
         @Nullable var chain = ACTIVE.get(player);
         if (chain == null) return;
         if (player.onGround()) chain.vaults = 0;
-        if (!chain.weapon.isEmpty() && (player.level().getGameTime() > chain.expires
+        if (!chain.weapon.isEmpty() && (player.level().getGameTime() >= chain.expires
                 || chain.weapon != player.getMainHandItem()
                 || PufferfishUmbrellaState.of(chain.weapon).open())) chain.reset();
     }
@@ -85,7 +85,7 @@ final class UmbrellaChain {
 
     /// Selection is pure so incoming and post-damage events see the same attack.
     PufferfishUmbrellaMove select(Player player, PufferfishUmbrellaItem item, boolean miss) {
-        var step = weapon == player.getMainHandItem() && player.level().getGameTime() <= expires
+        var step = weapon == player.getMainHandItem() && player.level().getGameTime() < expires
                 ? next : PufferfishUmbrellaMove.COMBO_1;
         return PufferfishUmbrellaMove.select(player, item, miss, ready(player), vaults, step);
     }

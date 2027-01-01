@@ -42,7 +42,7 @@ final class UmbrellaPrediction {
     void tick(Player player) {
         if (player.onGround()) vaults = 0;
         var stack = player.getMainHandItem();
-        if (player.tickCount > expires || !stack.is(weapon) || player.getInventory().selected != slot
+        if (player.tickCount >= expires || !stack.is(weapon) || player.getInventory().selected != slot
                 || PufferfishUmbrellaState.of(stack).open()) next = COMBO_1;
     }
 
