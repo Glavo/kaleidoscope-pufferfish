@@ -6,6 +6,7 @@
     "PufferfishCatArmorMixin",
     "PufferfishConduitMixin",
     "LethalToxinMixin",
+    "RadiantNightVisionMixin",
     "PufferfishBalloonCollisionMixin",
     "PufferfishBoatBuoyancyMixin",
     "AbstractFishMixin",

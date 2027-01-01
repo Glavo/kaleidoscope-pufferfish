@@ -32,6 +32,7 @@ import org.glavo.mcmod.pufferfish.PufferfishLevel;
 import org.glavo.mcmod.pufferfish.PufferfishMaterial;
 import org.glavo.mcmod.pufferfish.PufferfishPlease;
 import org.glavo.mcmod.pufferfish.PufferfishVariant;
+import org.glavo.mcmod.pufferfish.RadiantNightVision;
 import org.jetbrains.annotations.NotNullByDefault;
 import org.jetbrains.annotations.Nullable;
 
@@ -139,7 +140,7 @@ public final class PufferfishUmbrellaItem extends Item {
         if (!state.open()) {
             new PufferfishUmbrellaState(true, state.lightningChargeTicks()).store(stack);
             PufferfishUmbrellaCombat.open(player, stack);
-            sound(level, player, true);
+            onToggle(level, player, true);
         }
         return InteractionResultHolder.consume(stack);
     }
@@ -212,7 +213,7 @@ public final class PufferfishUmbrellaItem extends Item {
         } else if (!opened) {
             new PufferfishUmbrellaState(false, PufferfishUmbrellaState.of(stack).lightningChargeTicks()).store(stack);
             PufferfishUmbrellaCombat.close(player, stack);
-            sound(level, player, false);
+            onToggle(level, player, false);
         }
     }
 
@@ -234,9 +235,10 @@ public final class PufferfishUmbrellaItem extends Item {
         SERVER_OPENED_ON_PRESS.clear();
     }
 
-    /// Broadcasts the snap of bamboo, the iron latch or the crystal frame settling into place.
-    private void sound(Level level, LivingEntity holder, boolean opening) {
+    /// Updates radiant vision and broadcasts the frame sound on each canopy transition.
+    private void onToggle(Level level, LivingEntity holder, boolean opening) {
         if (level.isClientSide()) return;
+        if (variant.material() == PufferfishMaterial.RADIANT) RadiantNightVision.refresh(holder);
         var frame = switch (style()) {
             case RANGER -> opening ? SoundEvents.BAMBOO_WOOD_PLACE : SoundEvents.BAMBOO_WOOD_STEP;
             case TITAN -> opening ? SoundEvents.ARMOR_EQUIP_IRON.value() : SoundEvents.CHAIN_PLACE;

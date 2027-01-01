@@ -23,7 +23,6 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -204,10 +203,6 @@ public final class PufferfishUmbrellaBehavior {
             if (age % 100 == 0) SculkPufferfishBehavior.sonarPulse(level, player.blockPosition(), player, 20);
         }
         if (hasOpen(player, PufferfishMaterial.RADIANT)) {
-            @Nullable var vision = player.getEffect(MobEffects.NIGHT_VISION);
-            if (vision == null || vision.endsWithin(240)) {
-                player.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, 300, 0, true, false, false));
-            }
             if (age % 5 == 0) level.sendParticles(ParticleTypes.END_ROD, player.getX(), player.getEyeY() + 0.65,
                     player.getZ(), 1, 0.4, 0.08, 0.4, 0.01);
         }
