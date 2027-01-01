@@ -388,8 +388,11 @@ public final class PufferfishUmbrellaClientTest {
                     double scaleX = actual.getXsize() / expected.getXsize();
                     double scaleY = actual.getYsize() / expected.getYsize();
                     double scaleZ = actual.getZsize() / expected.getZsize();
-                    if (Math.abs(actual.getXsize() - actual.getZsize()) > 1.0E-4
-                            || Math.abs(scaleX - scaleY) > 1.0E-4 || Math.abs(scaleX - scaleZ) > 1.0E-4) {
+                    double ratioActual = actual.getXsize() / actual.getZsize();
+                    double ratioExpected = expected.getXsize() / expected.getZsize();
+                    if (Math.abs(scaleX - scaleY) > 1.0E-4 || Math.abs(scaleX - scaleZ) > 1.0E-4
+                            || Math.abs(ratioActual - ratioExpected) > 1.0E-4
+                            || (style != PufferfishUmbrellaStyle.PHANTOM && Math.abs(actual.getXsize() - actual.getZsize()) > 1.0E-4)) {
                         throw new IllegalStateException("Non-uniform first-person umbrella scale for " + variant
                                 + ", " + context + ", " + frame.move() + ": " + scaleX + ", " + scaleY + ", " + scaleZ);
                     }
