@@ -79,8 +79,9 @@ public final class PufferfishUmbrellaClientTest {
             double section = Math.max(bounds.getXsize(), bounds.getZsize());
             boolean profile = switch (style) {
                 case RANGER -> section >= 0.10 && section <= 0.12;
-                case TITAN -> section >= 0.26 && section <= 0.32;
-                case PHANTOM -> section >= 0.14 && section <= 0.21;
+                case TITAN -> section >= 0.13 && section <= 0.16
+                        && folded.sectionWidth(0.71, 1.26) < folded.sectionWidth(0.25, 0.65);
+                case PHANTOM -> section >= 0.11 && section <= 0.14;
             };
             if (!profile || bounds.minY > -0.3 || Math.abs(bounds.maxY - PufferfishUmbrellaModel.tip(style)) > 0.001) {
                 throw new IllegalStateException("Unexpected folded umbrella profile: " + variant + ", " + bounds);
@@ -392,7 +393,7 @@ public final class PufferfishUmbrellaClientTest {
                     double ratioExpected = expected.getXsize() / expected.getZsize();
                     if (Math.abs(scaleX - scaleY) > 1.0E-4 || Math.abs(scaleX - scaleZ) > 1.0E-4
                             || Math.abs(ratioActual - ratioExpected) > 1.0E-4
-                            || (style != PufferfishUmbrellaStyle.PHANTOM && Math.abs(actual.getXsize() - actual.getZsize()) > 1.0E-4)) {
+                            || Math.abs(actual.getXsize() - actual.getZsize()) > 1.0E-4) {
                         throw new IllegalStateException("Non-uniform first-person umbrella scale for " + variant
                                 + ", " + context + ", " + frame.move() + ": " + scaleX + ", " + scaleY + ", " + scaleZ);
                     }

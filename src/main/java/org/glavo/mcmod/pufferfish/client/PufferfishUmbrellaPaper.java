@@ -45,10 +45,10 @@ final class PufferfishUmbrellaPaper {
             var style = PufferfishUmbrellaStyle.of(variant.material());
             int ribs = switch (style) {
                 case RANGER -> 24;
-                case TITAN -> 8;
-                case PHANTOM -> 12;
+                case TITAN -> 12;
+                case PHANTOM -> 16;
             };
-            int petals = style == PufferfishUmbrellaStyle.PHANTOM ? 6 : 8;
+            int petals = style == PufferfishUmbrellaStyle.TITAN ? 6 : 8;
             int sheen = switch (style) {
                 case RANGER -> 0xFFF4D6;
                 case TITAN -> 0xC4D2DC;

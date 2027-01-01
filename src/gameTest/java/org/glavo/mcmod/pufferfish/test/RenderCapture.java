@@ -4,10 +4,13 @@
 package org.glavo.mcmod.pufferfish.test;
 
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
+import org.joml.Vector3f;
 
 /// Counts emitted geometry without allocating a framebuffer or depending on artwork pixels.
 /// Enforces single-active-buffer lifecycle semantics matching vanilla MultiBufferSource.BufferSource.
@@ -44,8 +47,30 @@ public final class RenderCapture implements MultiBufferSource {
                 vertices.minX, vertices.minY, vertices.minZ, vertices.maxX, vertices.maxY, vertices.maxZ);
     }
 
+    /// Returns the maximum horizontal span of vertices whose Y coordinate lies in {@code [minY, maxY]}.
+    public double sectionWidth(double minY, double maxY) {
+        float minX = Float.POSITIVE_INFINITY, maxX = Float.NEGATIVE_INFINITY;
+        float minZ = Float.POSITIVE_INFINITY, maxZ = Float.NEGATIVE_INFINITY;
+        boolean found = false;
+        for (var vertices : buffers.values()) {
+            for (var point : vertices.points) {
+                if (point.y < minY || point.y > maxY) continue;
+                minX = Math.min(minX, point.x);
+                maxX = Math.max(maxX, point.x);
+                minZ = Math.min(minZ, point.z);
+                maxZ = Math.max(maxZ, point.z);
+                found = true;
+            }
+        }
+        if (!found) {
+            throw new IllegalStateException("No vertices in Y range [" + minY + ", " + maxY + "]");
+        }
+        return Math.max(maxX - minX, maxZ - minZ);
+    }
+
     private final class Vertices implements VertexConsumer {
         private final RenderType type;
+        private final List<Vector3f> points = new ArrayList<>();
         private int count;
         private float minX = Float.POSITIVE_INFINITY, minY = Float.POSITIVE_INFINITY, minZ = Float.POSITIVE_INFINITY;
         private float maxX = Float.NEGATIVE_INFINITY, maxY = Float.NEGATIVE_INFINITY, maxZ = Float.NEGATIVE_INFINITY;
@@ -66,6 +91,7 @@ public final class RenderCapture implements MultiBufferSource {
             if (!Float.isFinite(x) || !Float.isFinite(y) || !Float.isFinite(z)) {
                 throw new IllegalStateException("Renderer emitted a non-finite vertex");
             }
+            points.add(new Vector3f(x, y, z));
             minX = Math.min(minX, x); minY = Math.min(minY, y); minZ = Math.min(minZ, z);
             maxX = Math.max(maxX, x); maxY = Math.max(maxY, y); maxZ = Math.max(maxZ, z);
             count++;

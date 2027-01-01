@@ -45,8 +45,8 @@ public final class PufferfishUmbrellaModel {
         this.open = open;
         ribs = switch (style) {
             case RANGER -> 24;
-            case TITAN -> 8;
-            case PHANTOM -> 12;
+            case TITAN -> 12;
+            case PHANTOM -> 16;
         };
         step = Math.PI * 2 / ribs;
     }
@@ -55,8 +55,8 @@ public final class PufferfishUmbrellaModel {
     public static float tip(PufferfishUmbrellaStyle style) {
         return switch (style) {
             case RANGER -> 1.221F;
-            case TITAN -> 1.30F;
-            case PHANTOM -> 1.26F;
+            case TITAN -> 1.26F;
+            case PHANTOM -> 1.24F;
         };
     }
 
@@ -89,8 +89,13 @@ public final class PufferfishUmbrellaModel {
         switch (model.style) {
             case RANGER -> model.bamboo(block.apply("stripped_bamboo_block"), block.apply("mangrove_planks"), block.apply("red_wool"));
             case TITAN -> model.steel(block.apply("netherite_block"), block.apply("iron_block"), block.apply("brown_wool"));
-            case PHANTOM -> model.crystal(block.apply(variant.material() == PufferfishMaterial.VOID ? "amethyst_block" : "gold_block"),
-                    block.apply("quartz_block_side"));
+            case PHANTOM -> {
+                if (variant.material() == PufferfishMaterial.VOID) {
+                    model.crystal(block.apply("amethyst_block"), block.apply("quartz_block_side"));
+                } else {
+                    model.crystal(block.apply("quartz_block_side"), block.apply("gold_block"));
+                }
+            }
         }
 
         var type = model.style == PufferfishUmbrellaStyle.PHANTOM
@@ -128,48 +133,48 @@ public final class PufferfishUmbrellaModel {
         }
     }
 
-    /// Heavy iron ferrules and exterior flanges collapse around the head of a long-handled mace.
+    /// Slender forged-iron shaft, compact pommel, lance finial and tucked interior ribs.
     private void steel(Surface steel, Surface iron, Surface leather) {
-        steel.rod(axis(-0.36F), axis(CROWN), 0.03F, 0.026F);
-        leather.rod(axis(-0.315F), axis(0.18F), 0.042F, 0.039F);
-        iron.rod(axis(-0.335F), axis(-0.30F), 0.049F, 0.049F);
-        steel.rod(axis(-0.38F), axis(-0.33F), 0.047F, 0.06F);
-        iron.rod(axis(0.17F), axis(0.215F), 0.05F, 0.062F);
-        steel.rod(axis(1.06F), axis(1.20F), 0.085F, 0.10F);
-        iron.rod(axis(1.20F), axis(1.23F), 0.104F, 0.104F);
-        steel.rod(axis(1.23F), axis(tip(style)), 0.104F, 0.072F);
-        float collar = Mth.lerp(open, 0.30F, 0.58F);
-        steel.rod(axis(collar - 0.04F), axis(collar + 0.04F), 0.064F, 0.052F);
-        iron.rod(axis(collar - 0.01F), axis(collar + 0.01F), 0.065F, 0.065F);
-        for (int i = 0; i < ribs; i++) {
-            var elbow = ring(i, 1);
-            var end = ring(i, 2);
-            steel.rod(ring(i, 0), elbow, 0.026F, 0.03F);
-            steel.rod(elbow, end, 0.03F, 0.016F);
-            iron.rod(end, ring(i + 1, 2), 0.014F, 0.014F);
-            steel.rod(axis(collar), elbow, 0.018F, 0.012F);
+        steel.rod(axis(-0.24F), axis(CROWN + 0.06F), 0.022F, 0.016F);
+        leather.rod(axis(-0.21F), axis(0.14F), 0.029F, 0.029F);
+        iron.rod(axis(0.13F), axis(0.155F), 0.033F, 0.033F);
+        iron.rod(axis(-0.22F), axis(-0.195F), 0.033F, 0.033F);
+        steel.rod(axis(-0.24F), axis(-0.31F), 0.032F, 0.020F);
+        steel.rod(axis(CROWN - 0.02F), axis(CROWN + 0.04F), 0.039F, 0.028F);
+        iron.rod(axis(CROWN + 0.04F), axis(tip(style)), 0.032F, 0.004F);
+        float collar = Mth.lerp(open, 0.20F, 0.62F);
+        steel.rod(axis(collar - 0.032F), axis(collar + 0.032F), 0.034F, 0.030F);
+        if (open > 0.02F) {
+            for (int i = 0; i < ribs; i++) {
+                var elbow = ring(i, 1).add(0, -0.016F, 0);
+                var tip = ring(i, 2).add(0, -0.014F, 0);
+                steel.rod(axis(CROWN - 0.024F), elbow, 0.009F, 0.010F);
+                steel.rod(elbow, tip, 0.010F, 0.006F);
+                iron.rod(axis(collar), elbow, 0.007F, 0.006F);
+            }
         }
     }
 
-    /// Suspended crystal blades float just clear of the membrane, leaving a gap at every joint.
-    private void crystal(Surface gem, Surface pearl) {
-        gem.rod(axis(-0.20F), axis(0.18F), 0.027F, 0.024F);
-        pearl.rod(axis(0.16F), axis(1.10F), 0.018F, 0.012F);
-        pearl.rod(axis(-0.20F), axis(-0.17F), 0.031F, 0.031F);
-        gem.rod(axis(-0.22F), axis(-0.26F), 0.006F, 0.036F);
-        gem.rod(axis(-0.26F), axis(-0.34F), 0.036F, 0.002F);
-        gem.rod(axis(0.15F), axis(0.22F), 0.04F, 0.009F);
-        gem.rod(axis(CROWN - 0.05F), axis(CROWN + 0.025F), 0.03F, 0.047F);
-        pearl.rod(axis(CROWN + 0.025F), axis(tip(style)), 0.047F, 0.002F);
-        for (int i = 0; i < ribs; i += 2) {
-            var start = ring(i, 0);
-            var elbow = ring(i, 1);
-            var end = ring(i, 2);
-            gem.rod(start, new Vector3f(start).lerp(elbow, 0.91F), 0.016F, 0.004F);
-            var joint = new Vector3f(elbow).lerp(end, 0.32F);
-            pearl.rod(elbow, joint, 0.003F, 0.019F);
-            gem.rod(joint, end, 0.019F, 0.009F);
-            pearl.rod(end, new Vector3f(elbow).lerp(end, 1.13F), 0.017F, 0.001F);
+    /// Graceful jade-bone frame with a seamless diamond pendant and tucked translucent ribs.
+    private void crystal(Surface handle, Surface shaft) {
+        shaft.rod(axis(-0.20F), axis(CROWN + 0.06F), 0.017F, 0.012F);
+        handle.rod(axis(-0.19F), axis(0.14F), 0.024F, 0.022F);
+        shaft.rod(axis(0.125F), axis(0.15F), 0.026F, 0.026F);
+        shaft.rod(axis(-0.20F), axis(-0.175F), 0.026F, 0.026F);
+        handle.rod(axis(-0.20F), axis(-0.265F), 0.012F, 0.026F);
+        handle.rod(axis(-0.265F), axis(-0.34F), 0.026F, 0.002F);
+        handle.rod(axis(CROWN - 0.02F), axis(CROWN + 0.03F), 0.032F, 0.022F);
+        shaft.rod(axis(CROWN + 0.03F), axis(tip(style)), 0.022F, 0.002F);
+        float collar = Mth.lerp(open, 0.20F, 0.64F);
+        handle.rod(axis(collar - 0.026F), axis(collar + 0.026F), 0.027F, 0.024F);
+        if (open > 0.02F) {
+            for (int i = 0; i < ribs; i++) {
+                var elbow = ring(i, 1).add(0, -0.013F, 0);
+                var tip = ring(i, 2).add(0, -0.013F, 0);
+                shaft.rod(axis(CROWN - 0.020F), elbow, 0.006F, 0.006F);
+                shaft.rod(elbow, tip, 0.006F, 0.004F);
+                handle.rod(axis(collar), elbow, 0.005F, 0.004F);
+            }
         }
     }
 
@@ -178,37 +183,41 @@ public final class PufferfishUmbrellaModel {
         return new Vector3f(0, y, 0);
     }
 
-    /// Folded bundles differ in section. The steel head widens high on the shaft and the crystal tips fan out.
+    /// All three schools fold into a slender canopy that flares slightly from crown to rim.
     private Vector3f ring(int i, int band) {
         float radius;
         float y;
         if (band == 0) {
-            radius = 0.025F;
+            radius = switch (style) {
+                case RANGER -> 0.025F;
+                case TITAN -> 0.028F;
+                case PHANTOM -> 0.024F;
+            };
             y = CROWN;
         } else if (band == 1) {
             float folded = switch (style) {
                 case RANGER -> (i & 1) == 0 ? 0.039F : 0.030F;
-                case TITAN -> 0.117F;
-                case PHANTOM -> 0.056F;
+                case TITAN -> 0.048F;
+                case PHANTOM -> (i & 1) == 0 ? 0.042F : 0.035F;
             };
             radius = Mth.lerp(open, folded, RADIUS * 0.46F);
             y = switch (style) {
-                case RANGER -> Mth.lerp(open, 0.69F, 1.0F);
-                case TITAN -> Mth.lerp(open, 0.94F, 1.055F);
-                case PHANTOM -> Mth.lerp(open, 0.72F, 0.965F);
+                case RANGER -> Mth.lerp(open, 0.69F, 1.00F);
+                case TITAN -> Mth.lerp(open, 0.70F, 1.01F);
+                case PHANTOM -> Mth.lerp(open, 0.71F, 0.99F);
             };
         } else {
             float folded = switch (style) {
                 case RANGER -> (i & 1) == 0 ? 0.055F : 0.046F;
-                case TITAN -> 0.079F;
-                case PHANTOM -> 0.070F;
+                case TITAN -> 0.068F;
+                case PHANTOM -> (i & 1) == 0 ? 0.059F : 0.051F;
             };
             boolean inset = style == PufferfishUmbrellaStyle.PHANTOM && (i & 1) != 0;
-            radius = Mth.lerp(open, folded, inset ? 0.94F : RADIUS);
+            radius = Mth.lerp(open, folded, inset ? 0.97F * RADIUS : RADIUS);
             y = switch (style) {
                 case RANGER -> Mth.lerp(open, 0.26F, 0.87F);
-                case TITAN -> Mth.lerp(open, 0.40F, 0.85F);
-                case PHANTOM -> Mth.lerp(open, 0.32F, inset ? 0.91F : 0.85F);
+                case TITAN -> Mth.lerp(open, 0.28F, 0.86F);
+                case PHANTOM -> Mth.lerp(open, 0.27F, 0.86F);
             };
         }
         return new Vector3f((float) Math.cos(i * step) * radius, y, (float) Math.sin(i * step) * radius);
