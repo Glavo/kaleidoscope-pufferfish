@@ -13,10 +13,12 @@ import java.util.Set;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.inventory.InventoryMenu;
 import org.jetbrains.annotations.NotNullByDefault;
+import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
 /// Rigid vehicle fittings in Y-up model pixels, grouped into one block-atlas batch.
@@ -66,17 +68,33 @@ final class VehicleParts {
 
     /// Adds a box centered at the supplied point with a complete UV net inside its sprite.
     void box(Finish finish, float x, float y, float z, float width, float height, float depth) {
-        parts.computeIfAbsent(finish, ignored -> new ArrayList<>()).add(new ModelPart.Cube(0, 0,
+        box(finish, x, y, z, width, height, depth, 0);
+    }
+
+    /// Fits the UV net mostly inside the pigmented middle half of a skin, leaving a narrow belly edge.
+    void hide(float x, float y, float z, float width, float height, float depth) {
+        box(Finish.LEATHER, x, y, z, width, height, depth, Math.round(0.8F * (width + depth)));
+    }
+
+    /// Reserves equal margins on the left and right of the sprite.
+    private void box(Finish finish, float x, float y, float z, float width, float height, float depth, int margin) {
+        parts.computeIfAbsent(finish, ignored -> new ArrayList<>()).add(new ModelPart.Cube(margin, 0,
                 x - width / 2, y - height / 2, z - depth / 2, width, height, depth, 0, 0, 0, false,
-                Math.max(16, 2 * (width + depth)), Math.max(16, height + depth), FACES));
+                Math.max(16, 2 * (width + depth + margin)), Math.max(16, height + depth), FACES));
     }
 
     /// Emits all materials through the supplied atlas buffer without switching render types.
     void render(PoseStack pose, VertexConsumer buffer, int light, int overlay) {
+        render(pose, buffer, light, overlay, null);
+    }
+
+    /// Uses a supplied block sprite for the leather surfaces, retaining the default for unskinned fittings.
+    void render(PoseStack pose, VertexConsumer buffer, int light, int overlay, @Nullable TextureAtlasSprite hide) {
         var atlas = Minecraft.getInstance().getTextureAtlas(InventoryMenu.BLOCK_ATLAS);
         for (var entry : parts.entrySet()) {
             var finish = entry.getKey();
-            var consumer = atlas.apply(finish.texture).wrap(buffer);
+            var sprite = finish == Finish.LEATHER && hide != null ? hide : atlas.apply(finish.texture);
+            var consumer = sprite.wrap(buffer);
             int brightness = finish == Finish.LIGHT ? LightTexture.FULL_BRIGHT : light;
             for (var cube : entry.getValue()) cube.compile(pose.last(), consumer, brightness, overlay, -1);
         }

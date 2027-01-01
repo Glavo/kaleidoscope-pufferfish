@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Map;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
+import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3f;
 
 /// Counts emitted geometry without allocating a framebuffer or depending on artwork pixels.
@@ -30,6 +31,13 @@ public final class RenderCapture implements MultiBufferSource {
         return buffers.values().stream().filter(vertices -> vertices.count > 0)
                 .map(vertices -> new net.minecraft.world.phys.AABB(vertices.minX, vertices.minY, vertices.minZ, vertices.maxX, vertices.maxY, vertices.maxZ))
                 .reduce(net.minecraft.world.phys.AABB::minmax).orElseThrow();
+    }
+
+    /// Fingerprints the submitted UV sequence independently of the model transform.
+    public long textureCoordinateHash(RenderType type) {
+        @Nullable var vertices = buffers.get(type);
+        if (vertices == null || vertices.count == 0) throw new IllegalStateException("No geometry for " + type);
+        return vertices.uvHash;
     }
 
     public int count(RenderType type) {
@@ -72,6 +80,8 @@ public final class RenderCapture implements MultiBufferSource {
         private final RenderType type;
         private final List<Vector3f> points = new ArrayList<>();
         private int count;
+        /// Rolling hash of this render type's texture coordinates.
+        private long uvHash = 1;
         private float minX = Float.POSITIVE_INFINITY, minY = Float.POSITIVE_INFINITY, minZ = Float.POSITIVE_INFINITY;
         private float maxX = Float.NEGATIVE_INFINITY, maxY = Float.NEGATIVE_INFINITY, maxZ = Float.NEGATIVE_INFINITY;
 
@@ -99,7 +109,15 @@ public final class RenderCapture implements MultiBufferSource {
         }
 
         @Override public VertexConsumer setColor(int red, int green, int blue, int alpha) { ensureBuilding(); return this; }
-        @Override public VertexConsumer setUv(float u, float v) { ensureBuilding(); return this; }
+
+        /// Records texture changes without retaining a second copy of every vertex.
+        @Override
+        public VertexConsumer setUv(float u, float v) {
+            ensureBuilding();
+            uvHash = (31 * uvHash + Float.floatToIntBits(u)) * 31 + Float.floatToIntBits(v);
+            return this;
+        }
+
         @Override public VertexConsumer setUv1(int u, int v) { ensureBuilding(); return this; }
         @Override public VertexConsumer setUv2(int u, int v) { ensureBuilding(); return this; }
         @Override public VertexConsumer setNormal(float x, float y, float z) { ensureBuilding(); return this; }

@@ -4,13 +4,16 @@
 package org.glavo.mcmod.pufferfish;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import java.util.HashSet;
 import net.minecraft.client.ClientRecipeBook;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.stats.StatsCounter;
 import net.minecraft.world.item.DyeColor;
+import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import org.glavo.mcmod.pufferfish.client.PufferfishChariotRenderer;
@@ -33,7 +36,7 @@ public final class PufferfishChariotClientTest {
     public static void verify(Minecraft minecraft) {
         var stack = new ItemStack(PufferfishChariots.ITEM.get());
         var model = minecraft.getItemRenderer().getModel(stack, null, null, 0);
-        if (model == minecraft.getModelManager().getMissingModel()
+        if (model == minecraft.getModelManager().getMissingModel() || !model.isCustomRenderer()
                 || stack.getHoverName().getString().startsWith("item.")) {
             throw new IllegalStateException("Missing pufferfish chariot item model or translation");
         }
@@ -52,6 +55,9 @@ public final class PufferfishChariotClientTest {
         if (emptyCapture.count(fittings) <= 0) {
             throw new IllegalStateException("Empty chariot emitted no vertices");
         }
+
+        verifySkins(minecraft, chariotRenderer, chariot, fittings);
+        verifyWheelContact(chariotRenderer, chariot);
 
         // Equip four distinct variants including dyed, oxidized copper, radiant, deflated stage 3, and rank 7 scale.
         var dyed = PufferfishColors.dye(new ItemStack(Items.PUFFERFISH), DyeColor.CYAN);
@@ -80,7 +86,10 @@ public final class PufferfishChariotClientTest {
                 throw new IllegalStateException("Missing pufferfish wheel in slot " + slot);
             }
         }
-        if (!chariot.triggerBoost() || renderAndVerifyPose(chariotRenderer, chariot).count(fittings) != mixedCapture.count(fittings)) {
+        if (!chariot.triggerBoost()) throw new IllegalStateException("Failed to trigger a test boost");
+        var boosted = renderAndVerifyPose(chariotRenderer, chariot);
+        if (boosted.count(fittings) != mixedCapture.count(fittings)
+                || !boosted.bounds(fittings).equals(mixedCapture.bounds(fittings))) {
             throw new IllegalStateException("Boosting changed the exhaust geometry");
         }
 
@@ -91,6 +100,52 @@ public final class PufferfishChariotClientTest {
         chariotRenderer.render(chariot, 35.0F, 0.5F, realPose, bufferSource, LightTexture.FULL_BRIGHT);
         bufferSource.endBatch();
         verifyDismount(minecraft, chariot);
+    }
+
+    /// The inventory and deployed chassis must draw the same skin sprite, including after resource reloads.
+    private static void verifySkins(Minecraft minecraft, PufferfishChariotRenderer renderer, PufferfishChariot chariot,
+                                    RenderType fittings) {
+        var sprites = new HashSet<Long>();
+        for (var variant : PufferfishVariant.ALL) {
+            var skin = variant.skin();
+            var stack = PufferfishChariots.ITEM.toStack();
+            PufferfishChariotItem.setSkin(stack, skin);
+            var item = new RenderCapture();
+            var pose = new PoseStack();
+            minecraft.getItemRenderer().renderStatic(stack, ItemDisplayContext.GUI, LightTexture.FULL_BRIGHT,
+                    OverlayTexture.NO_OVERLAY, pose, item, null, 0);
+            var bounds = item.bounds();
+            if (!pose.clear() || bounds.minX < -0.5 || bounds.maxX > 0.5 || bounds.minY < -0.5 || bounds.maxY > 0.5) {
+                throw new IllegalStateException("Chariot preview exceeds its slot: " + bounds);
+            }
+            chariot.setSkin(skin);
+            var placed = renderAndVerifyPose(renderer, chariot);
+            if (placed.textureCoordinateHash(fittings) != item.textureCoordinateHash(fittings)) {
+                throw new IllegalStateException("Chariot item and placed skin differ for " + variant.skinName());
+            }
+            sprites.add(placed.textureCoordinateHash(fittings));
+        }
+        if (sprites.size() != PufferfishVariant.ALL.size()) {
+            throw new IllegalStateException("Distinct chariot skins shared a missing or fixed texture");
+        }
+        chariot.setSkin(PufferfishBlocks.skin(null));
+    }
+
+    /// A stationary wheel rests on its lower fins or belly at every deflation stage.
+    private static void verifyWheelContact(PufferfishChariotRenderer renderer, PufferfishChariot chariot) {
+        var wheel = new ItemStack(Items.PUFFERFISH);
+        PufferfishDurability.activate(wheel);
+        for (int stage = 0; stage <= 3; stage++) {
+            wheel.setDamageValue((wheel.getMaxDamage() * stage + 3) / 4);
+            chariot.setWheel(PufferfishChariot.FRONT_LEFT, wheel);
+            var capture = new RenderCapture();
+            renderer.render(chariot, 0, 0, new PoseStack(), capture, LightTexture.FULL_BRIGHT);
+            var fish = RenderType.entityCutoutNoCull(PufferfishTextures.entity(wheel));
+            if (Math.abs(capture.bounds(fish).minY) > 0.001) {
+                throw new IllegalStateException("Unsupported wheel at stage " + stage + ": " + capture.bounds(fish));
+            }
+        }
+        chariot.setWheel(PufferfishChariot.FRONT_LEFT, ItemStack.EMPTY);
     }
 
     /// The first relative update after driving must start at the parked chariot, even across a rotation update.

@@ -182,6 +182,7 @@ public class PufferfishPleaseClient {
         registerItemRenderer(event, new org.glavo.mcmod.pufferfish.client.PufferfishPumpRenderer(), PufferfishItems.PUMP.get());
         registerItemRenderer(event, lampRenderer(), PufferfishLamps.VARIANTS.values().stream()
                 .map(variant -> variant.block().get().asItem()).toArray(net.minecraft.world.item.Item[]::new));
+        registerItemRenderer(event, new org.glavo.mcmod.pufferfish.client.PufferfishChariotItemRenderer(), PufferfishChariots.ITEM.get());
         registerItemRenderer(event, boatRenderer(), PufferfishBoats.VARIANTS.values().stream().map(variant -> variant.item().get()).toArray(net.minecraft.world.item.Item[]::new));
         registerItemRenderer(event, PufferfishConduitRenderer.itemExtensions(), PufferfishBlocks.CONDUIT.get().asItem(),
                 PufferfishBlocks.ANCIENT_CONDUIT.get().asItem());

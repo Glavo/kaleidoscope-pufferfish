@@ -68,28 +68,18 @@ public final class PufferfishChariotRenderer extends EntityRenderer<PufferfishCh
         pose.mulPose(Axis.XP.rotationDegrees(chariot.chassisPitch(partialTick)));
 
         var chassisBuffer = buffers.getBuffer(RenderType.entityCutoutNoCull(getTextureLocation(chariot)));
-        pose.pushPose();
-        float chassisScale = PufferfishChariot.CHASSIS_SCALE;
-        pose.scale(chassisScale, chassisScale, chassisScale);
-        chassisModel.render(pose, chassisBuffer, packedLight, OverlayTexture.NO_OVERLAY,
-                chariot.steerAngle());
-        pose.popPose();
+        chassisModel.render(pose, chassisBuffer, packedLight, OverlayTexture.NO_OVERLAY, chariot.skin(), chariot);
 
         float steer = chariot.steerAngle();
         float spin = chariot.wheelSpin(partialTick);
         float squash = chariot.squash(partialTick);
-        // Batch the axles before changing textures for individual fish.
-        for (int slot = 0; slot < PufferfishChariot.WHEEL_COUNT; slot++) {
-            chassisModel.renderAxle(pose, chassisBuffer, packedLight, OverlayTexture.NO_OVERLAY, chariot.wheelOffset(slot));
-        }
-
         float age = chariot.tickCount + partialTick;
 
         for (int slot = 0; slot < PufferfishChariot.WHEEL_COUNT; slot++) {
             var wheel = chariot.wheel(slot);
             if (wheel.isEmpty()) continue;
             float scale = PufferfishSize.chariotWheelScale(wheel);
-            var local = PufferfishChariot.wheelLocalOffset(slot, scale);
+            var local = chariot.wheelOffset(slot);
 
             int pressure = chariot.pressure(slot);
             pose.pushPose();

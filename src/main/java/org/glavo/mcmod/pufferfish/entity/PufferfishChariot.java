@@ -316,10 +316,15 @@ public final class PufferfishChariot extends VehicleEntity {
         refreshDimensions();
     }
 
-    /// Returns the local axle endpoint, using the base position for an empty wheel slot.
+    /// Aligns each axle with the fish's underside, including the lower fins and any pressure swelling.
     public Vec3 wheelOffset(int slot) {
         var wheel = wheelRaw(slot);
-        return wheelLocalOffset(slot, wheel.isEmpty() ? 1.0F : PufferfishSize.chariotWheelScale(wheel));
+        if (wheel.isEmpty()) return wheelLocalOffset(slot, 1);
+        float scale = PufferfishSize.chariotWheelScale(wheel);
+        int stage = PufferfishDurability.deflationStage(wheel);
+        float swelling = stage == 0 ? PufferfishSize.pressureScale(pressure(slot)) : 1;
+        float radius = (4 * PufferfishSize.modelHeight(stage) * swelling + 1) / 16 - PufferfishSize.floorOffset(stage);
+        return wheelLocalOffset(slot, scale).with(Direction.Axis.Y, radius * scale * BASE_WHEEL_SCALE);
     }
 
     /// Computes the local wheel hub offset relative to the chassis origin for a given slot and cultivation scale.
@@ -614,9 +619,7 @@ public final class PufferfishChariot extends VehicleEntity {
 
     /// Emits warning hiss audio and cloud particles from an overpressurized wheel.
     private void ventWheel(ServerLevel server, int slot) {
-        var stack = wheelRaw(slot);
-        float scale = stack.isEmpty() ? 1.0F : PufferfishSize.chariotWheelScale(stack);
-        var pos = position().add(toWorldOffset(wheelLocalOffset(slot, scale)));
+        var pos = position().add(toWorldOffset(wheelOffset(slot)));
         server.playSound(null, pos.x, pos.y, pos.z, SoundEvents.PUFFER_FISH_BLOW_OUT, SoundSource.PLAYERS, 0.5F, 1.7F);
         server.sendParticles(ParticleTypes.CLOUD, pos.x, pos.y, pos.z, 4, 0.15, 0.1, 0.15, 0.025);
     }
@@ -886,7 +889,8 @@ public final class PufferfishChariot extends VehicleEntity {
         double rad = getYRot() * Mth.DEG_TO_RAD;
         double forwardDot = (getX() - before.x) * -Math.sin(rad) + (getZ() - before.z) * Math.cos(rad);
         float sign = forwardDot < -1.0E-4 ? -1.0F : 1.0F;
-        float radius = Math.max(0.35F, 0.5F * specs.avgScale() * BASE_WHEEL_SCALE);
+        // A fully inflated wheel rolls on four body pixels and one pixel of fin.
+        float radius = Math.max(0.25F, 5.0F / 16 * specs.avgScale() * BASE_WHEEL_SCALE);
         wheelSpin += (float) ((horizDist / radius) * sign);
 
         if (!clientWasOnGround && onGround()) {
