@@ -78,6 +78,7 @@ public final class PufferfishChariotGameTests {
         fillFloor(helper, 0, 0, 6, 6);
         var chariot = spawnChariot(helper, new BlockPos(3, 2, 3));
         chariot.setCustomName(Component.literal("Chariot"));
+        chariot.setSkin(PufferfishBlocks.skin(DyeColor.CYAN));
         var player = helper.makeMockPlayer(GameType.SURVIVAL);
 
         var frontLeft = PufferfishColors.dye(new ItemStack(Items.PUFFERFISH), DyeColor.RED);
@@ -114,8 +115,13 @@ public final class PufferfishChariotGameTests {
         // Save and reload NBT and verify all four wheel stacks remain intact.
         var saved = new CompoundTag();
         chariot.save(saved);
-        var restored = (PufferfishChariot) EntityType.loadEntityRecursive(saved, level, e -> e);
-        helper.assertTrue(restored != null && restored.specs().wheelCount() == 4, "Restored chariot lost wheel count");
+        var restored = java.util.Objects.requireNonNull((PufferfishChariot) EntityType.loadEntityRecursive(saved, level, e -> e));
+        helper.assertTrue(restored.specs().wheelCount() == 4, "Restored chariot lost wheel count");
+        helper.assertTrue(restored.skin() == PufferfishBlocks.skin(DyeColor.CYAN)
+                && PufferfishChariotItem.skin(restored.getPickResult()) == restored.skin(), "Save or pick block lost the chassis skin");
+        saved.remove("Skin");
+        @Nullable var legacy = (PufferfishChariot) EntityType.loadEntityRecursive(saved, level, e -> e);
+        helper.assertTrue(legacy != null && legacy.skin() == PufferfishBlocks.skin(null), "Old chariot did not use the plain skin");
         helper.assertTrue(PufferfishColors.get(restored.wheel(0)) == DyeColor.RED
                         && restored.wheel(1).is(PufferfishItems.IRON.get())
                         && restored.wheel(2).is(PufferfishItems.GOLDEN.get())
@@ -140,8 +146,9 @@ public final class PufferfishChariotGameTests {
         var drops = level.getEntitiesOfClass(ItemEntity.class, chariot.getBoundingBox().inflate(3.0));
         helper.assertTrue(drops.size() == 4, "Expected chassis + 3 wheels on destroy, got " + drops.size());
         helper.assertTrue(drops.stream().anyMatch(e -> e.getItem().is(PufferfishChariots.ITEM.get())
+                        && PufferfishChariotItem.skin(e.getItem()) == PufferfishBlocks.skin(DyeColor.CYAN)
                         && e.getItem().getHoverName().getString().equals("Chariot")),
-                "Destroy drop lost chassis or custom name");
+                "Destroy drop lost chassis, skin or custom name");
         drops.forEach(ItemEntity::discard);
 
         // Creative hit discards without dropping items.
@@ -195,39 +202,66 @@ public final class PufferfishChariotGameTests {
         helper.succeed();
     }
 
-    /// Verifies the shaped crafting recipe, item placement, and dispenser behavior.
+    /// Assembles a chassis through the actual data pack recipe.
+    private static ItemStack craftChariot(GameTestHelper helper, PufferfishSkinBlock skin) {
+        var level = helper.getLevel();
+        var copper = new ItemStack(Items.COPPER_INGOT);
+        var brick = new ItemStack(Items.PRISMARINE_BRICKS);
+        var input = CraftingInput.of(3, 3, List.of(copper, new ItemStack(skin), copper,
+                brick, new ItemStack(Items.OAK_PLANKS), brick, copper, new ItemStack(Items.CHAIN), copper));
+        var recipe = level.getRecipeManager().getRecipeFor(RecipeType.CRAFTING, input, level).orElseThrow().value();
+        return recipe.assemble(input, level.registryAccess());
+    }
+
+    /// All colored and material hides survive crafting, including the separate waxed copper stages.
+    @GameTest(template = "chariot_arena")
+    public static void chariotKeepsCraftingSkin(GameTestHelper helper) {
+        for (var variant : PufferfishVariant.ALL) {
+            var crafted = craftChariot(helper, variant.skin());
+            helper.assertTrue(crafted.is(PufferfishChariots.ITEM.get()) && crafted.getMaxStackSize() == 1
+                            && PufferfishChariotItem.skin(crafted) == variant.skin(),
+                    "Wrong chassis for " + variant.skinName());
+        }
+
+        fillFloor(helper, 0, 0, 8, 8);
+        var player = helper.makeMockPlayer(GameType.SURVIVAL);
+        player.setPos(helper.absolutePos(new BlockPos(4, 2, 1)).getBottomCenter());
+        player.setYRot(0);
+        player.setXRot(30);
+        var stack = craftChariot(helper, PufferfishVariant.RADIANT.skin());
+        player.setItemInHand(InteractionHand.MAIN_HAND, stack);
+        stack.use(helper.getLevel(), player, InteractionHand.MAIN_HAND);
+        var placed = helper.getLevel().getEntitiesOfClass(PufferfishChariot.class, player.getBoundingBox().inflate(5));
+        helper.assertTrue(stack.isEmpty() && placed.size() == 1 && placed.getFirst().skin() == PufferfishVariant.RADIANT.skin(),
+                "Player placement lost the crafted skin");
+        helper.succeed();
+    }
+
+    /// Both deployment and blocked dispenser fallback must preserve the input skin.
     @GameTest(template = "chariot_arena")
     public static void craftingRecipeAndDispenser(GameTestHelper helper) {
         var level = helper.getLevel();
-        var copper = new ItemStack(Items.COPPER_INGOT);
-        var skin = new ItemStack(PufferfishBlocks.skin(null));
-        var brick = new ItemStack(Items.PRISMARINE_BRICKS);
-        var plank = new ItemStack(Items.OAK_PLANKS);
-        var chain = new ItemStack(Items.CHAIN);
-        var input = CraftingInput.of(3, 3, List.of(copper, skin, copper, brick, plank, brick, copper, chain, copper));
-        var recipe = level.getRecipeManager().getRecipeFor(RecipeType.CRAFTING, input, level).orElseThrow().value();
-        var crafted = recipe.assemble(input, level.registryAccess());
-        helper.assertTrue(crafted.is(PufferfishChariots.ITEM.get()) && crafted.getMaxStackSize() == 1,
-                "Chariot recipe produced wrong output or stack size");
-
+        var skin = PufferfishVariant.COPPER.get(7).skin();
         var relative = new BlockPos(2, 2, 2);
         var pos = helper.absolutePos(relative);
         var state = Blocks.DISPENSER.defaultBlockState().setValue(DispenserBlock.FACING, Direction.SOUTH);
         helper.setBlock(relative, state);
         var source = new BlockSource(level, pos, state, (DispenserBlockEntity) level.getBlockEntity(pos));
-        var stack = new ItemStack(PufferfishChariots.ITEM.get());
+        var stack = craftChariot(helper, skin);
         new PufferfishChariotItem.Dispenser().execute(source, stack);
         var spawned = level.getEntitiesOfClass(PufferfishChariot.class, new AABB(pos).inflate(4.0));
-        helper.assertTrue(stack.isEmpty() && spawned.size() == 1, "Dispenser failed to spawn chariot in open space");
+        helper.assertTrue(stack.isEmpty() && spawned.size() == 1 && spawned.getFirst().skin() == skin,
+                "Dispenser did not preserve the waxed chassis");
         spawned.forEach(PufferfishChariot::discard);
 
         // Blocked exit drops the item instead of consuming into a wall.
         helper.setBlock(relative.south(), Blocks.STONE);
-        var blockedStack = new ItemStack(PufferfishChariots.ITEM.get());
+        var blockedStack = craftChariot(helper, skin);
         new PufferfishChariotItem.Dispenser().execute(source, blockedStack);
         var drops = level.getEntitiesOfClass(ItemEntity.class, new AABB(pos).inflate(4.0));
         helper.assertTrue(blockedStack.isEmpty() && drops.size() == 1
-                        && drops.getFirst().getItem().is(PufferfishChariots.ITEM.get()),
+                        && drops.getFirst().getItem().is(PufferfishChariots.ITEM.get())
+                        && PufferfishChariotItem.skin(drops.getFirst().getItem()) == skin,
                 "Blocked dispenser did not drop chariot item");
         drops.forEach(ItemEntity::discard);
         helper.succeed();

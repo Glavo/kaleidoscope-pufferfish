@@ -6,7 +6,9 @@ package org.glavo.mcmod.pufferfish;
 import java.util.HashSet;
 import java.util.Set;
 import net.minecraft.core.component.DataComponentType;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
@@ -16,6 +18,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.item.crafting.SimpleCraftingRecipeSerializer;
+import net.minecraft.world.level.block.Block;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
@@ -60,6 +63,10 @@ public class PufferfishPlease {
             RECIPES.register("fish_processing", FishProcessingRecipe.Serializer::new);
     private static final DeferredRegister<IngredientType<?>> INGREDIENTS = DeferredRegister.create(NeoForgeRegistries.INGREDIENT_TYPES, MODID);
 
+    /// Skin block covering a chariot chassis, independent of its replaceable wheels.
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Block>> CHARIOT_SKIN =
+            COMPONENTS.register("chariot_skin", () -> DataComponentType.<Block>builder()
+                    .persistent(BuiltInRegistries.BLOCK.byNameCodec()).networkSynchronized(ByteBufCodecs.registry(Registries.BLOCK)).build());
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<DyeColor>> COLOR = COMPONENTS.register("color",
             () -> DataComponentType.<DyeColor>builder().persistent(DyeColor.CODEC).networkSynchronized(DyeColor.STREAM_CODEC).build());
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<PufferfishDurability.State>> MANAGED_DURABILITY =
@@ -135,6 +142,9 @@ public class PufferfishPlease {
     /// Material upgrades preserve weapon data while discarding dye.
     public static final DeferredHolder<RecipeSerializer<?>, PufferfishCraftingRecipe.Serializer> MATERIAL_RECIPE =
             RECIPES.register("material_pufferfish", () -> new PufferfishCraftingRecipe.Serializer(false));
+    /// Shaped chariot recipe that retains the skin ingredient.
+    public static final DeferredHolder<RecipeSerializer<?>, PufferfishChariotRecipe.Serializer> CHARIOT_RECIPE =
+            RECIPES.register("pufferfish_chariot", PufferfishChariotRecipe.Serializer::new);
     public static final DeferredHolder<RecipeSerializer<?>, PufferfishLampRecipe.Serializer> LAMP_RECIPE =
             RECIPES.register("pufferfish_lamp", PufferfishLampRecipe.Serializer::new);
     public static final DeferredHolder<RecipeSerializer<?>, SimpleCraftingRecipeSerializer<PufferfishDyeRecipe>> DYE_RECIPE =

@@ -11,6 +11,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -18,6 +19,7 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
@@ -51,7 +53,9 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.glavo.mcmod.pufferfish.CopperPufferfish;
 import org.glavo.mcmod.pufferfish.PufferfishAdvancements;
+import org.glavo.mcmod.pufferfish.PufferfishBlocks;
 import org.glavo.mcmod.pufferfish.PufferfishChariotConfig;
+import org.glavo.mcmod.pufferfish.PufferfishChariotItem;
 import org.glavo.mcmod.pufferfish.PufferfishChariots;
 import org.glavo.mcmod.pufferfish.PufferfishCombat;
 import org.glavo.mcmod.pufferfish.PufferfishDurability;
@@ -61,6 +65,7 @@ import org.glavo.mcmod.pufferfish.PufferfishPlease;
 import org.glavo.mcmod.pufferfish.PufferfishPumpBlockEntity;
 import org.glavo.mcmod.pufferfish.PufferfishPumpItem;
 import org.glavo.mcmod.pufferfish.PufferfishSize;
+import org.glavo.mcmod.pufferfish.PufferfishSkinBlock;
 import org.glavo.mcmod.pufferfish.RadiantNightVision;
 import org.jetbrains.annotations.NotNullByDefault;
 import org.jetbrains.annotations.Nullable;
@@ -128,6 +133,8 @@ public final class PufferfishChariot extends VehicleEntity {
     private static final EntityDataAccessor<Integer> BOOST_TICKS = SynchedEntityData.defineId(PufferfishChariot.class, EntityDataSerializers.INT);
     /// Synchronized front-wheel steering angle in degrees.
     private static final EntityDataAccessor<Float> STEER_ANGLE = SynchedEntityData.defineId(PufferfishChariot.class, EntityDataSerializers.FLOAT);
+    /// Only the skin's default state is synchronized. Wheel replacement never changes it.
+    private static final EntityDataAccessor<BlockState> SKIN = SynchedEntityData.defineId(PufferfishChariot.class, EntityDataSerializers.BLOCK_STATE);
 
     /// Cached aggregate specifications computed from the four wheel slots.
     private ChariotSpecs specs = ChariotSpecs.EMPTY;
@@ -189,6 +196,7 @@ public final class PufferfishChariot extends VehicleEntity {
     @Override
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         super.defineSynchedData(builder);
+        builder.define(SKIN, PufferfishBlocks.skin(null).defaultBlockState());
         builder.define(WHEEL_0, ItemStack.EMPTY);
         builder.define(WHEEL_1, ItemStack.EMPTY);
         builder.define(WHEEL_2, ItemStack.EMPTY);
@@ -219,6 +227,16 @@ public final class PufferfishChariot extends VehicleEntity {
             if (wheel.is(PufferfishItems.VOID.get()) && !org.glavo.mcmod.pufferfish.VoidPufferfishBehavior.exhausted(wheel)) return true;
         }
         return false;
+    }
+
+    /// Returns the material used for the front shield, side panels and seat upholstery.
+    public PufferfishSkinBlock skin() {
+        return (PufferfishSkinBlock) entityData.get(SKIN).getBlock();
+    }
+
+    /// Changes the trim without changing the vehicle physics.
+    public void setSkin(PufferfishSkinBlock skin) {
+        entityData.set(SKIN, skin.defaultBlockState());
     }
 
     /// Returns a copy of the wheel stack in the given slot (0..3).
@@ -379,9 +397,17 @@ public final class PufferfishChariot extends VehicleEntity {
         return PufferfishChariots.ITEM.get();
     }
 
+    /// Picks the crafted chassis without duplicating installed fish.
     @Override
     public ItemStack getPickResult() {
-        return new ItemStack(getDropItem());
+        return chassisStack(getDropItem());
+    }
+
+    /// Preserves the chassis skin for both pick block and survival recovery.
+    private ItemStack chassisStack(Item item) {
+        var chassis = new ItemStack(item);
+        PufferfishChariotItem.setSkin(chassis, skin());
+        return chassis;
     }
 
     /// Applies radiant vision as soon as the passenger boards.
@@ -646,11 +672,12 @@ public final class PufferfishChariot extends VehicleEntity {
         return super.hurt(source, amount * CHASSIS_DAMAGE_MULTIPLIER);
     }
 
+    /// Drops the named, skinned chassis and the installed fish separately when entity drops are enabled.
     @Override
     public void destroy(Item dropItem) {
         this.kill();
         if (!level().getGameRules().getBoolean(GameRules.RULE_DOENTITYDROPS)) return;
-        var chassis = new ItemStack(dropItem);
+        var chassis = chassisStack(dropItem);
         if (hasCustomName()) {
             chassis.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, getCustomName());
         }
@@ -1092,8 +1119,11 @@ public final class PufferfishChariot extends VehicleEntity {
                 driver == null ? this : driver);
     }
 
+    /// Restores the chassis skin and independent wheel state, including saves predating skin selection.
     @Override
     protected void readAdditionalSaveData(CompoundTag tag) {
+        @Nullable var id = ResourceLocation.tryParse(tag.getString("Skin"));
+        setSkin(id != null && BuiltInRegistries.BLOCK.get(id) instanceof PufferfishSkinBlock skin ? skin : PufferfishBlocks.skin(null));
         if (tag.contains("Wheels", Tag.TAG_LIST)) {
             var list = tag.getList("Wheels", Tag.TAG_COMPOUND);
             for (int i = 0; i < WHEEL_COUNT; i++) {
@@ -1124,8 +1154,10 @@ public final class PufferfishChariot extends VehicleEntity {
         recomputeSpecs();
     }
 
+    /// Writes a stable skin registry name alongside wheel contents and driving state.
     @Override
     protected void addAdditionalSaveData(CompoundTag tag) {
+        tag.putString("Skin", BuiltInRegistries.BLOCK.getKey(skin()).toString());
         var wheels = new ListTag();
         for (int i = 0; i < WHEEL_COUNT; i++) {
             wheels.add(wheelRaw(i).saveOptional(registryAccess()));

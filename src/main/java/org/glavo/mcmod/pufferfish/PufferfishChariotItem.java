@@ -3,8 +3,11 @@
 
 package org.glavo.mcmod.pufferfish;
 
+import java.util.List;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.dispenser.BlockSource;
 import net.minecraft.core.dispenser.DefaultDispenseItemBehavior;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.stats.Stats;
 import net.minecraft.world.InteractionHand;
@@ -15,12 +18,14 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.DispenserBlock;
 import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.phys.HitResult;
 import org.jetbrains.annotations.NotNullByDefault;
+import org.jetbrains.annotations.Nullable;
 
 /// Places an empty four-wheel pufferfish chariot chassis on solid ground or shallow water.
 @NotNullByDefault
@@ -30,6 +35,24 @@ public final class PufferfishChariotItem extends Item {
         super(properties);
     }
 
+    /// Returns the plain hide for existing items or unrelated block components.
+    public static PufferfishSkinBlock skin(ItemStack stack) {
+        return stack.get(PufferfishPlease.CHARIOT_SKIN) instanceof PufferfishSkinBlock skin ? skin : PufferfishBlocks.skin(null);
+    }
+
+    /// Keeps plain chassis identical to the original item and the recipe book preview.
+    public static void setSkin(ItemStack stack, PufferfishSkinBlock skin) {
+        if (skin == PufferfishBlocks.skin(null)) stack.remove(PufferfishPlease.CHARIOT_SKIN);
+        else stack.set(PufferfishPlease.CHARIOT_SKIN, skin);
+    }
+
+    /// Identifies the hide even for visually identical waxed and unwaxed variants.
+    @Override
+    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
+        tooltip.add(skin(stack).getName().withStyle(ChatFormatting.GRAY));
+    }
+
+    /// Places the chassis with its original hide and no wheels.
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         var stack = player.getItemInHand(hand);
@@ -41,8 +64,9 @@ public final class PufferfishChariotItem extends Item {
                 return InteractionResultHolder.pass(stack);
             }
         }
-        var chariot = PufferfishChariots.ENTITY.get().create(level);
+        @Nullable var chariot = PufferfishChariots.ENTITY.get().create(level);
         if (chariot == null) return InteractionResultHolder.fail(stack);
+        chariot.setSkin(skin(stack));
         chariot.setPos(hit.getLocation());
         chariot.setYRot(player.getYRot());
         if (level instanceof ServerLevel server) {
@@ -63,13 +87,15 @@ public final class PufferfishChariotItem extends Item {
         /// Creates a dispenser behavior for the chariot item.
         public Dispenser() {}
 
+        /// Transfers the hide to the placed vehicle or drops the intact item when blocked.
         @Override
         public ItemStack execute(BlockSource source, ItemStack stack) {
             var direction = source.state().getValue(DispenserBlock.FACING);
             var level = source.level();
             var pos = source.pos().relative(direction);
-            var chariot = PufferfishChariots.ENTITY.get().create(level);
+            @Nullable var chariot = PufferfishChariots.ENTITY.get().create(level);
             if (chariot == null) return super.execute(source, stack);
+            chariot.setSkin(skin(stack));
             double offset = 0.5625 + chariot.getBbWidth() / 2.0;
             var center = source.center();
             chariot.setPos(center.x + direction.getStepX() * offset,

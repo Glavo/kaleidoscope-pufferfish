@@ -1,5 +1,5 @@
 {
-  "type": "minecraft:crafting_shaped",
+  "type": "pufferfish_please:pufferfish_chariot",
   "category": "misc",
   "pattern": [
     "CPC",
