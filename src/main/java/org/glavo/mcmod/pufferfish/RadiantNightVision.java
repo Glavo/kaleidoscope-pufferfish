@@ -15,6 +15,7 @@ import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import org.glavo.mcmod.pufferfish.entity.PufferfishBalloon;
 import org.glavo.mcmod.pufferfish.entity.PufferfishChariot;
 import org.glavo.mcmod.pufferfish.umbrella.PufferfishUmbrellaBehavior;
+import org.glavo.mcmod.pufferfish.walking.PufferfishWalking;
 import org.jetbrains.annotations.NotNullByDefault;
 import org.jetbrains.annotations.Nullable;
 
@@ -52,13 +53,16 @@ public final class RadiantNightVision {
         }
     }
 
-    /// Checks the current vehicle, head slot and open canopies in either hand.
+    /// Checks every supported radiant source, pruning detached leashes even when another source is active.
     private static boolean active(LivingEntity wearer) {
+        if (wearer instanceof Player player && PufferfishWalking.hasRadiantLeash(player)) return true;
         @Nullable var vehicle = wearer.getVehicle();
-        if (vehicle instanceof PufferfishChariot chariot && !(wearer instanceof Cat) && chariot.specs().hasRadiant()
-                || vehicle instanceof PufferfishBalloon balloon && balloon.specs().radiant()) return true;
-        return wearer.getItemBySlot(EquipmentSlot.HEAD).is(PufferfishItems.RADIANT.get()) && PufferfishHeadgear.isWearing(wearer)
-                || wearer instanceof Player player && !player.isSpectator()
+        if (vehicle instanceof PufferfishChariot chariot && !(wearer instanceof Cat) && chariot.specs().hasRadiant()) return true;
+        if (vehicle instanceof PufferfishBalloon balloon && balloon.specs().radiant()) return true;
+        if (wearer.getItemBySlot(EquipmentSlot.HEAD).is(PufferfishItems.RADIANT.get()) && PufferfishHeadgear.isWearing(wearer)) {
+            return true;
+        }
+        return wearer instanceof Player player && !player.isSpectator()
                 && PufferfishUmbrellaBehavior.hasOpen(player, PufferfishMaterial.RADIANT);
     }
 

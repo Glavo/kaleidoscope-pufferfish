@@ -20,6 +20,7 @@ import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.tick.EntityTickEvent;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import org.glavo.mcmod.pufferfish.genetics.PufferfishBreeding;
@@ -28,6 +29,7 @@ import org.glavo.mcmod.pufferfish.genetics.PufferfishTrait;
 import org.glavo.mcmod.pufferfish.test.TestPlayers;
 import org.glavo.mcmod.pufferfish.walking.PufferfishWalking;
 import org.jetbrains.annotations.NotNullByDefault;
+import org.jetbrains.annotations.Nullable;
 
 /// Verifies lead permissions, floating vs heavy-drag physics, auras, guards, fence knots and walk milestones.
 @NotNullByDefault
@@ -116,6 +118,39 @@ public final class PufferfishWalkingGameTests {
         helper.succeed();
     }
 
+    /// A handler keeps one infinite effect until the last nearby radiant fish leaves or is released.
+    @GameTest(template = "chariot_arena")
+    public static void radiantLeashesShareNightVision(GameTestHelper helper) {
+        var player = helper.makeMockPlayer(GameType.SURVIVAL);
+        player.setPos(helper.absolutePos(new BlockPos(10, 2, 10)).getCenter());
+        var type = PufferfishMobs.VARIANTS.get("radiant_pufferfish").entity().get();
+        var first = helper.spawn(type, 11, 2, 10);
+        var second = helper.spawn(type, 12, 2, 10);
+        first.setLeashedTo(player, false);
+        second.setLeashedTo(player, false);
+        first.tickCount = second.tickCount = 1;
+        NeoForge.EVENT_BUS.post(new EntityTickEvent.Post(first));
+        NeoForge.EVENT_BUS.post(new EntityTickEvent.Post(second));
+        @Nullable var grant = player.getEffect(MobEffects.NIGHT_VISION);
+        helper.assertTrue(grant != null && grant.isInfiniteDuration() && grant.showIcon(), "No infinite vision on leashing");
+        first.dropLeash(false, false);
+        NeoForge.EVENT_BUS.post(new PlayerTickEvent.Post(player));
+        helper.assertTrue(player.getEffect(MobEffects.NIGHT_VISION) == grant, "Releasing one fish interrupted night vision");
+        second.dropLeash(false, false);
+        NeoForge.EVENT_BUS.post(new PlayerTickEvent.Post(player));
+        helper.assertTrue(!player.hasEffect(MobEffects.NIGHT_VISION), "Last released fish left night vision active");
+
+        first.setLeashedTo(player, false);
+        NeoForge.EVENT_BUS.post(new EntityTickEvent.Post(first));
+        helper.assertTrue(player.hasEffect(MobEffects.NIGHT_VISION), "Reattaching the lead did not restore night vision");
+        first.setPos(player.position().add(11, 0, 0));
+        NeoForge.EVENT_BUS.post(new PlayerTickEvent.Post(player));
+        helper.assertTrue(!player.hasEffect(MobEffects.NIGHT_VISION), "A distant lead left night vision active");
+        first.discard();
+        second.discard();
+        helper.succeed();
+    }
+
     /// Buoyant fish act as a falling parachute and luminous fish grant night vision to their handler.
     @GameTest(template = "chariot_arena")
     public static void buoyantParachuteAndLuminousNightVisionAuras(GameTestHelper helper) {
@@ -143,8 +178,9 @@ public final class PufferfishWalkingGameTests {
             NeoForge.EVENT_BUS.post(new EntityTickEvent.Post(fish));
             helper.assertTrue(player.hasEffect(MobEffects.SLOW_FALLING),
                     "Buoyant leashed pufferfish must grant Slow Falling while handler falls");
-            helper.assertTrue(player.hasEffect(MobEffects.NIGHT_VISION),
-                    "Luminous leashed pufferfish must grant Night Vision to handler");
+            @Nullable var vision = player.getEffect(MobEffects.NIGHT_VISION);
+            helper.assertTrue(vision != null && vision.getDuration() == 300,
+                    "Luminous leashed pufferfish must retain the timed gene aura");
         } finally {
             fish.discard();
         }

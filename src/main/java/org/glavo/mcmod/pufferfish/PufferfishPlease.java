@@ -3,11 +3,14 @@
 
 package org.glavo.mcmod.pufferfish;
 
+import java.util.HashSet;
+import java.util.Set;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.entity.animal.Pufferfish;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -87,6 +90,9 @@ public class PufferfishPlease {
     public static final DeferredHolder<AttachmentType<?>, AttachmentType<Boolean>> WALKING_GRACE =
             ATTACHMENTS.register("walking_grace", () -> AttachmentType.builder(() -> Boolean.FALSE)
                     .sync(net.minecraft.network.codec.ByteBufCodecs.BOOL).build());
+    /// Live radiant fish currently granting their handler night vision, rebuilt by leash ticks after loading.
+    public static final DeferredHolder<AttachmentType<?>, AttachmentType<Set<Pufferfish>>> RADIANT_LEASHES =
+            ATTACHMENTS.register("radiant_leashes", () -> AttachmentType.<Set<Pufferfish>>builder(() -> new HashSet<>()).build());
     /// Server-side duel membership, corner badge, stun state and pending restore health on pufferfish entities.
     public static final DeferredHolder<AttachmentType<?>, AttachmentType<org.glavo.mcmod.pufferfish.duel.PufferfishDuelState>> DUEL_STATE =
             ATTACHMENTS.register("duel_state", () -> AttachmentType.builder(() -> org.glavo.mcmod.pufferfish.duel.PufferfishDuelState.DEFAULT)

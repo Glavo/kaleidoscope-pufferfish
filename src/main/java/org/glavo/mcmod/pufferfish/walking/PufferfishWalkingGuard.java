@@ -22,7 +22,9 @@ import org.glavo.mcmod.pufferfish.PufferfishCombat;
 import org.glavo.mcmod.pufferfish.PufferfishData;
 import org.glavo.mcmod.pufferfish.PufferfishEffects;
 import org.glavo.mcmod.pufferfish.PufferfishItems;
+import org.glavo.mcmod.pufferfish.PufferfishPlease;
 import org.glavo.mcmod.pufferfish.PufferfishTargetPredicates;
+import org.glavo.mcmod.pufferfish.RadiantNightVision;
 import org.glavo.mcmod.pufferfish.SculkPufferfishBehavior;
 import org.glavo.mcmod.pufferfish.entity.MaterialPufferfish;
 import org.glavo.mcmod.pufferfish.genetics.PufferfishGeneEffects;
@@ -42,13 +44,17 @@ final class PufferfishWalkingGuard {
     /// Static guard and aura helpers only.
     private PufferfishWalkingGuard() {}
 
-    /// Grants buoyant parachute slow falling every tick and periodic luminous, lucky and venomous auras.
+    /// Tracks radiant leashes and grants the handler the active gene auras.
     static void applyHandlerAuras(Pufferfish fish, Player player, ItemStack stored, PufferfishGenes genes) {
         if (genes.hasTrait(PufferfishTrait.BUOYANT) && player.fallDistance > 0.8F && !player.onGround()) {
             player.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 30, 0, true, false, true));
         }
+        boolean radiant = PufferfishItems.isRadiant(stored);
+        if (radiant && player.getData(PufferfishPlease.RADIANT_LEASHES).add(fish)) {
+            RadiantNightVision.refresh(player);
+        }
         if (fish.tickCount % 20 != 0) return;
-        if (genes.hasTrait(PufferfishTrait.LUMINOUS) || PufferfishItems.isRadiant(stored)) {
+        if (!radiant && genes.hasTrait(PufferfishTrait.LUMINOUS)) {
             @Nullable var current = player.getEffect(MobEffects.NIGHT_VISION);
             if (current == null || current.endsWithin(240)) {
                 player.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, 300, 0, true, false, true));

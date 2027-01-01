@@ -51,6 +51,8 @@ public final class PufferfishWalking {
             ResourceKey.create(Registries.LOOT_TABLE, PufferfishPlease.id("gameplay/lucky_walk_forage"));
     /// Maximum single-tick displacement accepted as genuine walking instead of teleportation.
     private static final double MAX_WALK_STEP = 1.5;
+    /// Squared maximum distance between an aura source and its handler.
+    private static final double HANDLER_RANGE_SQR = 100.0;
 
     /// Static walking system utility class.
     private PufferfishWalking() {}
@@ -209,6 +211,19 @@ public final class PufferfishWalking {
         }
     }
 
+    /// Drops invalid sources even if a released or unloaded fish no longer ticks near its handler.
+    public static boolean hasRadiantLeash(Player player) {
+        @Nullable var sources = player.getExistingDataOrNull(PufferfishPlease.RADIANT_LEASHES);
+        if (sources == null) return false;
+        if (PufferfishWalkingConfig.value(PufferfishWalkingConfig.ENABLED)) {
+            sources.removeIf(fish -> !fish.isAlive() || fish.level() != player.level() || fish.getLeashHolder() != player
+                    || fish.distanceToSqr(player) > HANDLER_RANGE_SQR || !PufferfishItems.isRadiant(PufferfishData.stored(fish)));
+            if (!sources.isEmpty()) return true;
+        }
+        player.removeData(PufferfishPlease.RADIANT_LEASHES);
+        return false;
+    }
+
     /// Ticks air-balloon hovering, heavy ground dragging, handler auras, guards and walk rewards.
     public static void tickEntity(EntityTickEvent.Post event) {
         if (!(event.getEntity() instanceof Pufferfish fish) || !(fish.level() instanceof ServerLevel server) || !fish.isAlive()) {
@@ -269,7 +284,7 @@ public final class PufferfishWalking {
             PufferfishWalkingPhysics.tickFloatingBalloon(server, fish, holder, genes);
         }
 
-        if (holder instanceof Player player && fish.distanceToSqr(player) <= 100.0) {
+        if (holder instanceof Player player && fish.distanceToSqr(player) <= HANDLER_RANGE_SQR) {
             PufferfishWalkingGuard.applyHandlerAuras(fish, player, stored, genes);
         }
 
