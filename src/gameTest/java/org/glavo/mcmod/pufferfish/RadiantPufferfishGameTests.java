@@ -10,12 +10,14 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffectUtil;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.inventory.SmithingMenu;
@@ -31,10 +33,11 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import org.glavo.mcmod.pufferfish.umbrella.PufferfishUmbrellas;
 import org.jetbrains.annotations.Nullable;
 
-/// Verifies radiant fish upgrading and retained components.
+/// Verifies radiant upgrades, retained components and temporary sources of infinite night vision.
 @GameTestHolder(PufferfishPlease.MODID)
 @PrefixGameTestTemplate(false)
 public final class RadiantPufferfishGameTests {
+    /// Static GameTest entry points only.
     private RadiantPufferfishGameTests() {}
 
     /// Verifies template-gated smithing, preserved components, ingredient consumption, and recipe synchronization.
@@ -105,6 +108,8 @@ public final class RadiantPufferfishGameTests {
         player.tick();
         var grant = Objects.requireNonNull(player.getEffect(effect));
         helper.assertTrue(grant.isInfiniteDuration() && grant.showIcon() && !grant.isVisible(), "Missing infinite night vision");
+        helper.assertTrue(MobEffectUtil.formatDuration(grant, 1.0F, 20.0F).equals(Component.translatable("effect.duration.infinite")),
+                "Vanilla duration display did not select the infinity symbol");
         for (int tick = 0; tick < 800; tick++) player.tick();
         helper.assertTrue(player.getEffect(effect) == grant && grant.isInfiniteDuration(), "Radiant vision was refreshed");
         player.setItemSlot(EquipmentSlot.HEAD, ItemStack.EMPTY);
@@ -119,6 +124,24 @@ public final class RadiantPufferfishGameTests {
         player.tick();
         var resumed = Objects.requireNonNull(player.getEffect(effect));
         helper.assertTrue(resumed.getDuration() == 2398 && resumed.isVisible(), "Headgear changed the original potion");
+        helper.succeed();
+    }
+
+    /// NeoForge dispatches passenger ticks through rideTick, including changes to a mob's active head slot.
+    @GameTest(template = "empty")
+    public static void mountedMobLosesRadiantHeadgearVision(GameTestHelper helper) {
+        var mount = helper.spawn(EntityType.PIG, 2, 1, 2);
+        var zombie = helper.spawn(EntityType.ZOMBIE, 2, 2, 2);
+        zombie.setNoAi(true);
+        helper.assertTrue(zombie.startRiding(mount, true), "Zombie could not mount the pig");
+        zombie.setItemSlot(EquipmentSlot.HEAD, PufferfishItems.RADIANT.toStack());
+        zombie.rideTick();
+        @Nullable var grant = zombie.getEffect(MobEffects.NIGHT_VISION);
+        helper.assertTrue(grant != null && grant.isInfiniteDuration(), "Mounted zombie did not gain infinite night vision");
+        zombie.setItemSlot(EquipmentSlot.HEAD, ItemStack.EMPTY);
+        zombie.rideTick();
+        helper.assertTrue(zombie.isPassenger() && !zombie.hasEffect(MobEffects.NIGHT_VISION),
+                "Mounted zombie retained night vision after removing its headgear");
         helper.succeed();
     }
 
