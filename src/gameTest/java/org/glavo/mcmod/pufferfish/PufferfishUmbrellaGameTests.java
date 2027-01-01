@@ -236,7 +236,7 @@ public final class PufferfishUmbrellaGameTests {
         player.setOnGround(true);
     }
 
-    /// Ordinary light cuts link on the tenth tick. A heavy follow-up takes sixteen ticks.
+    /// Ordinary light cuts link at tick 9, void at tick 10 and heavy at tick 15 under the 0.80 threshold.
     @GameTest(template = "chariot_arena")
     public static void umbrellaFollowUpTiming(GameTestHelper helper) {
         for (var variant : List.of(PufferfishVariant.NORMAL, PufferfishVariant.AMETHYST,
@@ -244,17 +244,23 @@ public final class PufferfishUmbrellaGameTests {
             var player = fighter(helper, variant);
             draw(player);
             player.resetAttackStrengthTicker();
-            int interval = variant == PufferfishVariant.HEAVY ? 16 : 10;
+            int interval = switch (variant.material()) {
+                case HEAVY -> 15;
+                case VOID -> 10;
+                default -> 9;
+            };
             for (int tick = 1; tick < interval; tick++) player.tick();
-            helper.assertTrue(player.getAttackStrengthScale(0.5F) < 0.85F, "Early follow-up: " + variant);
+            helper.assertTrue(!org.glavo.mcmod.pufferfish.umbrella.PufferfishUmbrellaMove.charged(player),
+                    "Early follow-up: " + variant);
             player.tick();
-            helper.assertTrue(player.getAttackStrengthScale(0.5F) >= 0.85F, "Late follow-up: " + variant);
+            helper.assertTrue(org.glavo.mcmod.pufferfish.umbrella.PufferfishUmbrellaMove.charged(player),
+                    "Late follow-up: " + variant);
         }
         helper.succeed();
     }
 
-    /// Waiting past the grace period must lose both a real opener and an empty practice stroke.
-    @GameTest(template = "chariot_arena")
+    /// Waiting past the 36-tick window must lose both a real opener and an empty practice stroke.
+    @GameTest(template = "chariot_arena", timeoutTicks = 160)
     public static void umbrellaComboExpiry(GameTestHelper helper) {
         var player = fighter(helper, PufferfishVariant.NORMAL);
         var target = helper.spawn(EntityType.CREEPER, new BlockPos(6, 6, 7));
@@ -263,20 +269,111 @@ public final class PufferfishUmbrellaGameTests {
         side.setNoAi(true);
         draw(player);
         PufferfishUmbrellaCombat.swing(player, (byte) UmbrellaSwingPayload.AIR);
-        helper.runAfterDelay(17, () -> {
+        helper.runAfterDelay(37, () -> {
             draw(player);
             player.attack(target);
             helper.assertTrue(side.getHealth() == 20, "Expired practice stroke led into a sweep");
-            helper.runAfterDelay(17, () -> {
+            helper.runAfterDelay(37, () -> {
                 draw(player);
                 player.attack(helper.spawn(EntityType.CREEPER, new BlockPos(6, 6, 7)));
                 helper.assertTrue(side.getHealth() == 20, "Expired opener led into a sweep");
-                helper.runAfterDelay(16, () -> {
+                helper.runAfterDelay(36, () -> {
                     draw(player);
                     player.attack(helper.spawn(EntityType.CREEPER, new BlockPos(6, 6, 7)));
                     helper.assertTrue(side.getHealth() < 20, "Last valid follow-up missed its sweep");
                     helper.succeed();
                 });
+            });
+        });
+    }
+
+    /// A target standing ahead must never block forward footwork, while solid walls and cliffs still do.
+    @GameTest(template = "chariot_arena")
+    public static void umbrellaForwardFootworkThroughTarget(GameTestHelper helper) {
+        var player = fighter(helper, PufferfishVariant.NORMAL);
+        var front = helper.spawn(EntityType.CREEPER, new BlockPos(6, 6, 7));
+        front.setNoAi(true);
+        draw(player);
+        player.setSprinting(true);
+        PufferfishUmbrellaCombat.swing(player, (byte) UmbrellaSwingPayload.FORWARD);
+        player.attack(front);
+        helper.assertTrue(player.getDeltaMovement().z > 0.15,
+                "Sprint lunge was blocked by target: " + player.getDeltaMovement());
+        player.setSprinting(false);
+        draw(player);
+        front.invulnerableTime = 0;
+        front.setHealth(20);
+        player.attack(front);
+        draw(player);
+        front.invulnerableTime = 0;
+        front.setHealth(20);
+        PufferfishUmbrellaCombat.swing(player, (byte) UmbrellaSwingPayload.FORWARD);
+        player.attack(front);
+        helper.assertTrue(player.getDeltaMovement().z > 0.25,
+                "Finisher forward step was blocked by target: " + player.getDeltaMovement());
+
+        // A solid wall immediately ahead must still stop forward movement.
+        var wallPlayer = fighter(helper, PufferfishVariant.NORMAL);
+        var wallTarget = helper.spawn(EntityType.CREEPER, new BlockPos(6, 6, 7));
+        wallTarget.setNoAi(true);
+        helper.setBlock(new BlockPos(6, 6, 8), Blocks.STONE);
+        helper.setBlock(new BlockPos(6, 7, 8), Blocks.STONE);
+        draw(wallPlayer);
+        wallPlayer.setSprinting(true);
+        PufferfishUmbrellaCombat.swing(wallPlayer, (byte) UmbrellaSwingPayload.FORWARD);
+        wallPlayer.attack(wallTarget);
+        helper.assertTrue(wallPlayer.getDeltaMovement().z == 0,
+                "Forward lunge ignored a solid wall: " + wallPlayer.getDeltaMovement());
+
+        // Removing the floor ahead must still prevent stepping off a cliff.
+        var cliffPlayer = fighter(helper, PufferfishVariant.NORMAL);
+        cliffPlayer.setPos(Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(6, 6, 8))));
+        var cliffTarget = helper.spawn(EntityType.CREEPER, new BlockPos(6, 6, 9));
+        cliffTarget.setNoAi(true);
+        for (int z = 9; z <= 11; z++) helper.setBlock(new BlockPos(6, 5, z), Blocks.AIR);
+        draw(cliffPlayer);
+        cliffPlayer.setSprinting(true);
+        PufferfishUmbrellaCombat.swing(cliffPlayer, (byte) UmbrellaSwingPayload.FORWARD);
+        cliffPlayer.attack(cliffTarget);
+        helper.assertTrue(cliffPlayer.getDeltaMovement().z == 0,
+                "Forward lunge stepped off a cliff: " + cliffPlayer.getDeltaMovement());
+        helper.succeed();
+    }
+
+    /// A 24-tick pause stays inside the combo window, and an uncharged light poke never resets progress.
+    @GameTest(template = "chariot_arena")
+    public static void umbrellaGenerousComboAndLightPoke(GameTestHelper helper) {
+        var player = fighter(helper, PufferfishVariant.NORMAL);
+        var front = helper.spawn(EntityType.CREEPER, new BlockPos(6, 6, 7));
+        var side = helper.spawn(EntityType.CREEPER, new BlockPos(7, 6, 7));
+        var rear = helper.spawn(EntityType.CREEPER, new BlockPos(6, 6, 10));
+        var pokeDummy = helper.spawn(EntityType.CREEPER, new BlockPos(5, 6, 7));
+        front.setNoAi(true);
+        side.setNoAi(true);
+        rear.setNoAi(true);
+        pokeDummy.setNoAi(true);
+        draw(player);
+        player.attack(front);
+        helper.assertTrue(side.getHealth() == 20 && rear.getHealth() == 20, "Opener hit extra targets");
+        // Insert an uncharged light poke without disturbing the pending COMBO_2.
+        player.resetAttackStrengthTicker();
+        player.attack(pokeDummy);
+        helper.assertTrue(side.getHealth() == 20, "Light poke triggered a sweep");
+        helper.runAfterDelay(24, () -> {
+            draw(player);
+            front.invulnerableTime = 0;
+            front.setHealth(20);
+            player.attack(front);
+            helper.assertTrue(side.getHealth() < 20 && rear.getHealth() == 20,
+                    "COMBO_2 did not trigger after light poke and 24-tick pause");
+            helper.runAfterDelay(24, () -> {
+                draw(player);
+                front.invulnerableTime = 0;
+                front.setHealth(20);
+                player.attack(front);
+                helper.assertTrue(rear.getHealth() < 20,
+                        "COMBO_3 did not trigger after second 24-tick pause");
+                helper.succeed();
             });
         });
     }

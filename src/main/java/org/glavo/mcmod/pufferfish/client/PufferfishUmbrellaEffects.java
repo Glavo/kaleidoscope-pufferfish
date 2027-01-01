@@ -14,6 +14,7 @@ import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+import org.glavo.mcmod.pufferfish.AmethystResonance;
 import org.glavo.mcmod.pufferfish.PufferfishMaterial;
 import org.glavo.mcmod.pufferfish.umbrella.PufferfishUmbrellaItem;
 import org.glavo.mcmod.pufferfish.umbrella.PufferfishUmbrellaState;
@@ -25,27 +26,31 @@ import org.joml.Vector3f;
 
 import static org.glavo.mcmod.pufferfish.umbrella.PufferfishUmbrellaMove.*;
 
-/// Generates local, aim-relative trails once per game tick, independently of frame rate and camera view.
+/// Generates refined, aim-relative wind wake and sword-qi particles for both camera views.
 @NotNullByDefault
 final class PufferfishUmbrellaEffects {
-    /// A thin ivory wake for oil paper.
-    private static final DustParticleOptions WIND = new DustParticleOptions(new Vector3f(0.77F, 0.91F, 0.95F), 0.53F);
-    /// Cool iron filings on heavy swings.
-    private static final DustParticleOptions IRON = new DustParticleOptions(new Vector3f(0.52F, 0.61F, 0.68F), 0.88F);
-    /// Gold edge of a radiant canopy.
-    private static final DustParticleOptions GOLD = new DustParticleOptions(new Vector3f(1, 0.73F, 0.17F), 0.68F);
+    /// Delicate ivory wind wake for oil paper.
+    private static final DustParticleOptions WIND = new DustParticleOptions(new Vector3f(0.82F, 0.94F, 0.97F), 0.45F);
+    /// Cool steel filings on heavy strikes.
+    private static final DustParticleOptions IRON = new DustParticleOptions(new Vector3f(0.56F, 0.64F, 0.72F), 0.68F);
+    /// Warm gold mist for radiant canopies.
+    private static final DustParticleOptions GOLD = new DustParticleOptions(new Vector3f(1.0F, 0.80F, 0.28F), 0.52F);
+    /// Soft violet mist for void canopies.
+    private static final DustParticleOptions VOID_DUST = new DustParticleOptions(new Vector3f(0.68F, 0.36F, 0.94F), 0.48F);
+    /// Teal echo dust for sculk canopies.
+    private static final DustParticleOptions SCULK_DUST = new DustParticleOptions(new Vector3f(0.18F, 0.78F, 0.76F), 0.48F);
 
     /// Client-side particle hooks only.
     private PufferfishUmbrellaEffects() {}
 
-    /// A waist-high ring signals a newly available counter, without cancelling a running animation.
+    /// Signals a newly available counter with a waist-high wind ring without interrupting animations.
     static void wind(Player player) {
         if (player.level() instanceof ClientLevel level) {
-            ring(level, player.position().add(0, 0.9, 0), new Vec3(1, 0, 0), new Vec3(0, 0.3, 1), 1, WIND, 18);
+            ring(level, player.position().add(0, 0.9, 0), new Vec3(1, 0, 0), new Vec3(0, 0, 1), 1.0, WIND, 16, 0.035);
         }
     }
 
-    /// Animates every nearby wielder using only the action cue and vanilla item use.
+    /// Emits spinning currents and strike particles for every visible nearby wielder.
     static void tick(PlayerTickEvent.Post event) {
         var player = event.getEntity();
         if (!(player.level() instanceof ClientLevel level) || !player.isAlive() || player.isSpectator()) return;
@@ -54,60 +59,73 @@ final class PufferfishUmbrellaEffects {
         var held = player.getUseItem();
         boolean spinning = PufferfishUmbrellaItem.isSpinning(player, held);
         if (action == null && !spinning) return;
-        @Nullable var viewer = Minecraft.getInstance().player;
+        var client = Minecraft.getInstance();
+        @Nullable var viewer = client.player;
         if (viewer == null || viewer.distanceToSqr(player) > 48 * 48 || player.isInvisibleTo(viewer)) return;
+        boolean firstPerson = client.getCameraEntity() == player && client.options.getCameraType().isFirstPerson();
         var forward = player.getLookAngle();
         var right = Vec3.directionFromRotation(0, player.getYRot() + 90);
         var up = right.cross(forward).normalize();
-        var grip = player.getEyePosition().add(0, -0.32, 0);
+        int sideSign = player.getMainArm() == HumanoidArm.RIGHT ? 1 : -1;
+        var side = right.scale(sideSign);
+        var grip = firstPerson
+                ? player.getEyePosition().add(forward.scale(0.35)).add(up.scale(-0.22))
+                : player.getEyePosition().add(0, -0.32, 0);
         if (spinning && held.getItem() instanceof PufferfishUmbrellaItem item) {
-            spin(level, player, item, grip.add(forward.scale(1.25)), right, up);
+            var center = firstPerson
+                    ? grip.add(forward.scale(1.45)).add(side.scale(0.55))
+                    : grip.add(forward.scale(1.15));
+            double radius = firstPerson ? 0.62 : PufferfishUmbrellaModel.RADIUS * 0.92;
+            spin(level, player, item, center, right, up, radius);
         }
         if (action != null) {
             int age = player.tickCount - action.startTick();
-            int side = player.getMainArm() == HumanoidArm.RIGHT ? 1 : -1;
-            trail(level, player, action, age, grip, forward, right.scale(side), up);
+            trail(level, player, action, age, grip, forward, side, up, firstPerson);
         }
     }
 
-    /// Chooses a primary wake and occasional brighter highlights for each material.
+    /// Selects material-matched wind particles with occasional brighter accents.
     private static ParticleOptions dust(PufferfishMaterial material, int index) {
         return switch (material) {
-            case VOID -> index % 3 == 0 ? ParticleTypes.PORTAL : ParticleTypes.REVERSE_PORTAL;
+            case VOID -> index % 3 == 0 ? ParticleTypes.REVERSE_PORTAL : VOID_DUST;
             case RADIANT -> index % 3 == 0 ? ParticleTypes.END_ROD : GOLD;
-            case AMETHYST -> org.glavo.mcmod.pufferfish.AmethystResonance.AMETHYST_DUST;
-            case SCULK -> ParticleTypes.SCULK_SOUL;
+            case AMETHYST -> AmethystResonance.AMETHYST_DUST;
+            case SCULK -> index % 3 == 0 ? ParticleTypes.SCULK_SOUL : SCULK_DUST;
             case REDSTONE -> DustParticleOptions.REDSTONE;
             case HEAVY -> IRON;
             default -> WIND;
         };
     }
 
-    /// Draws two revolving tips, a low-frequency rustle and a bright point once charge is ready.
-    private static void spin(ClientLevel level, Player player, PufferfishUmbrellaItem item, Vec3 center, Vec3 right, Vec3 up) {
+    /// Draws two revolving rim currents, soft breeze audio and a charge glint.
+    private static void spin(ClientLevel level, Player player, PufferfishUmbrellaItem item,
+                             Vec3 center, Vec3 right, Vec3 up, double radius) {
         int ticks = player.getTicksUsingItem();
         boolean heavy = item.style() == PufferfishUmbrellaStyle.TITAN;
         boolean submerged = heavy && player.isInWater();
         var material = item.variant.material();
-        double turn = Math.toRadians((heavy ? 20 : 36) * ticks);
+        double turn = Math.toRadians((heavy ? 16 : 28) * ticks);
         for (int i = 0; i < 2; i++) {
             double angle = turn + i * Math.PI;
             var offset = right.scale(Math.cos(angle)).add(up.scale(Math.sin(angle)));
-            var point = center.add(offset.scale(PufferfishUmbrellaModel.RADIUS + 0.05));
+            var point = center.add(offset.scale(radius));
             var type = submerged ? ParticleTypes.BUBBLE : dust(material, ticks + i);
-            level.addParticle(type, point.x, point.y, point.z, offset.x * 0.02, offset.y * 0.02, offset.z * 0.02);
+            level.addParticle(type, point.x, point.y, point.z, offset.x * 0.018, offset.y * 0.018, offset.z * 0.018);
         }
-        if (ticks % 14 == 6) level.playLocalSound(player, SoundEvents.BREEZE_WHIRL, SoundSource.PLAYERS,
-                0.22F, heavy ? 0.65F : 1.3F);
+        if (ticks % 14 == 6) {
+            level.playLocalSound(player, SoundEvents.BREEZE_WHIRL, SoundSource.PLAYERS, 0.22F, heavy ? 0.65F : 1.3F);
+        }
         if (ticks % 2 == 0 && ticks >= item.style().chargeTicks()) {
-            var tip = center.add(player.getLookAngle().scale(0.28));
+            var tip = center.add(player.getLookAngle().scale(0.24));
             level.addParticle(material == PufferfishMaterial.VOID ? ParticleTypes.REVERSE_PORTAL : ParticleTypes.END_ROD,
                     tip.x, tip.y, tip.z, 0, 0.012, 0);
         }
-        if (material == PufferfishMaterial.RADIANT && ticks % 20 == 0) ring(level, center, right, up, PufferfishUmbrellaModel.RADIUS + 0.09, GOLD, 16);
+        if (material == PufferfishMaterial.RADIANT && ticks % 20 == 0) {
+            ring(level, center, right, up, radius + 0.06, GOLD, 14, 0.02);
+        }
     }
 
-    /// Only the moving frame and air are audible on a predicted strike. Vanilla supplies hit sounds.
+    /// Plays lightweight frame and air cues locally while vanilla supplies impact sounds.
     private static void swing(ClientLevel level, Player player, UmbrellaActionPayload cue, int age, int apex) {
         var move = cue.move();
         if (age == 1 && move != LIGHT_POKE) {
@@ -133,9 +151,9 @@ final class PufferfishUmbrellaEffects {
         level.playLocalSound(player, sound, SoundSource.PLAYERS, move == LIGHT_POKE ? 0.12F : 0.32F, pitch);
     }
 
-    /// The first-person ribbon replaces world-space trails in front of the wielder's own camera.
+    /// Emits restrained mid-ground particle choreography visible in both first and third person.
     private static void trail(ClientLevel level, Player player, PufferfishUmbrellaPose.Action action, int age,
-                              Vec3 grip, Vec3 forward, Vec3 side, Vec3 up) {
+                              Vec3 grip, Vec3 forward, Vec3 side, Vec3 up, boolean firstPerson) {
         var cue = action.cue();
         var move = cue.move();
         var material = ((PufferfishUmbrellaItem) action.item()).variant.material();
@@ -143,68 +161,98 @@ final class PufferfishUmbrellaEffects {
         boolean phantom = cue.style() == PufferfishUmbrellaStyle.PHANTOM;
         int apex = Math.max(1, Math.round(UmbrellaMotionSample.apex(cue.style()) * action.durationTicks()));
         swing(level, player, cue, age, apex);
-        var client = Minecraft.getInstance();
-        if (client.getCameraEntity() == player && client.options.getCameraType().isFirstPerson()) return;
-        boolean slam = heavy && (move.finisher() || move == AIR_VAULT);
-        if (age == apex) {
-            if (move == AIR_VAULT && !heavy) {
-                ring(level, player.position(), new Vec3(1, 0, 0), new Vec3(0, 0, 1), 0.73, ParticleTypes.CLOUD, 12);
+        if (move == WIND_READY) return;
+        boolean openPoke = move == LIGHT_POKE && PufferfishUmbrellaState.of(player.getMainHandItem()).open();
+        if (move == LIGHT_POKE) {
+            if (openPoke && age == apex) {
+                for (int i = 0; i < 2; i++) {
+                    var point = grip.add(forward.scale(1.85 + 0.18 * i)).add(side.scale((i - 0.5) * 0.28));
+                    level.addParticle(WIND, point.x, point.y, point.z, 0, 0.01, 0);
+                }
             }
-            if (move.finisher() && !heavy) {
-                var center = grip.add(forward.scale(1.8));
-                ring(level, center, side, up, 0.69, dust(material, 0), 10);
-                if (cue.empowered()) ring(level, center, side, up, 0.99, WIND, 14);
+            return;
+        }
+        if (move == COMBO_1 && !cue.style().sweeps(move)) {
+            if (age == apex) {
+                for (int i = 0; i < 5; i++) {
+                    var point = grip.add(forward.scale(1.75 + 0.175 * i)).add(up.scale(0.03 * i));
+                    if (heavy) point = point.add(side.scale(i % 2 == 0 ? -0.12 : 0.12));
+                    level.addParticle(dust(material, i), point.x, point.y, point.z,
+                            forward.x * 0.03, forward.y * 0.03, forward.z * 0.03);
+                }
             }
-            if (slam) {
-                var impact = player.position().add(forward.scale(1.7));
-                level.addParticle(ParticleTypes.SMALL_GUST, impact.x, impact.y + 0.35, impact.z, 0, 0, 0);
+            return;
+        }
+        if (move.finisher()) {
+            if (age == apex) {
+                var center = grip.add(forward.scale(2.0));
+                if (heavy) {
+                    level.addParticle(ParticleTypes.SMALL_GUST, center.x, center.y, center.z, 0, 0, 0);
+                    ring(level, center, side, up, 0.78, IRON, 14, 0.045);
+                } else {
+                    ring(level, center, side, up, 0.65, dust(material, 0), move == RIPOSTE ? 16 : 14, 0.035);
+                    if (move == RIPOSTE || cue.empowered()) {
+                        ring(level, center, side, up, 0.95, WIND, 16, 0.042);
+                    }
+                }
+            }
+            return;
+        }
+        if (move == AIR_VAULT && age == apex) {
+            if (heavy) {
+                var impact = player.position().add(forward.scale(1.8)).add(0, 0.35, 0);
+                level.addParticle(ParticleTypes.SMALL_GUST, impact.x, impact.y, impact.z, 0, 0, 0);
+            } else {
+                ring(level, player.position().add(0, 0.15, 0), new Vec3(1, 0, 0), new Vec3(0, 0, 1),
+                        0.72, ParticleTypes.CLOUD, 14, 0.04);
             }
         }
-        boolean raised = move == OPEN_SWEEP || move == LIGHT_POKE && PufferfishUmbrellaState.of(player.getMainHandItem()).open();
-        int begin = Math.max(1, apex - 2);
-        if (age < begin || age >= apex + 2) return;
-        if (move == LIGHT_POKE && !raised) return;
-        int samples = raised ? 3 : cue.empowered() ? 4 : 2;
+        int begin = Math.max(1, apex - 1);
+        int end = apex + 2;
+        if (age < begin || age >= end) return;
+        if (move == OPEN_SWEEP) {
+            double radius = 1.85;
+            double lift = firstPerson ? 0.25 : 0.40;
+            for (int k = 0; k < 3; k++) {
+                double t = (age - begin + (k + 0.5) / 3.0) / (end - begin);
+                double angle = Math.toRadians((0.5 - t) * 100.0) * (phantom ? -1 : 1);
+                var point = grip.add(forward.scale(Math.cos(angle) * radius))
+                        .add(side.scale(Math.sin(angle) * radius))
+                        .add(up.scale(lift - 0.12 * Math.sin(Math.PI * t)));
+                level.addParticle(dust(material, k), point.x, point.y, point.z, 0, 0.008, 0);
+            }
+            return;
+        }
+        if (move == AIR_VAULT && heavy) return;
+        boolean diagonalSweep = cue.style().sweeps(move);
+        if (diagonalSweep && age == apex) {
+            var sweepPos = grip.add(forward.scale(2.15)).add(up.scale(-0.08));
+            level.addParticle(ParticleTypes.SWEEP_ATTACK, sweepPos.x, sweepPos.y, sweepPos.z, 0, 0, 0);
+        }
+        int samples = cue.empowered() ? 4 : 3;
+        double radius = firstPerson ? 1.95 : 2.15;
+        boolean reverse = move == AIR_VAULT ? phantom : cue.style().reverseCut(move);
+        boolean descending = heavy || phantom && move == COMBO_1;
         for (int k = 0; k < samples; k++) {
-            double t = (age - begin + (double) k / samples) / (apex + 2 - begin);
-            Vec3 offset;
-            if (raised || cue.style().sweeps(move) || move == AIR_VAULT && !heavy) {
-                double sweep = raised ? (move == LIGHT_POKE ? 44 : 140) : cue.style().sweepDegrees;
-                boolean reverse = raised || move == AIR_VAULT ? phantom : cue.style().reverseCut(move);
-                boolean descending = heavy || phantom && move == COMBO_1;
-                double angle = Math.toRadians((0.5 - t) * sweep) * (reverse ? -1 : 1);
-                double height = raised ? 0.50 - 0.32 * Math.sin(Math.PI * t)
-                        : (t - 0.5) * (move == AIR_VAULT ? 1.7 : 1.15) * (descending ? -1 : 1);
-                double radius = raised ? 1.85 : 2.25;
-                offset = forward.scale(Math.cos(angle) * radius).add(side.scale(Math.sin(angle) * radius))
-                        .add(up.scale(height));
-            } else if (slam) {
-                offset = forward.scale(0.8 + t * 1.5).add(up.scale(1.15 - 2.3 * t));
-            } else if (heavy) {
-                offset = forward.scale(0.8 + t * 1.6).add(side.scale(k == 0 ? -0.16 : 0.16));
-            } else {
-                double angle = Math.PI * t * (cue.empowered() || phantom ? 3 : 2);
-                double radius = move.finisher() ? (cue.empowered() ? 0.54 : 0.35) * Math.sin(t * Math.PI) : 0;
-                offset = forward.scale(0.75 + t * 2.5)
-                        .add(side.scale(Math.cos(angle) * radius)).add(up.scale(Math.sin(angle) * radius + 0.3 * t));
-            }
-            var point = grip.add(offset);
-            level.addParticle(dust(material, k), point.x, point.y, point.z, 0, 0, 0);
-            if (move == RIPOSTE && !heavy) {
-                var other = point.add(side.scale(-2 * offset.dot(side)));
-                level.addParticle(WIND, other.x, other.y + 0.13, other.z, 0, 0, 0);
-            }
+            double t = (age - begin + (k + 0.5) / samples) / (end - begin);
+            double angle = Math.toRadians((0.5 - t) * 110.0) * (reverse ? -1 : 1);
+            double height = (t - 0.5) * (move == AIR_VAULT ? 1.05 : 0.85) * (descending ? -1 : 1);
+            var point = grip.add(forward.scale(Math.cos(angle) * radius))
+                    .add(side.scale(Math.sin(angle) * radius))
+                    .add(up.scale(height));
+            level.addParticle(dust(material, age + k), point.x, point.y, point.z, 0, 0, 0);
         }
     }
 
-    /// Samples an oriented ring in the supplied plane.
+    /// Samples an oriented ring with full 3D outward velocity so vertical blooms expand evenly.
     private static void ring(ClientLevel level, Vec3 center, Vec3 axis, Vec3 other, double radius,
-                             ParticleOptions type, int count) {
+                             ParticleOptions type, int count, double speed) {
         for (int i = 0; i < count; i++) {
             double angle = 2 * Math.PI * i / count;
             var offset = axis.scale(Math.cos(angle)).add(other.scale(Math.sin(angle)));
             var point = center.add(offset.scale(radius));
-            level.addParticle(type, point.x, point.y, point.z, offset.x * 0.025, 0.01, offset.z * 0.025);
+            level.addParticle(type, point.x, point.y, point.z,
+                    offset.x * speed, offset.y * speed, offset.z * speed);
         }
     }
 }

@@ -43,8 +43,8 @@ public final class PufferfishUmbrellaRenderer extends BlockEntityWithoutLevelRen
         // Vanilla lowers the main hand with attack recharge even when the item never changed.
         float lower = player.getItemInHand(arm == player.getMainArm() ? net.minecraft.world.InteractionHand.MAIN_HAND
                 : net.minecraft.world.InteractionHand.OFF_HAND).is(stack.getItem()) ? 0 : equip * 0.28F;
-        float breath = 0.012F * Mth.sin((player.tickCount + partial) * 0.23F);
-        UmbrellaGrip.view(frame).apply(pose, side, lower, breath * frame.open() * (1 - frame.strike()));
+        float breath = Mth.lerp(frame.open(), 0.007F, 0.012F) * Mth.sin((player.tickCount + partial) * 0.23F);
+        UmbrellaGrip.view(frame).apply(pose, side, lower, breath * (1 - frame.strike()) * (1 - frame.guard()));
         return true;
     }
 
@@ -52,7 +52,6 @@ public final class PufferfishUmbrellaRenderer extends BlockEntityWithoutLevelRen
     @Override
     public void onResourceManagerReload(ResourceManager manager) {
         PufferfishUmbrellaPose.reset();
-        UmbrellaSleeves.reset();
     }
 
     /// Uses the holder's current pose only for hand displays.
@@ -83,18 +82,14 @@ public final class PufferfishUmbrellaRenderer extends BlockEntityWithoutLevelRen
         try {
             pose.translate(0.5, 0.5, 0.5);
             if (context.firstPerson()) {
-                float side = context == ItemDisplayContext.FIRST_PERSON_RIGHT_HAND ? 1 : -1;
-                UmbrellaSleeves.draw(pose, buffers, light, frame, side);
-                UmbrellaTrail.draw(pose, buffers, frame, item.variant.material(), side, true);
-                // Foreshorten the raised guard in the camera view so its rim clears the reticle.
-                float width = 1 - 0.35F * frame.guard() - 0.44F * frame.flashOpen();
-                pose.scale(width, 1, width);
+                // Uniformly scale the canopy in first person so the circular silhouette stays true.
+                float scale = Mth.lerp(Math.max(frame.canopy(), frame.guard()), 0.86F, 0.68F);
+                pose.scale(scale, scale, scale);
             } else if (context == ItemDisplayContext.THIRD_PERSON_LEFT_HAND || context == ItemDisplayContext.THIRD_PERSON_RIGHT_HAND) {
                 // The item layer has already positioned the grip in the palm and mirrored the arm.
                 float side = context == ItemDisplayContext.THIRD_PERSON_RIGHT_HAND ? 1 : -1;
                 pose.mulPose(Axis.XP.rotation(frame.shaftPitch()));
                 pose.mulPose(Axis.ZP.rotation(frame.shaftRoll(side)));
-                UmbrellaTrail.draw(pose, buffers, frame, item.variant.material(), side, false);
             } else {
                 boolean gui = context == ItemDisplayContext.GUI;
                 float scale = (gui ? 1.0F : 0.76F) * Mth.lerp(open, 0.76F, 0.41F);

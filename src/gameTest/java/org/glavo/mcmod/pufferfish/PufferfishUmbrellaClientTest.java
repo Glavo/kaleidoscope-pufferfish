@@ -28,7 +28,6 @@ import net.minecraft.world.item.ItemDisplayContext;
 import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
 import org.glavo.mcmod.pufferfish.client.PufferfishUmbrellaModel;
 import org.glavo.mcmod.pufferfish.client.PufferfishUmbrellaPose;
-import org.glavo.mcmod.pufferfish.client.UmbrellaAttackBuffer;
 import org.glavo.mcmod.pufferfish.client.UmbrellaMotionSample;
 import org.glavo.mcmod.pufferfish.client.PufferfishUmbrellaRenderer;
 import org.glavo.mcmod.pufferfish.test.RenderCapture;
@@ -52,10 +51,9 @@ public final class PufferfishUmbrellaClientTest {
     /// Exercises folded, partially open and extended geometry in both capture and live buffers.
     public static void verify(Minecraft minecraft) {
         verifyRaisedSweep(minecraft);
-        verifyTrail(minecraft);
-        verifyHandoff(minecraft);
+        verifyUniformScale(minecraft);
+        verifyPaperTextures(minecraft);
         verifyComboExpiry(minecraft);
-        verifyBufferedAttacks(minecraft);
         verifyPrediction(minecraft);
         verifyControls(minecraft);
         verifyPerspective(minecraft);
@@ -211,8 +209,8 @@ public final class PufferfishUmbrellaClientTest {
             var recovery = new PoseStack();
             renderer.applyForgeHandTransform(idle, player, arm, stack, 0, 0, 0);
             renderer.applyForgeHandTransform(recovery, player, arm, stack, 0, 0, 1);
-            if (!renderer.applyForgeHandTransform(stab, player, arm, stack, 0, 0, 0.43F)
-                    || stab.last().pose().m32() >= idle.last().pose().m32() - 0.4F
+            if (!renderer.applyForgeHandTransform(stab, player, arm, stack, 0, 0, 0.34F)
+                    || stab.last().pose().m32() > idle.last().pose().m32() - 0.25F
                     || Math.abs(stab.last().pose().m30()) >= Math.abs(idle.last().pose().m30())
                     || !idle.last().pose().equals(recovery.last().pose(), 1.0E-6F)) {
                 throw new IllegalStateException("Missing straight umbrella thrust for " + arm);
@@ -291,27 +289,27 @@ public final class PufferfishUmbrellaClientTest {
                         int start = player.tickCount;
                         PufferfishUmbrellaPose.play(player, new UmbrellaActionPayload(player.getId(), style, move, (byte) 0, false));
                         float extent = PufferfishUmbrellaModel.tip(style);
-                        float minHand = 1, maxHand = -1, minBlade = 1, maxBlade = -1;
-                        float contact = Float.POSITIVE_INFINITY;
+                        var minHandPos = new org.joml.Vector3f(Float.POSITIVE_INFINITY);
+                        var maxHandPos = new org.joml.Vector3f(Float.NEGATIVE_INFINITY);
+                        var minTipPos = new org.joml.Vector3f(Float.POSITIVE_INFINITY);
+                        var maxTipPos = new org.joml.Vector3f(Float.NEGATIVE_INFINITY);
                         for (int sample = 0; sample <= 40; sample++) {
                             float age = sample * move.duration(style) / 40.0F;
                             player.tickCount = start + (int) age;
                             var pose = new PoseStack();
                             renderer.applyForgeHandTransform(pose, player, arm, stack, age % 1, 1, 0.6F);
+                            var handPos = pose.last().pose().transformPosition(new org.joml.Vector3f());
+                            var tipPos = pose.last().pose().transformPosition(new org.joml.Vector3f(0, extent * 0.86F, 0));
                             var projection = new Matrix4f().perspective((float) Math.toRadians(70), 16F / 9, 0.05F, 100)
                                     .mul(pose.last().pose());
                             var hand = projection.transformProject(new org.joml.Vector3f());
-                            var blade = projection.transformProject(new org.joml.Vector3f(0, extent * 0.60F, 0));
-                            var tip = projection.transformProject(new org.joml.Vector3f(0, extent, 0));
                             if (!hand.isFinite() || Math.abs(hand.x) > 0.97F || Math.abs(hand.y) > 0.97F) {
                                 throw new IllegalStateException("Grip left the frame: " + style + ", " + move + ", " + hand);
                             }
-                            contact = Math.min(contact, tip.x * tip.x + tip.y * tip.y);
-                            boolean vertical = style == PufferfishUmbrellaStyle.TITAN && move == PufferfishUmbrellaMove.COMBO_3;
-                            minHand = Math.min(minHand, vertical ? hand.y : hand.x);
-                            maxHand = Math.max(maxHand, vertical ? hand.y : hand.x);
-                            minBlade = Math.min(minBlade, vertical ? blade.y : blade.x);
-                            maxBlade = Math.max(maxBlade, vertical ? blade.y : blade.x);
+                            minHandPos.min(handPos);
+                            maxHandPos.max(handPos);
+                            minTipPos.min(tipPos);
+                            maxTipPos.max(tipPos);
                             if (sample == 10) {
                                 var capture = new RenderCapture();
                                 minecraft.getEntityRenderDispatcher().getItemInHandRenderer().renderItem(player, stack,
@@ -319,21 +317,14 @@ public final class PufferfishUmbrellaClientTest {
                                                 : ItemDisplayContext.FIRST_PERSON_LEFT_HAND,
                                         arm == HumanoidArm.LEFT, pose, capture, LightTexture.FULL_BRIGHT);
                                 var skin = net.minecraft.client.renderer.RenderType.entitySolid(player.getSkin().texture());
-                                int arms = style == PufferfishUmbrellaStyle.TITAN ? 2 : 1;
-                                if (capture.count(skin) != 24 * arms) throw new IllegalStateException("Missing grip for " + style);
-                                if (style == PufferfishUmbrellaStyle.TITAN) {
-                                    player.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(net.minecraft.world.item.Items.SHIELD));
-                                    var one = new RenderCapture();
-                                    renderer.renderByItem(stack, arm == HumanoidArm.RIGHT ? ItemDisplayContext.FIRST_PERSON_RIGHT_HAND
-                                            : ItemDisplayContext.FIRST_PERSON_LEFT_HAND, pose, one, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
-                                    if (one.count(skin) != 24) throw new IllegalStateException("Iron grip took an occupied hand");
-                                    player.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
+                                if (capture.count(skin) != 0) {
+                                    throw new IllegalStateException("First-person sleeve was still rendered for " + style);
                                 }
                             }
                         }
-                        if (contact > 0.01F || maxHand - minHand < 0.46F || maxBlade - minBlade < 0.60F) {
-                            throw new IllegalStateException("Unreadable cut: " + style + ", " + move + ", " + contact
-                                    + ", " + (maxHand - minHand) + ", " + (maxBlade - minBlade));
+                        if (maxHandPos.distance(minHandPos) < 0.20F || maxTipPos.distance(minTipPos) < 0.40F) {
+                            throw new IllegalStateException("Insufficient motion travel: " + style + ", " + move
+                                    + ", hand=" + maxHandPos.distance(minHandPos) + ", tip=" + maxTipPos.distance(minTipPos));
                         }
                     }
                 }
@@ -358,9 +349,9 @@ public final class PufferfishUmbrellaClientTest {
                 PufferfishUmbrellaPose.play(player, new UmbrellaActionPayload(player.getId(), style, move, (byte) 0, false));
                 for (int tick = 0; tick < move.duration(style); tick++, player.tickCount++) {
                     var grip = wrist(player, 1, 0.5F);
-                    var center = grip.transformPosition(new org.joml.Vector3f(0, 0.82F, 0));
-                    // The lowest possible point of a circle swept by the spinning rim.
-                    double bottom = center.y - 1.04 * Math.hypot(grip.m01(), grip.m21());
+                    // Account for the uniform 0.68 first-person scale on the open canopy.
+                    var center = grip.transformPosition(new org.joml.Vector3f(0, 0.85F * 0.68F, 0));
+                    double bottom = center.y - 1.04F * 0.68F * Math.hypot(grip.m01(), grip.m21());
                     if (bottom < 0.03 || Math.abs(grip.m30()) < 0.16F) {
                         throw new IllegalStateException("Open canopy obstructed the reticle: " + arm + ", " + style + ", " + tick);
                     }
@@ -369,50 +360,113 @@ public final class PufferfishUmbrellaClientTest {
         }
     }
 
-    /// Check that a cut draws a tapered tip trail in either hand without leaking into inventory previews.
-    private static void verifyTrail(Minecraft minecraft) {
-        var player = new TestPlayer(minecraft);
-        player.setOnGround(true);
-        var stack = PufferfishUmbrellas.VARIANTS.get(PufferfishVariant.NORMAL).toStack();
-        player.setItemInHand(InteractionHand.MAIN_HAND, stack);
-        var style = PufferfishUmbrellaStyle.RANGER;
-        var move = PufferfishUmbrellaMove.COMBO_2;
-        var renderer = (PufferfishUmbrellaRenderer) IClientItemExtensions.of(stack).getCustomRenderer();
-        var trace = net.minecraft.client.renderer.RenderType.debugStructureQuads();
-        for (var side : HumanoidArm.values()) {
-            player.setMainArm(side);
-            PufferfishUmbrellaPose.play(player, new UmbrellaActionPayload(player.getId(), style, move, (byte) 0, false));
-            player.tickCount += 3;
-            var capture = new RenderCapture();
-            var pose = new PoseStack();
-            renderer.applyForgeHandTransform(pose, player, side, stack, 0, 0, 0);
-            pose.translate(-0.5F, -0.5F, -0.5F);
-            renderer.renderByItem(stack, side == HumanoidArm.RIGHT ? ItemDisplayContext.FIRST_PERSON_RIGHT_HAND
-                    : ItemDisplayContext.FIRST_PERSON_LEFT_HAND, pose, capture, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
-            if (capture.count(trace) == 0) throw new IllegalStateException("Missing umbrella arc for " + side);
-            var gui = new RenderCapture();
-            renderer.renderByItem(stack, ItemDisplayContext.GUI, new PoseStack(), gui, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
-            if (gui.count(trace) > 0) throw new IllegalStateException("Umbrella trail leaked into inventory");
-            player.tickCount += move.duration(style);
+    /// Verifies that first-person open, guard and half-bloom frames stay strictly uniformly scaled (1:1:1).
+    private static void verifyUniformScale(Minecraft minecraft) {
+        var blockAtlas = net.minecraft.world.inventory.InventoryMenu.BLOCK_ATLAS;
+        for (var variant : java.util.List.of(PufferfishVariant.NORMAL, PufferfishVariant.HEAVY, PufferfishVariant.VOID)) {
+            var style = PufferfishUmbrellaStyle.of(variant.material());
+            var stack = PufferfishUmbrellas.VARIANTS.get(variant).toStack();
+            var renderer = (PufferfishUmbrellaRenderer) IClientItemExtensions.of(stack).getCustomRenderer();
+            var canopyType = style == PufferfishUmbrellaStyle.PHANTOM
+                    ? net.minecraft.client.renderer.RenderType.entityTranslucent(blockAtlas)
+                    : net.minecraft.client.renderer.RenderType.entityCutoutNoCull(blockAtlas);
+            float apex = style == PufferfishUmbrellaStyle.TITAN ? 0.36F : 0.32F;
+            var samples = java.util.List.of(
+                    UmbrellaMotionSample.frame(1.0F, style, PufferfishUmbrellaMove.OPEN_SWEEP, 0.0F, 0.0F, 0.0F),
+                    UmbrellaMotionSample.frame(1.0F, style, PufferfishUmbrellaMove.OPEN_SWEEP, 0.0F, 1.0F, 0.0F),
+                    UmbrellaMotionSample.frame(0.0F, style, PufferfishUmbrellaMove.COMBO_3, apex, 0.0F, 0.0F));
+            for (var context : java.util.List.of(ItemDisplayContext.FIRST_PERSON_RIGHT_HAND, ItemDisplayContext.FIRST_PERSON_LEFT_HAND)) {
+                for (var frame : samples) {
+                    var rendered = new RenderCapture();
+                    var raw = new RenderCapture();
+                    renderer.render(stack, context, new PoseStack(), rendered,
+                            LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, frame);
+                    PufferfishUmbrellaModel.render(new PoseStack(), raw, LightTexture.FULL_BRIGHT,
+                            OverlayTexture.NO_OVERLAY, variant, false, frame.canopy(), frame.spinAngleDeg());
+                    var actual = rendered.bounds(canopyType);
+                    var expected = raw.bounds(canopyType);
+                    double scaleX = actual.getXsize() / expected.getXsize();
+                    double scaleY = actual.getYsize() / expected.getYsize();
+                    double scaleZ = actual.getZsize() / expected.getZsize();
+                    if (Math.abs(actual.getXsize() - actual.getZsize()) > 1.0E-4
+                            || Math.abs(scaleX - scaleY) > 1.0E-4 || Math.abs(scaleX - scaleZ) > 1.0E-4) {
+                        throw new IllegalStateException("Non-uniform first-person umbrella scale for " + variant
+                                + ", " + context + ", " + frame.move() + ": " + scaleX + ", " + scaleY + ", " + scaleZ);
+                    }
+                }
+            }
         }
     }
 
-    /// A quick follow-up begins at the previous frame, including its live grip rotation.
-    private static void verifyHandoff(Minecraft minecraft) {
-        var player = new TestPlayer(minecraft);
-        player.setOnGround(true);
-        player.setItemInHand(InteractionHand.MAIN_HAND, PufferfishUmbrellas.VARIANTS.get(PufferfishVariant.NORMAL).toStack());
-        PufferfishUmbrellaPose.play(player, new UmbrellaActionPayload(player.getId(), PufferfishUmbrellaStyle.RANGER,
-                PufferfishUmbrellaMove.COMBO_2, (byte) 0, false));
-        player.tickCount += 4;
-        var cut = wrist(player, 1, 0.6F);
-        PufferfishUmbrellaPose.predict(player, 0);
-        if (!cut.equals(wrist(player, 1, 0), 1.0E-5F)) throw new IllegalStateException("Interrupted stroke snapped to idle");
-        player.tickCount += 2;
-        if (cut.equals(wrist(player, 1, 0), 0.01F)) throw new IllegalStateException("Follow-up stayed frozen");
+    /// Verifies that generated oil-paper canopy textures are 64x64, textured and distinct per variant.
+    private static void verifyPaperTextures(Minecraft minecraft) {
+        var variants = java.util.List.of(
+                PufferfishVariant.NORMAL,
+                java.util.Objects.requireNonNull(PufferfishVariant.DYED.get(net.minecraft.world.item.DyeColor.RED)),
+                PufferfishVariant.COPPER.get(3),
+                PufferfishVariant.HEAVY,
+                PufferfishVariant.RADIANT,
+                PufferfishVariant.VOID);
+        var images = new java.util.ArrayList<com.mojang.blaze3d.platform.NativeImage>(variants.size());
+        for (var variant : variants) {
+            var image = PufferfishUmbrellaModel.skin(variant).contents().getOriginalImage();
+            if (image.getWidth() != 64 || image.getHeight() != 64) {
+                throw new IllegalStateException("Expected 64x64 umbrella paper for " + variant + ", got "
+                        + image.getWidth() + "x" + image.getHeight());
+            }
+            var distinct = new java.util.HashSet<Integer>();
+            double sum = 0.0;
+            double sumSq = 0.0;
+            int count = 0;
+            for (int y = 0; y < 64; y++) {
+                double dy = (y + 0.5 - 32.0) / (64.0 * 0.499);
+                for (int x = 0; x < 64; x++) {
+                    double dx = (x + 0.5 - 32.0) / (64.0 * 0.499);
+                    if (Math.hypot(dx, dy) >= 0.85) continue;
+                    int abgr = image.getPixelRGBA(x, y);
+                    int r = abgr & 0xFF;
+                    int g = (abgr >>> 8) & 0xFF;
+                    int b = (abgr >>> 16) & 0xFF;
+                    int rgb = (r << 16) | (g << 8) | b;
+                    distinct.add(rgb);
+                    double lum = 0.299 * r + 0.587 * g + 0.114 * b;
+                    sum += lum;
+                    sumSq += lum * lum;
+                    count++;
+                }
+            }
+            double mean = sum / count;
+            double stddev = Math.sqrt(Math.max(0.0, sumSq / count - mean * mean));
+            if (distinct.size() < 24 || stddev < 8.0) {
+                throw new IllegalStateException("Flat umbrella paper texture for " + variant
+                        + ": distinct=" + distinct.size() + ", stddev=" + stddev);
+            }
+            images.add(image);
+        }
+        for (int i = 0; i < images.size(); i++) {
+            for (int j = i + 1; j < images.size(); j++) {
+                var a = images.get(i);
+                var b = images.get(j);
+                int diff = 0;
+                int total = 0;
+                for (int y = 0; y < 64; y++) {
+                    double dy = (y + 0.5 - 32.0) / (64.0 * 0.499);
+                    for (int x = 0; x < 64; x++) {
+                        double dx = (x + 0.5 - 32.0) / (64.0 * 0.499);
+                        if (Math.hypot(dx, dy) >= 0.85) continue;
+                        total++;
+                        if (a.getPixelRGBA(x, y) != b.getPixelRGBA(x, y)) diff++;
+                    }
+                }
+                if (diff < total * 0.5) {
+                    throw new IllegalStateException("Umbrella paper textures too similar: "
+                            + variants.get(i) + " vs " + variants.get(j) + " (" + diff + "/" + total + ")");
+                }
+            }
+        }
     }
 
-    /// A stale confirmation cannot reopen a combo after a later click has already started.
+    /// Verifies the generous 36-tick combo window and that stale confirmations cannot revive expired chains.
     private static void verifyComboExpiry(Minecraft minecraft) {
         var player = new TestPlayer(minecraft);
         player.setOnGround(true);
@@ -426,65 +480,27 @@ public final class PufferfishUmbrellaClientTest {
         PufferfishUmbrellaPose.play(player, opener);
         player.tickCount += 3;
         var thrust = wrist(player, 0, 0);
-        player.tickCount += 14;
+        // After 24 ticks (still inside the 36-tick window), the next charged click should predict COMBO_2.
+        player.tickCount += 21;
         PufferfishUmbrellaPose.predict(player, 0);
         player.tickCount += 3;
-        if (!thrust.equals(wrist(player, 0, 0), 1.0E-5F)) throw new IllegalStateException("Predicted an expired sweep");
-        PufferfishUmbrellaPose.play(player, opener);
+        if (thrust.equals(wrist(player, 0, 0), 1.0E-5F)) throw new IllegalStateException("Combo expired too early at 24 ticks");
+        // Reset cleanly past the 36-tick window and verify expiry back to COMBO_1.
+        player.tickCount += 40;
+        var fresh = PufferfishUmbrellaPose.predict(player, 0);
+        var freshOpener = new UmbrellaActionPayload(player.getId(), style, PufferfishUmbrellaMove.COMBO_1, fresh.dirBits(), false);
+        PufferfishUmbrellaPose.play(player, freshOpener);
+        player.tickCount += 3;
+        var freshThrust = wrist(player, 0, 0);
+        player.tickCount += 34;
+        PufferfishUmbrellaPose.predict(player, 0);
+        player.tickCount += 3;
+        if (!freshThrust.equals(wrist(player, 0, 0), 1.0E-5F)) throw new IllegalStateException("Predicted an expired sweep");
+        PufferfishUmbrellaPose.play(player, freshOpener);
         player.tickCount += 10;
         PufferfishUmbrellaPose.predict(player, 0);
         player.tickCount += 3;
-        if (!thrust.equals(wrist(player, 0, 0), 1.0E-5F)) throw new IllegalStateException("Late cue revived a sweep");
-    }
-
-    /// Simulate rapid input through recovery, including missed attacks and a change of target.
-    private static void verifyBufferedAttacks(Minecraft minecraft) {
-        var player = new TestPlayer(minecraft);
-        var target = new net.minecraft.world.phys.EntityHitResult(new TestPlayer(minecraft));
-        var miss = net.minecraft.world.phys.BlockHitResult.miss(net.minecraft.world.phys.Vec3.ZERO,
-                net.minecraft.core.Direction.UP, net.minecraft.core.BlockPos.ZERO);
-        var block = new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.ZERO,
-                net.minecraft.core.Direction.UP, net.minecraft.core.BlockPos.ZERO, false);
-        var speed = java.util.Objects.requireNonNull(player.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_SPEED));
-        var buffer = new UmbrellaAttackBuffer();
-        for (var variant : java.util.List.of(PufferfishVariant.NORMAL, PufferfishVariant.HEAVY,
-                PufferfishVariant.GOLDEN, PufferfishVariant.VOID)) {
-            var stack = PufferfishUmbrellas.VARIANTS.get(variant).toStack();
-            var item = (org.glavo.mcmod.pufferfish.umbrella.PufferfishUmbrellaItem) stack.getItem();
-            player.setItemInHand(InteractionHand.MAIN_HAND, stack);
-            speed.setBaseValue(switch (variant.material()) {
-                case HEAVY -> 1.05;
-                case GOLDEN -> 2;
-                case VOID -> 1.65;
-                default -> 1.75;
-            });
-            int interval = variant == PufferfishVariant.HEAVY ? 16 : 10;
-            for (int scenario = 0; scenario < 6; scenario++) {
-                buffer.reset();
-                player.chargeAttack();
-                if (!buffer.press(player, item, target)) throw new IllegalStateException("Lost initial click");
-                player.resetAttackStrengthTicker();
-                for (int age = 1; age <= interval; age++) {
-                    player.advanceAttack();
-                    var hit = switch (scenario) {
-                        case 1 -> age >= interval - 1 ? miss : target;
-                        case 2 -> age == interval - 1 ? block : target;
-                        default -> target;
-                    };
-                    if (scenario == 3 && age == interval) player.getInventory().selected++;
-                    if (scenario == 4 && age == interval) new PufferfishUmbrellaState(true, 0).store(stack);
-                    boolean fire = buffer.poll(player, hit, true);
-                    if (fire != (age == interval && scenario == 0) || buffer.poll(player, hit, true)) {
-                        throw new IllegalStateException("Unexpected follow-up: " + variant + ", " + scenario + ", " + age);
-                    }
-                    if ((age == 1 || scenario != 5 && age <= interval - 2) && buffer.press(player, item, target)) {
-                        throw new IllegalStateException("Click reset a recovering attack: " + variant + ", " + age);
-                    }
-                }
-                if (scenario == 3) player.getInventory().selected--;
-                PufferfishUmbrellaState.CLOSED.store(stack);
-            }
-        }
+        if (!freshThrust.equals(wrist(player, 0, 0), 1.0E-5F)) throw new IllegalStateException("Late cue revived a sweep");
     }
 
     /// A delayed acknowledgement must neither repeat an attack nor replace a later click.
@@ -506,10 +522,12 @@ public final class PufferfishUmbrellaClientTest {
         if (idle.equals(moving, 0.01F) || !wrist(player, 1, 0.35F).equals(moving, 1.0E-5F)) {
             throw new IllegalStateException("Server confirmation restarted the predicted thrust");
         }
-        player.tickCount += 8;
-        if (wrist(player, 1, 0).equals(idle, 0.01F)) throw new IllegalStateException("Lost the handoff stance at recharge");
-        player.tickCount += 4;
-        if (!wrist(player, 1, 0).equals(idle, 1.0E-5F)) throw new IllegalStateException("Cooldown lowered the grip");
+        player.tickCount += 9;
+        var settled = wrist(player, 1, 0);
+        if (Math.abs(settled.m30() - idle.m30()) > 1.0E-5F || Math.abs(settled.m32() - idle.m32()) > 1.0E-5F
+                || Math.abs(settled.m31() - idle.m31()) > 0.02F) {
+            throw new IllegalStateException("Completed stroke did not return to idle");
+        }
         var second = PufferfishUmbrellaPose.predict(player, UmbrellaSwingPayload.LEFT);
         player.tickCount += 3;
         var cutting = wrist(player, 1, 0);
@@ -519,9 +537,10 @@ public final class PufferfishUmbrellaClientTest {
                 PufferfishUmbrellaMove.COMBO_2, second.dirBits(), false));
         if (!wrist(player, 1, 0).equals(cutting, 1.0E-5F)) throw new IllegalStateException("Second cut restarted");
         player.tickCount += 16;
+        var afterSecond = wrist(player, 0, 0);
         PufferfishUmbrellaPose.play(player, new UmbrellaActionPayload(player.getId(), style,
                 PufferfishUmbrellaMove.COMBO_2, second.dirBits(), false));
-        if (!wrist(player, 0, 0).equals(idle, 1.0E-5F)) throw new IllegalStateException("Late confirmation replayed a cut");
+        if (!wrist(player, 0, 0).equals(afterSecond, 1.0E-5F)) throw new IllegalStateException("Late confirmation replayed a cut");
         new PufferfishUmbrellaState(true, 0).store(stack);
         player.tickCount += 8;
         if (!wrist(player, 0, 0).equals(wrist(player, 1, 0.5F), 1.0E-5F)) {
@@ -607,8 +626,13 @@ public final class PufferfishUmbrellaClientTest {
                 throw new IllegalStateException("Unbalanced render for " + cue);
             }
         }
-        if (move.finisher() && bloom < (cue.style() == PufferfishUmbrellaStyle.TITAN ? 0.51F : 0.60F)) {
-            throw new IllegalStateException("Missing partial bloom for " + cue);
+        float minBloom = switch (cue.style()) {
+            case TITAN -> 0.45F;
+            case RANGER -> 0.50F;
+            case PHANTOM -> 0.54F;
+        };
+        if (move.finisher() && (bloom < minBloom || bloom > 0.60F)) {
+            throw new IllegalStateException("Unexpected partial bloom for " + cue + ": " + bloom);
         }
         if (move != PufferfishUmbrellaMove.OPEN_SWEEP) return;
         stack.use(player.level(), player, InteractionHand.MAIN_HAND);

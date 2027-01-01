@@ -5,6 +5,7 @@ package org.glavo.mcmod.pufferfish.umbrella;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.FluidTags;
@@ -42,7 +43,7 @@ final class PufferfishUmbrellaFootwork {
             if (heavy) return;
             chain.vaults++;
             var velocity = player.getDeltaMovement();
-            player.setDeltaMovement(velocity.x, Math.max(velocity.y, 0.34), velocity.z);
+            player.setDeltaMovement(velocity.x, Math.max(velocity.y, 0.40), velocity.z);
             player.resetFallDistance();
             player.hurtMarked = true;
             return;
@@ -60,7 +61,7 @@ final class PufferfishUmbrellaFootwork {
             chain.nextLunge = now + value(LUNGE_COOLDOWN);
             step(level, player, forward, 0.28, 0);
         } else if (move == COMBO_2 && !heavy && x != 0) {
-            step(level, player, side, 0.26, 0);
+            step(level, player, side, 0.34, 0);
         } else if (move == OPEN_SWEEP && !heavy && z < 0) {
             step(level, player, forward, -0.2, 0);
         } else if (move == COMBO_3 && now >= chain.nextStep && (x != 0 || z != 0)) {
@@ -68,24 +69,41 @@ final class PufferfishUmbrellaFootwork {
             chain.nextStep = now + 18;
             if (heavy) step(level, player, forward, 0.24, 0);
             else if (shadow) VoidPufferfishBehavior.umbrellaStep(level, player, forward.scale(z).add(side).normalize());
-            else if (z != 0) step(level, player, forward, z < 0 ? -0.38 : 0.34, z < 0 ? 0.14 : 0);
-            else step(level, player, side, 0.34, 0);
+            else if (z != 0) {
+                if (step(level, player, forward, z < 0 ? -0.42 : 0.34, z < 0 ? 0.16 : 0) && z < 0) {
+                    footRing(level, player);
+                }
+            } else step(level, player, side, 0.34, 0);
         }
     }
 
-    /// Check the whole approach and both landing samples before applying any impulse.
-    private static void step(ServerLevel level, Player player, Vec3 direction, double speed, double lift) {
+    /// Emits a light cloud ring beneath the wielder when back-stepping after a finisher.
+    private static void footRing(ServerLevel level, Player player) {
+        var center = player.position().add(0, 0.12, 0);
+        for (int i = 0; i < 12; i++) {
+            double angle = 2.0 * Math.PI * i / 12.0;
+            double cos = Math.cos(angle);
+            double sin = Math.sin(angle);
+            level.sendParticles(ParticleTypes.CLOUD, center.x + cos * 0.65, center.y, center.z + sin * 0.65,
+                    0, cos * 0.04, 0.0, sin * 0.04, 1.0);
+        }
+    }
+
+    /// Checks solid block clearance and landing support so targets ahead never block a forward step.
+    private static boolean step(ServerLevel level, Player player, Vec3 direction, double speed, double lift) {
         double scale = value(FOOTWORK);
-        if (scale <= 0) return;
+        if (scale <= 0) return false;
         var unit = speed < 0 ? direction.reverse() : direction;
         double distance = Math.max(1.8, 1.8 * scale);
         var path = player.getBoundingBox().expandTowards(unit.scale(distance)).expandTowards(0, lift, 0);
-        if (!level.getWorldBorder().isWithinBounds(path) || !level.noCollision(player, path)
+        if (!level.getWorldBorder().isWithinBounds(path)
+                || level.getBlockCollisions(player, path).iterator().hasNext()
                 || !supported(level, player.position().add(unit))
                 || !supported(level, player.position().add(unit.scale(1.8)))
-                || distance > 1.8 && !supported(level, player.position().add(unit.scale(distance)))) return;
+                || distance > 1.8 && !supported(level, player.position().add(unit.scale(distance)))) return false;
         player.push(direction.x * speed * scale, lift, direction.z * speed * scale);
         player.hurtMarked = true;
+        return true;
     }
 
     /// Solid support or water must occur within three blocks, before lava or a damaging floor.

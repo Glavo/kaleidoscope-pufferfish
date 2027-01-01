@@ -34,6 +34,16 @@ public final class RenderCapture implements MultiBufferSource {
         return vertices == null ? 0 : vertices.count;
     }
 
+    /// Returns the axis-aligned bounds of vertices emitted for a specific render type.
+    public net.minecraft.world.phys.AABB bounds(RenderType type) {
+        var vertices = buffers.get(type);
+        if (vertices == null || vertices.count == 0) {
+            throw new IllegalStateException("No geometry emitted for " + type);
+        }
+        return new net.minecraft.world.phys.AABB(
+                vertices.minX, vertices.minY, vertices.minZ, vertices.maxX, vertices.maxY, vertices.maxZ);
+    }
+
     private final class Vertices implements VertexConsumer {
         private final RenderType type;
         private int count;

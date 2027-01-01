@@ -95,8 +95,14 @@ public final class PufferfishSpriteSource implements SpriteSource {
             addSkin(manager, output, variant.skinName(), variant.color());
             var paper = PufferfishUmbrellaPaper.id(variant);
             var replacement = manager.getResource(TEXTURE_ID_CONVERTER.idToFile(paper));
-            if (replacement.isPresent()) output.add(paper, replacement.get());
-            else output.add(paper, loader -> PufferfishUmbrellaPaper.create(variant));
+            if (replacement.isPresent()) {
+                output.add(paper, replacement.get());
+            } else {
+                var source = ResourceLocation.withDefaultNamespace("entity/fish/pufferfish");
+                manager.getResource(TEXTURE_ID_CONVERTER.idToFile(source)).ifPresent(resource ->
+                        output.add(paper, loader -> loader.loadSprite(paper, resource, (name, size, image, metadata) ->
+                                PufferfishUmbrellaPaper.create(name, size, image, metadata, variant))));
+            }
             if (variant.material() != PufferfishMaterial.NORMAL && !variant.waxed()) {
                 addItem(manager, output, variant.fishName(),
                         variant.material() == PufferfishMaterial.NETHERITE ? PufferfishTextures.NETHERITE_COLOR : 0);

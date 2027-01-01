@@ -3,7 +3,6 @@
 
 package org.glavo.mcmod.pufferfish.umbrella;
 
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
 import org.glavo.mcmod.pufferfish.PufferfishMaterial;
 import org.jetbrains.annotations.NotNullByDefault;
@@ -61,10 +60,8 @@ public enum PufferfishUmbrellaStyle {
         return this == TITAN ? 20 : 16;
     }
 
-    /// Last tick to follow up, measured from the previous cut and including attack recovery.
+    /// Last tick to follow up, measured from the previous cut.
     public int comboWindow(Player player) {
-        int recovery = Mth.ceil(PufferfishUmbrellaMove.COMBO_CHARGE * player.getCurrentItemAttackStrengthDelay() - 0.5F);
-        int limit = value(this == TITAN ? HEAVY_COMBO_WINDOW : COMBO_WINDOW);
-        return Math.min(limit, Mth.clamp(recovery, 1, limit) + value(COMBO_GRACE));
+        return value(this == TITAN ? HEAVY_COMBO_WINDOW : COMBO_WINDOW);
     }
 }

@@ -12,157 +12,151 @@ import org.joml.Quaternionf;
 
 import static org.glavo.mcmod.pufferfish.umbrella.PufferfishUmbrellaStyle.*;
 
-/// Camera-space hand position and shaft bearing. Positive yaw points across the body.
+/// Camera-space hand position and shaft orientation. Positive yaw points across the body.
 @NotNullByDefault
-record UmbrellaGrip(float x, float y, float depth, float yaw, float elevation) {
+record UmbrellaGrip(float x, float y, float depth, float yaw, float elevation, float roll) {
     /// Relaxed, tip-up bamboo guard.
-    private static final UmbrellaGrip LIGHT = new UmbrellaGrip(0.50F, -0.35F, 0.69F, 4, 45);
-    /// A low, braced grip with the iron head outside the sight line.
-    private static final UmbrellaGrip HEAVY = new UmbrellaGrip(0.47F, -0.38F, 0.74F, 7, 39);
-    /// The crystal blade starts high and close to the outside shoulder.
-    private static final UmbrellaGrip CRYSTAL = new UmbrellaGrip(0.52F, -0.32F, 0.68F, -6, 51);
+    private static final UmbrellaGrip LIGHT = new UmbrellaGrip(0.48F, -0.34F, 0.72F, 4F, 44F, 0F);
+    /// Low, steady iron stance outside the center sight line.
+    private static final UmbrellaGrip HEAVY = new UmbrellaGrip(0.48F, -0.38F, 0.75F, 6F, 38F, 0F);
+    /// High, airy crystal stance near the outside shoulder.
+    private static final UmbrellaGrip CRYSTAL = new UmbrellaGrip(0.50F, -0.31F, 0.70F, -4F, 48F, 0F);
+    /// Open canopy resting above and to the outside of the crosshair.
+    private static final UmbrellaGrip OPEN_IDLE = new UmbrellaGrip(0.50F, -0.16F, 0.62F, -6F, 88F, 0F);
 
-    /// Perspective foreshortens a thrust, so the wrist travels across the view as it extends.
-    static UmbrellaGrip folded(UmbrellaMotionSample.Stroke stroke, PufferfishUmbrellaStyle style, PufferfishUmbrellaMove move) {
+    /// Samples a restrained, readable folded-weapon path using two-stage asymmetric easing.
+    static UmbrellaGrip folded(float t, PufferfishUmbrellaStyle style, PufferfishUmbrellaMove move) {
         var rest = switch (style) {
             case RANGER -> LIGHT;
             case TITAN -> HEAVY;
             case PHANTOM -> CRYSTAL;
         };
-        if (stroke.t() <= 0 || stroke.t() >= 1) return rest;
+        if (t <= 0 || t >= 1) return rest;
         if (move == PufferfishUmbrellaMove.LIGHT_POKE) {
-            return rest.path(stroke, new UmbrellaGrip(0.57F, -0.31F, 0.63F, -19, 27),
-                    new UmbrellaGrip(0.36F, -0.36F, 0.88F, 18, 17),
-                    new UmbrellaGrip(0.12F, -0.32F, 0.91F, 34, 28), rest);
+            return thrust(rest, new UmbrellaGrip(0.34F, -0.34F, 0.92F, 12F, 24F, 0F), t, 0.30F, 0.38F);
         }
         return switch (style) {
-            case RANGER -> ranger(stroke, move);
-            case TITAN -> titan(stroke, move);
-            case PHANTOM -> phantom(stroke, move);
+            case RANGER -> ranger(t, move);
+            case TITAN -> titan(t, move);
+            case PHANTOM -> phantom(t, move);
         };
     }
 
-    /// Draw back, drive the point through the sight, then lift across the body into a reverse thrust.
-    private static UmbrellaGrip ranger(UmbrellaMotionSample.Stroke stroke, PufferfishUmbrellaMove move) {
+    /// Straight point, single diagonal willow sweep, and poised half-bloom thrust.
+    private static UmbrellaGrip ranger(float t, PufferfishUmbrellaMove move) {
         return switch (move) {
-            case COMBO_1 -> LIGHT.path(stroke,
-                    new UmbrellaGrip(0.56F, -0.31F, 0.55F, -28, 33),
-                    new UmbrellaGrip(0.40F, -0.39F, 1.00F, 20, 19),
-                    new UmbrellaGrip(-0.03F, -0.28F, 1.12F, 33, 31),
-                    new UmbrellaGrip(0.39F, -0.36F, 0.77F, -24, 15));
-            case COMBO_2, AIR_VAULT -> LIGHT.path(stroke,
-                    new UmbrellaGrip(0.52F, -0.32F, 0.63F, -55, 4),
-                    new UmbrellaGrip(0.35F, -0.36F, 0.85F, 17, 17),
-                    new UmbrellaGrip(-0.31F, -0.14F, 0.77F, 54, 35),
-                    new UmbrellaGrip(-0.19F, -0.27F, 0.74F, 36, 54));
-            case COMBO_3, RIPOSTE -> LIGHT.path(stroke,
-                    new UmbrellaGrip(-0.32F, -0.19F, 0.67F, 43, 41),
-                    new UmbrellaGrip(-0.40F, -0.39F, 1.02F, -20, 19),
-                    new UmbrellaGrip(0.44F, -0.34F, 1.00F, -26, 4),
-                    new UmbrellaGrip(0.55F, -0.31F, 0.68F, -37, 33));
+            case COMBO_1 -> {
+                var base = thrust(LIGHT, new UmbrellaGrip(0.20F, -0.32F, 1.06F, 12F, 18F, 0F), t, 0.30F, 0.38F);
+                float flick = 8F * UmbrellaMotionSample.ease(t, 0.22F, 0.38F) * (1 - UmbrellaMotionSample.settle(t, 0.38F));
+                yield new UmbrellaGrip(base.x, base.y, base.depth, base.yaw, base.elevation + flick, base.roll);
+            }
+            case COMBO_2 -> arc(LIGHT,
+                    new UmbrellaGrip(0.54F, -0.38F, 0.70F, -26F, 26F, 48F),
+                    new UmbrellaGrip(-0.14F, -0.20F, 0.84F, 34F, 34F, 48F),
+                    t, 0.10F, 0.38F, 0.46F);
+            case COMBO_3, RIPOSTE -> thrust(LIGHT,
+                    new UmbrellaGrip(0.20F, -0.28F, 1.04F, 10F, 14F, 0F), t, 0.30F, 0.42F);
+            case AIR_VAULT -> arc(LIGHT,
+                    new UmbrellaGrip(0.48F, -0.40F, 0.72F, -18F, 18F, 36F),
+                    new UmbrellaGrip(0.04F, -0.14F, 0.88F, 24F, 52F, 24F),
+                    t, 0.10F, 0.36F, 0.44F);
             default -> LIGHT;
         };
     }
 
-    /// Ram with the haft, swing the head down from the far shoulder, then hammer straight down.
-    private static UmbrellaGrip titan(UmbrellaMotionSample.Stroke stroke, PufferfishUmbrellaMove move) {
+    /// Grounded push, weighty descending cleave, and poised overhead press.
+    private static UmbrellaGrip titan(float t, PufferfishUmbrellaMove move) {
         return switch (move) {
-            case COMBO_1 -> HEAVY.path(stroke,
-                    new UmbrellaGrip(0.52F, -0.31F, 0.56F, 24, 3),
-                    new UmbrellaGrip(0.34F, -0.40F, 1.00F, 16, 18),
-                    new UmbrellaGrip(-0.09F, -0.28F, 1.01F, 52, 26),
-                    new UmbrellaGrip(-0.09F, -0.29F, 0.75F, 37, 37));
-            case COMBO_2 -> HEAVY.path(stroke,
-                    new UmbrellaGrip(-0.22F, -0.11F, 0.71F, 55, 32),
-                    new UmbrellaGrip(-0.33F, -0.31F, 0.95F, -15, 14),
-                    new UmbrellaGrip(0.46F, -0.32F, 0.77F, -55, -6),
-                    new UmbrellaGrip(0.56F, -0.34F, 0.69F, -33, 10));
-            case COMBO_3, RIPOSTE, AIR_VAULT -> HEAVY.path(stroke,
-                    new UmbrellaGrip(0.46F, 0.05F, 0.72F, 34, 43),
-                    new UmbrellaGrip(0.21F, -0.38F, 0.94F, 10, 17),
-                    new UmbrellaGrip(0.08F, -0.41F, 1.02F, 0, -24),
-                    new UmbrellaGrip(0.32F, -0.38F, 0.89F, -8, -9));
+            case COMBO_1 -> thrust(HEAVY,
+                    new UmbrellaGrip(0.24F, -0.42F, 1.02F, 14F, 14F, 0F), t, 0.34F, 0.44F);
+            case COMBO_2 -> arc(HEAVY,
+                    new UmbrellaGrip(-0.08F, -0.16F, 0.76F, 28F, 42F, -38F),
+                    new UmbrellaGrip(0.48F, -0.42F, 0.86F, -24F, 12F, 26F),
+                    t, 0.16F, 0.42F, 0.52F);
+            case COMBO_3, RIPOSTE, AIR_VAULT -> arc(HEAVY,
+                    new UmbrellaGrip(0.36F, -0.12F, 0.72F, 8F, 54F, 0F),
+                    new UmbrellaGrip(0.22F, -0.44F, 1.02F, 10F, 6F, 0F),
+                    t, 0.16F, 0.38F, 0.50F);
             default -> HEAVY;
         };
     }
 
-    /// Cross two fast diagonal slashes, circle out and thread the point between them.
-    private static UmbrellaGrip phantom(UmbrellaMotionSample.Stroke stroke, PufferfishUmbrellaMove move) {
+    /// Crisp opposing diagonal cuts followed by an ethereal spinning pierce.
+    private static UmbrellaGrip phantom(float t, PufferfishUmbrellaMove move) {
         return switch (move) {
-            case COMBO_1 -> CRYSTAL.path(stroke,
-                    new UmbrellaGrip(0.49F, -0.07F, 0.59F, -41, 38),
-                    new UmbrellaGrip(0.38F, -0.30F, 0.80F, 18, 14),
-                    new UmbrellaGrip(-0.33F, -0.29F, 0.73F, 56, -8),
-                    new UmbrellaGrip(-0.23F, -0.34F, 0.68F, 42, 16));
-            case COMBO_2, AIR_VAULT -> CRYSTAL.path(stroke,
-                    new UmbrellaGrip(-0.34F, -0.29F, 0.68F, 58, -9),
-                    new UmbrellaGrip(-0.36F, -0.35F, 0.86F, -17, 16),
-                    new UmbrellaGrip(0.49F, -0.08F, 0.66F, -48, 41),
-                    new UmbrellaGrip(0.48F, -0.24F, 0.61F, -31, 62));
-            case COMBO_3, RIPOSTE -> CRYSTAL.path(stroke,
-                    new UmbrellaGrip(0.52F, -0.11F, 0.61F, -42, 49),
-                    new UmbrellaGrip(0.42F, -0.40F, 1.02F, 21, 19),
-                    new UmbrellaGrip(-0.45F, -0.27F, 0.88F, 37, 26),
-                    new UmbrellaGrip(0.06F, -0.35F, 0.69F, -18, -10));
+            case COMBO_1 -> arc(CRYSTAL,
+                    new UmbrellaGrip(0.52F, -0.18F, 0.68F, -24F, 48F, -34F),
+                    new UmbrellaGrip(-0.06F, -0.34F, 0.94F, 26F, 16F, 34F),
+                    t, 0.10F, 0.36F, 0.44F);
+            case COMBO_2 -> arc(CRYSTAL,
+                    new UmbrellaGrip(-0.08F, -0.36F, 0.74F, 28F, 14F, 38F),
+                    new UmbrellaGrip(0.48F, -0.16F, 0.84F, -26F, 46F, -32F),
+                    t, 0.10F, 0.38F, 0.46F);
+            case COMBO_3, RIPOSTE -> thrust(CRYSTAL,
+                    new UmbrellaGrip(0.18F, -0.26F, 1.06F, 10F, 16F, 0F), t, 0.30F, 0.42F);
+            case AIR_VAULT -> arc(CRYSTAL,
+                    new UmbrellaGrip(-0.04F, -0.36F, 0.74F, 22F, 16F, 32F),
+                    new UmbrellaGrip(0.44F, -0.14F, 0.86F, -22F, 50F, -24F),
+                    t, 0.10F, 0.36F, 0.44F);
             default -> CRYSTAL;
         };
     }
 
-    /// Use the same contact and follow-through times as the animated shoulders.
-    private UmbrellaGrip path(UmbrellaMotionSample.Stroke stroke, UmbrellaGrip draw, UmbrellaGrip hit,
-                              UmbrellaGrip follow, UmbrellaGrip back) {
-        return new UmbrellaGrip(x + stroke.path(draw.x - x, hit.x - x, follow.x - x, back.x - x),
-                y + stroke.path(draw.y - y, hit.y - y, follow.y - y, back.y - y),
-                depth + stroke.path(draw.depth - depth, hit.depth - depth, follow.depth - depth, back.depth - depth),
-                yaw + stroke.path(draw.yaw - yaw, hit.yaw - yaw, follow.yaw - yaw, back.yaw - yaw),
-                elevation + stroke.path(draw.elevation - elevation, hit.elevation - elevation,
-                        follow.elevation - elevation, back.elevation - elevation));
+    /// Drives straight outward quickly, pauses briefly at the apex, then glides back to rest.
+    private static UmbrellaGrip thrust(UmbrellaGrip rest, UmbrellaGrip target, float t, float peak, float holdEnd) {
+        return rest.blend(target, UmbrellaMotionSample.holdBack(t, peak, holdEnd));
     }
 
-    /// Interpolate from the previous hand position when an action is interrupted.
+    /// Moves smoothly to poise, cuts decisively to the far end, pauses, and settles back to rest.
+    private static UmbrellaGrip arc(UmbrellaGrip rest, UmbrellaGrip start, UmbrellaGrip end,
+                                    float t, float poiseEnd, float strikeEnd, float holdEnd) {
+        if (t <= 0 || t >= 1) return rest;
+        if (t < poiseEnd) return rest.blend(start, UmbrellaMotionSample.easeSine(t / poiseEnd));
+        if (t < strikeEnd) return start.blend(end, UmbrellaMotionSample.easeOutCubic((t - poiseEnd) / (strikeEnd - poiseEnd)));
+        if (t <= holdEnd) return end;
+        return end.blend(rest, UmbrellaMotionSample.easeSine((t - holdEnd) / (1 - holdEnd)));
+    }
+
+    /// Linearly blends every hand coordinate and shaft angle.
     UmbrellaGrip blend(UmbrellaGrip to, float weight) {
         return new UmbrellaGrip(Mth.lerp(weight, x, to.x), Mth.lerp(weight, y, to.y),
-                Mth.lerp(weight, depth, to.depth), Mth.lerp(weight, yaw, to.yaw), Mth.lerp(weight, elevation, to.elevation));
+                Mth.lerp(weight, depth, to.depth), Mth.lerp(weight, yaw, to.yaw),
+                Mth.lerp(weight, elevation, to.elevation), Mth.lerp(weight, roll, to.roll));
     }
 
-    /// Hold the end of the flourish on the side where the next stroke begins.
-    UmbrellaGrip carry(PufferfishUmbrellaStyle style, boolean first, float weight) {
-        var next = switch (style) {
-            case RANGER -> first ? new UmbrellaGrip(0.47F, -0.32F, 0.68F, -31, 12)
-                    : new UmbrellaGrip(-0.21F, -0.26F, 0.71F, 38, 48);
-            case TITAN -> first ? new UmbrellaGrip(-0.11F, -0.25F, 0.74F, 39, 34)
-                    : new UmbrellaGrip(0.50F, -0.32F, 0.73F, -28, 18);
-            case PHANTOM -> first ? new UmbrellaGrip(-0.26F, -0.31F, 0.72F, 42, 8)
-                    : new UmbrellaGrip(0.48F, -0.17F, 0.65F, -29, 51);
-        };
-        return blend(next, weight);
-    }
-
-    /// Tilt a raised rim toward the opponent but keep the center of the view clear.
+    /// Places open and spinning canopies to the outside so the center sight line stays clear.
     static UmbrellaGrip view(UmbrellaMotionSample frame) {
         var grip = frame.grip();
         boolean heavy = frame.style() == TITAN;
         if (frame.open() > 0) {
-            float cut = frame.strike();
-            float arc = frame.sweep();
-            float tilt = heavy ? 19 : 13;
-            grip = grip.blend(new UmbrellaGrip(0.45F - 0.045F * frame.reach() + 0.24F * arc,
-                    -0.24F + 0.065F * frame.lift(), 0.58F + (heavy ? 0.49F : 0.28F) * frame.reach(),
-                    -57 * arc, 88 - tilt * cut), frame.open());
+            var openGrip = OPEN_IDLE;
+            float t = frame.swingProgress();
+            if (frame.move() == PufferfishUmbrellaMove.OPEN_SWEEP && t > 0 && t < 1) {
+                openGrip = arc(OPEN_IDLE,
+                        new UmbrellaGrip(0.54F, -0.16F, 0.64F, -15F, 84F, 0F),
+                        new UmbrellaGrip(0.34F, -0.14F, heavy ? 0.84F : 0.80F,
+                                heavy ? 22F : 28F, heavy ? 76F : 78F, 0F),
+                        t, 0.10F, heavy ? 0.40F : 0.36F, heavy ? 0.50F : 0.44F);
+            } else if (frame.move() == PufferfishUmbrellaMove.LIGHT_POKE && t > 0 && t < 1) {
+                openGrip = thrust(OPEN_IDLE, new UmbrellaGrip(0.44F, -0.16F, 0.72F, 6F, 82F, 0F), t, 0.30F, 0.38F);
+            }
+            grip = grip.blend(openGrip, frame.open());
         }
         if (frame.guard() > 0) {
-            grip = grip.blend(new UmbrellaGrip(heavy ? 0.46F : 0.52F, heavy ? -0.36F : -0.26F,
-                    0.76F, -17, heavy ? 8 : 18), frame.guard());
+            // Angle the shaft outward so the uniformly scaled spinning circle sits clear of the reticle.
+            grip = grip.blend(new UmbrellaGrip(0.44F, heavy ? -0.28F : -0.24F, 0.80F,
+                    heavy ? -26F : -28F, heavy ? 16F : 22F, 0F), frame.guard());
         }
         return grip;
     }
 
-    /// Mirror the bearing, leaving the player's view direction untouched.
+    /// Mirrors yaw and roll across hands while preserving shaft elevation and forward direction.
     Quaternionf rotation(float side) {
-        return new Quaternionf().rotationYXZ(side * yaw * Mth.DEG_TO_RAD, (elevation - 90) * Mth.DEG_TO_RAD, 0);
+        return new Quaternionf().rotationYXZ(side * yaw * Mth.DEG_TO_RAD,
+                (elevation - 90) * Mth.DEG_TO_RAD, side * roll * Mth.DEG_TO_RAD);
     }
 
-    /// Place the handle in the palm for both the solid model and historical trail samples.
+    /// Places the grip in the first-person hand transform.
     void apply(PoseStack pose, float side, float lower, float breath) {
         pose.translate(side * x, y - lower + breath, -depth);
         pose.mulPose(rotation(side));

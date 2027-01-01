@@ -12,22 +12,22 @@ public enum PufferfishUmbrellaMove {
     /// A quick jab that preserves combo progress.
     LIGHT_POKE(6, 7, 1, 1),
     /// Opening thrust, shield-breaking push or diagonal cut.
-    COMBO_1(10, 16, 1, 1),
+    COMBO_1(11, 15, 1, 1),
     /// Rising cut, descending heavy sweep or reverse cut.
-    COMBO_2(11, 17, 1, 1.05F),
+    COMBO_2(12, 16, 1, 1.05F),
     /// Spinning pierce or crushing impact.
-    COMBO_3(12, 19, 1.15F, 1.25F),
+    COMBO_3(14, 18, 1.15F, 1.25F),
     /// Damage is already reduced by the open stance attribute.
-    OPEN_SWEEP(11, 17, 1, 1),
+    OPEN_SWEEP(12, 16, 1, 1),
     /// Aerial counter or a heavy downward smash with its own vanilla bonus.
-    AIR_VAULT(10, 16, 1.05F, 1),
+    AIR_VAULT(11, 15, 1.05F, 1),
     /// A charged counterattack that consumes wind.
-    RIPOSTE(12, 19, 1.30F, 1.35F),
+    RIPOSTE(14, 18, 1.30F, 1.35F),
     /// A brief wind ring with no weapon swing.
     WIND_READY(1, 1, 1, 1);
 
     /// Minimum attack charge shared by strike selection and combo expiry.
-    static final float COMBO_CHARGE = 0.85F;
+    static final float COMBO_CHARGE = 0.80F;
 
     /// Light and phantom animation length.
     private final int ticks;
