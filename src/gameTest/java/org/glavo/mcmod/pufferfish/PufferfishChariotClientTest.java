@@ -14,10 +14,12 @@ import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import org.glavo.mcmod.pufferfish.client.PufferfishChariotRenderer;
+import org.glavo.mcmod.pufferfish.client.PufferfishTextures;
 import org.glavo.mcmod.pufferfish.entity.PufferfishChariot;
 import org.glavo.mcmod.pufferfish.test.ClientTestLevel;
 import org.glavo.mcmod.pufferfish.test.RenderCapture;
 import org.jetbrains.annotations.NotNullByDefault;
+import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 
@@ -37,7 +39,7 @@ public final class PufferfishChariotClientTest {
         }
 
         var level = ClientTestLevel.level(minecraft);
-        var chariot = PufferfishChariots.ENTITY.get().create(level);
+        @Nullable var chariot = PufferfishChariots.ENTITY.get().create(level);
         if (chariot == null) throw new IllegalStateException("Failed to create client chariot entity");
         var renderer = minecraft.getEntityRenderDispatcher().getRenderer(chariot);
         if (!(renderer instanceof PufferfishChariotRenderer chariotRenderer)) {
@@ -69,9 +71,17 @@ public final class PufferfishChariotClientTest {
         chariot.setWheel(PufferfishChariot.REAR_RIGHT, bigWheel);
 
         var mixedCapture = renderAndVerifyPose(chariotRenderer, chariot);
-        if (mixedCapture.count(fittings) <= emptyCapture.count(fittings)
-                || mixedCapture.count() <= mixedCapture.count(fittings)) {
-            throw new IllegalStateException("Missing wheel rims or fish geometry");
+        if (mixedCapture.count(fittings) != emptyCapture.count(fittings)) {
+            throw new IllegalStateException("Installing fish added rigid wheel geometry");
+        }
+        for (int slot = 0; slot < PufferfishChariot.WHEEL_COUNT; slot++) {
+            var texture = PufferfishTextures.entity(chariot.wheel(slot));
+            if (mixedCapture.count(RenderType.entityCutoutNoCull(texture)) == 0) {
+                throw new IllegalStateException("Missing pufferfish wheel in slot " + slot);
+            }
+        }
+        if (!chariot.triggerBoost() || renderAndVerifyPose(chariotRenderer, chariot).count(fittings) != mixedCapture.count(fittings)) {
+            throw new IllegalStateException("Boosting changed the exhaust geometry");
         }
 
         // Also exercise a real BufferSource to catch BufferBuilder lifecycle regressions.

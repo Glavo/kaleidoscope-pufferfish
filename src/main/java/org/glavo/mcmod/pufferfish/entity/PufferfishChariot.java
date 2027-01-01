@@ -101,6 +101,8 @@ public final class PufferfishChariot extends VehicleEntity {
     public static final float WHEEL_BASE_X = 1.30F;
     /// Base local longitudinal offset of each wheel axle from the chassis center.
     public static final float WHEEL_BASE_Z = 1.08F;
+    /// Center of the right exhaust opening in unscaled model pixels. The left opening mirrors X.
+    public static final Vec3 EXHAUST = new Vec3(4.85, 9.4, -16.1);
     /// Maximum wheel steering angle in degrees for the front axle.
     public static final float MAX_STEER_DEGREES = 25.0F;
     /// Equivalence of travel wear charged to each active wheel when triggering a puff-jet boost.
@@ -294,6 +296,12 @@ public final class PufferfishChariot extends VehicleEntity {
         specs = ChariotSpecs.compute(snapshot);
         if (wasRadiant != specs.hasRadiant()) getPassengers().forEach(RadiantNightVision::refreshPassenger);
         refreshDimensions();
+    }
+
+    /// Returns the local axle endpoint, using the base position for an empty wheel slot.
+    public Vec3 wheelOffset(int slot) {
+        var wheel = wheelRaw(slot);
+        return wheelLocalOffset(slot, wheel.isEmpty() ? 1.0F : PufferfishSize.chariotWheelScale(wheel));
     }
 
     /// Computes the local wheel hub offset relative to the chassis origin for a given slot and cultivation scale.
@@ -689,9 +697,12 @@ public final class PufferfishChariot extends VehicleEntity {
         } else if (applyImpulse) applyBoostImpulse();
         if (level() instanceof ServerLevel server) {
             server.playSound(null, blockPosition(), SoundEvents.PUFFER_FISH_BLOW_OUT, SoundSource.PLAYERS, 0.9F, 0.85F);
-            var rear = position().add(toWorldOffset(new Vec3(0.0, 0.68, -1.55)));
-            server.sendParticles(ParticleTypes.CLOUD, rear.x, rear.y, rear.z, 12, 0.35, 0.2, 0.35, 0.08);
-            server.sendParticles(ParticleTypes.BUBBLE_POP, rear.x, rear.y, rear.z, 8, 0.35, 0.2, 0.35, 0.05);
+            for (int side = -1; side <= 1; side += 2) {
+                var nozzle = EXHAUST.multiply(side, 1, 1).add(0, 0, -1).scale(CHASSIS_SCALE / 16);
+                var rear = position().add(toWorldOffset(nozzle));
+                server.sendParticles(ParticleTypes.CLOUD, rear.x, rear.y, rear.z, 6, 0.10, 0.10, 0.10, 0.08);
+                server.sendParticles(ParticleTypes.BUBBLE_POP, rear.x, rear.y, rear.z, 4, 0.12, 0.12, 0.12, 0.05);
+            }
             for (int i = 0; i < WHEEL_COUNT; i++) {
                 if (!wheelRaw(i).isEmpty()) {
                     addWearDistance(server, i, BOOST_WEAR_DISTANCE);
@@ -864,7 +875,7 @@ public final class PufferfishChariot extends VehicleEntity {
         }
         for (int i = 0; i < WHEEL_COUNT; i++) {
             if (pressure(i) >= 3 && !wheelRaw(i).isEmpty() && random.nextInt(4) == 0) {
-                var pos = position().add(toWorldOffset(wheelLocalOffset(i, PufferfishSize.chariotWheelScale(wheelRaw(i)))));
+                var pos = position().add(toWorldOffset(wheelOffset(i)));
                 level().addParticle(ParticleTypes.CLOUD, pos.x, pos.y + 0.15, pos.z, 0.0, 0.04, 0.0);
             }
         }

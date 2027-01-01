@@ -21,12 +21,6 @@ public final class PufferfishChariotModel {
     private final VehicleParts yoke = new VehicleParts();
     /// Suspension strut from each side rail to its wheel center.
     private final VehicleParts axle = new VehicleParts();
-    /// One tread and the inset copper lip behind the fish.
-    private final VehicleParts tread = new VehicleParts();
-    /// Crossed struts keep even a deflated wheel attached to the rim.
-    private final VehicleParts spokes = new VehicleParts();
-    /// Short luminous cones exposed while the jet is firing.
-    private final VehicleParts jets = new VehicleParts();
 
     /// Bakes the deck, inset seats and fittings independently of wheel material and size.
     public PufferfishChariotModel() {
@@ -83,11 +77,13 @@ public final class PufferfishChariotModel {
             hull.box(TEAL, s * 8, 16, -12, 1.6F, 2.2F, 5);
             hull.box(TEAL, s * 8, 17.9F, -13.4F, 1.6F, 1.7F, 2.4F);
             hull.box(BRASS, s * 8, 19, -13.5F, 1.8F, 0.7F, 2.5F);
-            hull.box(IRON, seat, 9.4F, -13.5F, 5.2F, 5.2F, 3.2F);
-            hull.box(COPPER, seat, 9.4F, -15, 5.7F, 5.7F, 1.4F);
-            hull.box(IRON, seat, 9.4F, -15.8F, 4.4F, 4.4F, 0.6F);
-            jets.box(LIGHT, seat, 9.4F, -16.8F, 3.1F, 3.1F, 2);
-            jets.box(LIGHT, seat, 9.4F, -18.8F, 1.7F, 1.7F, 2.4F);
+            var nozzle = PufferfishChariot.EXHAUST;
+            float x = (float) nozzle.x * s;
+            float y = (float) nozzle.y;
+            float z = (float) nozzle.z;
+            hull.box(IRON, x, y, z + 2.6F, 5.2F, 5.2F, 3.2F);
+            hull.box(COPPER, x, y, z + 1.1F, 5.7F, 5.7F, 1.4F);
+            hull.box(IRON, x, y, z + 0.3F, 4.4F, 4.4F, 0.6F);
         }
         hull.box(IRON, -4.7F, 10.5F, 3.8F, 1.1F, 6, 1.1F);
         yoke.box(BRASS, 0, 0, 0, 6.6F, 0.8F, 0.9F);
@@ -97,19 +93,11 @@ public final class PufferfishChariotModel {
         axle.box(IRON, 8, 0, 0, 16, 2.4F, 2.4F);
         axle.box(COPPER, 1.5F, 0, 0, 3, 3.6F, 3.6F);
         axle.box(BRASS, 14.5F, 0, 0, 3, 3, 3);
-
-        // The outer radius matches the physical rolling radius of twelve pixels.
-        tread.box(IRON, 3.6F, 10.4F, 0, 4, 2.5F, 6.25F);
-        tread.box(BEAM, 3.6F, 11.75F, 0, 4.2F, 0.5F, 4.5F);
-        tread.box(COPPER, 1.5F, 9.5F, 0, 0.7F, 1.5F, 5);
-        spokes.box(DARK, 4, 0, 0, 1.8F, 19, 1.6F);
-        spokes.box(DARK, 4, 0, 0, 1.8F, 1.6F, 19);
     }
 
-    /// Draws the steering bar and working exhausts in the chassis batch.
-    void render(PoseStack pose, VertexConsumer buffer, int light, int overlay, float steer, boolean boosting) {
+    /// Draws the rigid chassis and pivots the steering bar.
+    void render(PoseStack pose, VertexConsumer buffer, int light, int overlay, float steer) {
         hull.render(pose, buffer, light, overlay);
-        if (boosting) jets.render(pose, buffer, light, overlay);
         pose.pushPose();
         pose.translate(-4.7 / 16, 13.5 / 16, 3.8 / 16);
         pose.mulPose(Axis.YP.rotationDegrees(-steer));
@@ -117,19 +105,7 @@ public final class PufferfishChariotModel {
         pose.popPose();
     }
 
-    /// Draws the tread on the inboard side, leaving the face and fins exposed.
-    void renderRim(PoseStack pose, VertexConsumer buffer, int light, int overlay, boolean right) {
-        pose.pushPose();
-        if (right) pose.mulPose(Axis.YP.rotationDegrees(180));
-        spokes.render(pose, buffer, light, overlay);
-        for (int i = 0; i < 12; i++) {
-            tread.render(pose, buffer, light, overlay);
-            pose.mulPose(Axis.XP.rotationDegrees(30));
-        }
-        pose.popPose();
-    }
-
-    /// Connects a side rail to its hub at the current wheel size.
+    /// Connects a side rail directly to the center of the fish.
     void renderAxle(PoseStack pose, VertexConsumer buffer, int light, int overlay, Vec3 hub) {
         double x = Math.copySign(8.5 / 16 * PufferfishChariot.CHASSIS_SCALE, hub.x);
         double y = 6.5 / 16 * PufferfishChariot.CHASSIS_SCALE;

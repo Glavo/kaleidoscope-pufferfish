@@ -72,28 +72,15 @@ public final class PufferfishChariotRenderer extends EntityRenderer<PufferfishCh
         float chassisScale = PufferfishChariot.CHASSIS_SCALE;
         pose.scale(chassisScale, chassisScale, chassisScale);
         chassisModel.render(pose, chassisBuffer, packedLight, OverlayTexture.NO_OVERLAY,
-                chariot.steerAngle(), chariot.boostTicks() > 0);
+                chariot.steerAngle());
         pose.popPose();
 
         float steer = chariot.steerAngle();
         float spin = chariot.wheelSpin(partialTick);
         float squash = chariot.squash(partialTick);
-        // Precompute hub offsets and render all axles in the chassis batch before switching RenderTypes.
-        var wheelOffsets = new net.minecraft.world.phys.Vec3[PufferfishChariot.WHEEL_COUNT];
+        // Batch the axles before changing textures for individual fish.
         for (int slot = 0; slot < PufferfishChariot.WHEEL_COUNT; slot++) {
-            var wheel = chariot.wheel(slot);
-            float scale = wheel.isEmpty() ? 1.0F : PufferfishSize.chariotWheelScale(wheel);
-            var local = PufferfishChariot.wheelLocalOffset(slot, scale);
-            wheelOffsets[slot] = local;
-            chassisModel.renderAxle(pose, chassisBuffer, packedLight, OverlayTexture.NO_OVERLAY, local);
-            if (!wheel.isEmpty()) {
-                pose.pushPose();
-                pose.translate(local.x, local.y, local.z);
-                orientWheel(pose, local.z > 0, steer, squash, spin);
-                pose.scale(scale, scale, scale);
-                chassisModel.renderRim(pose, chassisBuffer, packedLight, OverlayTexture.NO_OVERLAY, local.x > 0);
-                pose.popPose();
-            }
+            chassisModel.renderAxle(pose, chassisBuffer, packedLight, OverlayTexture.NO_OVERLAY, chariot.wheelOffset(slot));
         }
 
         float age = chariot.tickCount + partialTick;
@@ -102,7 +89,7 @@ public final class PufferfishChariotRenderer extends EntityRenderer<PufferfishCh
             var wheel = chariot.wheel(slot);
             if (wheel.isEmpty()) continue;
             float scale = PufferfishSize.chariotWheelScale(wheel);
-            var local = wheelOffsets[slot];
+            var local = PufferfishChariot.wheelLocalOffset(slot, scale);
 
             int pressure = chariot.pressure(slot);
             pose.pushPose();
@@ -136,7 +123,7 @@ public final class PufferfishChariotRenderer extends EntityRenderer<PufferfishCh
         super.render(chariot, entityYaw, partialTick, pose, buffers, packedLight);
     }
 
-    /// Applies the same steering, impact compression and spin to the rim and its fish.
+    /// Applies steering, brief impact compression and spin directly to the fish.
     private static void orientWheel(PoseStack pose, boolean front, float steer, float squash, float spin) {
         // Front wheels pivot around Y when steering.
         if (front) {
