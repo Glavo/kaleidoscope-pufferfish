@@ -5,10 +5,15 @@ package org.glavo.mcmod.pufferfish;
 
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.animal.Cat;
 import net.minecraft.world.entity.player.Player;
 import net.neoforged.neoforge.common.EffectCure;
+import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
+import org.glavo.mcmod.pufferfish.entity.PufferfishBalloon;
+import org.glavo.mcmod.pufferfish.entity.PufferfishChariot;
 import org.glavo.mcmod.pufferfish.umbrella.PufferfishUmbrellaBehavior;
 import org.jetbrains.annotations.NotNullByDefault;
 import org.jetbrains.annotations.Nullable;
@@ -34,8 +39,24 @@ public final class RadiantNightVision {
         return effect.is(MobEffects.NIGHT_VISION) && effect.isInfiniteDuration() && effect.getCures().contains(UNEQUIP);
     }
 
-    /// Checks the active head slot and both hands, excluding decorative fish and closed canopies.
+    /// Rechecks riders when a seat or radiant component changes.
+    public static void refreshPassenger(Entity passenger) {
+        if (passenger instanceof LivingEntity living) refresh(living);
+    }
+
+    /// A non-player rider may load without its original vehicle and never receive another dismount.
+    public static void onJoin(EntityJoinLevelEvent event) {
+        if (!event.getLevel().isClientSide() && event.getEntity() instanceof LivingEntity living
+                && !(living instanceof Player) && living.hasEffect(MobEffects.NIGHT_VISION)) {
+            refresh(living);
+        }
+    }
+
+    /// Checks the current vehicle, head slot and open canopies in either hand.
     private static boolean active(LivingEntity wearer) {
+        @Nullable var vehicle = wearer.getVehicle();
+        if (vehicle instanceof PufferfishChariot chariot && !(wearer instanceof Cat) && chariot.specs().hasRadiant()
+                || vehicle instanceof PufferfishBalloon balloon && balloon.specs().radiant()) return true;
         return wearer.getItemBySlot(EquipmentSlot.HEAD).is(PufferfishItems.RADIANT.get()) && PufferfishHeadgear.isWearing(wearer)
                 || wearer instanceof Player player && !player.isSpectator()
                 && PufferfishUmbrellaBehavior.hasOpen(player, PufferfishMaterial.RADIANT);

@@ -58,6 +58,7 @@ import org.glavo.mcmod.pufferfish.PufferfishItems;
 import org.glavo.mcmod.pufferfish.PufferfishPlease;
 import org.glavo.mcmod.pufferfish.PufferfishPumpBlockEntity;
 import org.glavo.mcmod.pufferfish.PufferfishPumpItem;
+import org.glavo.mcmod.pufferfish.RadiantNightVision;
 import org.glavo.mcmod.pufferfish.weather.PufferfishWeather;
 import org.glavo.mcmod.pufferfish.weather.PufferfishWeatherType;
 import org.jetbrains.annotations.NotNullByDefault;
@@ -76,10 +77,6 @@ public final class PufferfishBalloon extends VehicleEntity implements Leashable 
     private static final int RELEASE_DELAY = 60;
     /// Ticks between successive vents after venting starts.
     private static final int RELEASE_INTERVAL = 20;
-    /// Duration of each radiant night-vision pulse.
-    private static final int NIGHT_VISION_DURATION = 300;
-    /// Refresh threshold preventing vanilla night-vision flicker.
-    private static final int NIGHT_VISION_REFRESH = 240;
     /// Blast radius of a nondestructive high-altitude envelope burst.
     private static final double BURST_RADIUS = 3.5;
 
@@ -234,7 +231,9 @@ public final class PufferfishBalloon extends VehicleEntity implements Leashable 
 
     /// Recomputes cached specs and refreshes collision bounds.
     private void recomputeSpecs() {
+        boolean wasRadiant = specs.radiant();
         specs = BalloonSpecs.compute(balloonFishRaw());
+        if (wasRadiant != specs.radiant()) getPassengers().forEach(RadiantNightVision::refreshPassenger);
         refreshHull();
     }
 
@@ -374,6 +373,13 @@ public final class PufferfishBalloon extends VehicleEntity implements Leashable 
         return new ItemStack(getDropItem());
     }
 
+    /// Applies radiant vision as soon as the passenger boards.
+    @Override
+    protected void addPassenger(Entity passenger) {
+        super.addPassenger(passenger);
+        if (specs.radiant()) RadiantNightVision.refreshPassenger(passenger);
+    }
+
     @Override
     protected boolean canAddPassenger(Entity passenger) {
         return getPassengers().size() < MAX_PASSENGERS;
@@ -397,7 +403,7 @@ public final class PufferfishBalloon extends VehicleEntity implements Leashable 
         return new Vec3(localX, y, localZ).yRot(-getYRot() * Mth.DEG_TO_RAD);
     }
 
-    /// Grants buoyant parachute slow falling when a passenger exits an active balloon.
+    /// Grants buoyant slow falling and releases radiant vision when a passenger exits.
     @Override
     protected void removePassenger(Entity passenger) {
         if (!level().isClientSide() && passenger instanceof LivingEntity living) {
@@ -408,6 +414,7 @@ public final class PufferfishBalloon extends VehicleEntity implements Leashable 
             }
         }
         super.removePassenger(passenger);
+        if (specs.radiant()) RadiantNightVision.refreshPassenger(passenger);
     }
 
     /// Updates local pilot control inputs.
@@ -714,12 +721,7 @@ public final class PufferfishBalloon extends VehicleEntity implements Leashable 
         if (specs.radiant() || !envelopeGenes.isDefault()) {
             for (var passenger : getPassengers()) {
                 if (passenger instanceof LivingEntity living) {
-                    if (specs.radiant()) {
-                        var current = living.getEffect(MobEffects.NIGHT_VISION);
-                        if (current == null || current.getDuration() < NIGHT_VISION_REFRESH) {
-                            living.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, NIGHT_VISION_DURATION, 0, false, false));
-                        }
-                    }
+                    if (specs.radiant()) RadiantNightVision.refresh(living);
                     if (!envelopeGenes.isDefault() && tickCount % 20 == 0) {
                         org.glavo.mcmod.pufferfish.genetics.PufferfishGeneEffects.applyRiderBenefits(
                                 living, org.glavo.mcmod.pufferfish.genetics.PufferfishGeneEffects.traitGrades(envelopeGenes));

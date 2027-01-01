@@ -28,8 +28,6 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageTypes;
-import net.minecraft.world.effect.MobEffectInstance;
-import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntityType;
@@ -63,6 +61,7 @@ import org.glavo.mcmod.pufferfish.PufferfishPlease;
 import org.glavo.mcmod.pufferfish.PufferfishPumpBlockEntity;
 import org.glavo.mcmod.pufferfish.PufferfishPumpItem;
 import org.glavo.mcmod.pufferfish.PufferfishSize;
+import org.glavo.mcmod.pufferfish.RadiantNightVision;
 import org.jetbrains.annotations.NotNullByDefault;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
@@ -88,10 +87,6 @@ public final class PufferfishChariot extends VehicleEntity {
     private static final int RELEASE_INTERVAL = 20;
     /// Duration of the active puff-jet boost state in ticks.
     private static final int BOOST_DURATION_TICKS = 12;
-    /// Duration of each radiant wheel night vision grant.
-    private static final int NIGHT_VISION_DURATION = 300;
-    /// Refresh two seconds before vanilla starts pulsing at 200 ticks remaining.
-    private static final int NIGHT_VISION_REFRESH = 240;
     /// Fraction of incoming damage transmitted to the chassis outside direct player attacks.
     private static final float CHASSIS_DAMAGE_MULTIPLIER = 0.25F;
     /// Two full hits reach the vanilla vehicle damage limit without exceeding it.
@@ -295,7 +290,9 @@ public final class PufferfishChariot extends VehicleEntity {
     private void recomputeSpecs() {
         ItemStack[] snapshot = new ItemStack[WHEEL_COUNT];
         for (int i = 0; i < WHEEL_COUNT; i++) snapshot[i] = wheelRaw(i);
+        boolean wasRadiant = specs.hasRadiant();
         specs = ChariotSpecs.compute(snapshot);
+        if (wasRadiant != specs.hasRadiant()) getPassengers().forEach(RadiantNightVision::refreshPassenger);
         refreshDimensions();
     }
 
@@ -377,6 +374,20 @@ public final class PufferfishChariot extends VehicleEntity {
     @Override
     public ItemStack getPickResult() {
         return new ItemStack(getDropItem());
+    }
+
+    /// Applies radiant vision as soon as the passenger boards.
+    @Override
+    protected void addPassenger(Entity passenger) {
+        super.addPassenger(passenger);
+        if (specs.hasRadiant()) RadiantNightVision.refreshPassenger(passenger);
+    }
+
+    /// Releases wheel vision once the passenger has left the seat.
+    @Override
+    protected void removePassenger(Entity passenger) {
+        super.removePassenger(passenger);
+        if (specs.hasRadiant()) RadiantNightVision.refreshPassenger(passenger);
     }
 
     @Override
@@ -908,12 +919,7 @@ public final class PufferfishChariot extends VehicleEntity {
         if (!radiant && !hasTraits) return;
         for (var passenger : getPassengers()) {
             if (passenger instanceof LivingEntity living && !(passenger instanceof Cat)) {
-                if (radiant) {
-                    @Nullable var existing = living.getEffect(MobEffects.NIGHT_VISION);
-                    if (existing == null || existing.endsWithin(NIGHT_VISION_REFRESH)) {
-                        living.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, NIGHT_VISION_DURATION, 0, true, false, false));
-                    }
-                }
+                if (radiant) RadiantNightVision.refresh(living);
                 if (hasTraits && tickCount % 20 == 0) {
                     org.glavo.mcmod.pufferfish.genetics.PufferfishGeneEffects.applyRiderBenefits(living, specs.mergedTraitGrades());
                 }

@@ -8,7 +8,9 @@ import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Zombie;
@@ -27,6 +29,7 @@ import org.glavo.mcmod.pufferfish.entity.PufferfishBalloon;
 import org.glavo.mcmod.pufferfish.weather.PufferfishWeather;
 import org.glavo.mcmod.pufferfish.weather.PufferfishWeatherType;
 import org.jetbrains.annotations.NotNullByDefault;
+import org.jetbrains.annotations.Nullable;
 
 /// Server GameTests covering balloon mounting, NBT persistence, flight ceilings, bathyscaphe mode, pump burst and weather.
 @NotNullByDefault
@@ -54,6 +57,34 @@ public final class PufferfishBalloonGameTests {
                 "Expected footing at " + surface + ", landed at " + player.position());
         helper.assertTrue(player.level().noCollision(player, player.getBoundingBox().deflate(1.0E-5)),
                 "Standing player intersects the balloon at " + surface);
+    }
+
+    /// Changing the envelope or leaving the basket releases only the balloon's contribution.
+    @GameTest(template = "chariot_arena")
+    public static void radiantEnvelopeSharesVisionWithHeadgear(GameTestHelper helper) {
+        var balloon = spawnBalloon(helper, 8.5, 2, 12.5);
+        var player = helper.makeMockPlayer(GameType.SURVIVAL);
+        player.setPos(balloon.position());
+        balloon.setBalloonFish(PufferfishItems.RADIANT.toStack());
+        helper.assertTrue(player.startRiding(balloon, true), "Player could not board");
+        @Nullable var vision = player.getEffect(MobEffects.NIGHT_VISION);
+        helper.assertTrue(vision != null && vision.isInfiniteDuration() && vision.showIcon(), "No infinite vision on boarding");
+        balloon.setBalloonFish(new ItemStack(Items.PUFFERFISH));
+        helper.assertTrue(!player.hasEffect(MobEffects.NIGHT_VISION), "Replacing the envelope left night vision active");
+        balloon.setBalloonFish(PufferfishItems.RADIANT.toStack());
+        helper.assertTrue(player.hasEffect(MobEffects.NIGHT_VISION), "New envelope did not grant night vision");
+        player.stopRiding();
+        helper.assertTrue(!player.hasEffect(MobEffects.NIGHT_VISION), "Leaving the basket left night vision active");
+
+        player.setItemSlot(EquipmentSlot.HEAD, PufferfishItems.RADIANT.toStack());
+        player.tick();
+        helper.assertTrue(player.startRiding(balloon, true), "Player could not board again");
+        player.stopRiding();
+        helper.assertTrue(player.hasEffect(MobEffects.NIGHT_VISION), "Leaving the basket removed headgear vision");
+        player.setItemSlot(EquipmentSlot.HEAD, ItemStack.EMPTY);
+        player.tick();
+        helper.assertTrue(!player.hasEffect(MobEffects.NIGHT_VISION), "Last source left night vision active");
+        helper.succeed();
     }
 
     /// The deck and rails support normal movement while the hollow cabin and absent envelope stay clear.

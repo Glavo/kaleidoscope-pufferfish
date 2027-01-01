@@ -346,7 +346,7 @@ public final class PufferfishChariotGameTests {
         helper.succeed();
     }
 
-    /// A ticking passenger must never enter the last ten seconds of night vision while riding.
+    /// Wheel vision is infinite until the rider leaves or the last radiant wheel is removed.
     @GameTest(template = "chariot_arena", timeoutTicks = 180)
     public static void radiantWheelsKeepNightVisionSteady(GameTestHelper helper) {
         fillFloor(helper, 0, 0, 6, 6);
@@ -355,15 +355,24 @@ public final class PufferfishChariotGameTests {
         var rider = helper.spawn(EntityType.PIG, new BlockPos(3, 3, 3));
         rider.setNoAi(true);
         helper.assertTrue(rider.startRiding(chariot, true), "Passenger could not board");
+        @Nullable var grant = rider.getEffect(MobEffects.NIGHT_VISION);
+        helper.assertTrue(grant != null && grant.isInfiniteDuration() && grant.showIcon(), "No infinite vision on boarding");
+        chariot.setWheel(1, PufferfishItems.RADIANT.toStack());
+        chariot.setWheel(0, ItemStack.EMPTY);
+        helper.assertTrue(rider.getEffect(MobEffects.NIGHT_VISION) == grant, "Removing one wheel interrupted vision");
+        chariot.setWheel(1, ItemStack.EMPTY);
+        helper.assertTrue(!rider.hasEffect(MobEffects.NIGHT_VISION), "Last wheel left night vision active");
+        chariot.setWheel(0, PufferfishItems.RADIANT.toStack());
+        helper.assertTrue(rider.hasEffect(MobEffects.NIGHT_VISION), "New wheel did not grant vision to the rider");
         for (int tick = 2; tick <= 130; tick++) {
             helper.runAtTickTime(tick, () -> {
                 @Nullable var vision = rider.getEffect(MobEffects.NIGHT_VISION);
-                helper.assertTrue(vision != null && !vision.endsWithin(200), "Radiant night vision entered its flashing phase");
+                helper.assertTrue(vision != null && vision.isInfiniteDuration(), "Radiant night vision became finite");
             });
         }
         helper.runAtTickTime(131, () -> {
             rider.stopRiding();
-            rider.removeEffect(MobEffects.NIGHT_VISION);
+            helper.assertTrue(!rider.hasEffect(MobEffects.NIGHT_VISION), "Dismounting left night vision active");
         });
         helper.runAtTickTime(135, () -> {
             helper.assertTrue(!rider.hasEffect(MobEffects.NIGHT_VISION), "Dismounted passenger regained night vision");
